@@ -1,43 +1,88 @@
-# Daily roster sync (9:40 AM IST)
+# Daily roster sync (9:40 AM IST) via webhook
 
-A GitHub Actions job reads the day's roster from the Google Sheet "CX Team Essentials" (tab "Roster CX Team") and replaces those days in Neon. It then posts the result to Slack.
+A Claude routine reads the day from the Google Sheet "CX Team Essentials" (tab "Roster CX Team") with the Google Sheets connector and POSTs a small JSON body to the portal. The portal matches names, reads the tags and colours with the same tested rules as the seed, and replaces those days in Neon. No Google key and no database password live outside Vercel.
 
-- Schedule: `.github/workflows/roster-sync.yml`, cron `10 4 * * *` (04:10 UTC = 9:40 AM IST). GitHub can start scheduled runs a few minutes late.
-- Days synced: today and the next 6 (`SYNC_DAYS`). Each day is one transaction: delete that date's rows, insert the new ones. Anything a TL overrode in the app for those days is replaced (the agreed V1 behaviour).
-- Safety: a day is left untouched if the sheet yields fewer than 20 people (`MIN_ROWS`), or if the date is not on the sheet. The job fails only when today is not synced.
-- Code: `src/modules/roster/sync/` (parsing rules, tested) and `scripts/sync-roster.ts`. The colour and tag rules are the same ones used for the local seed.
-
-## Keys it needs
-
-| Where | Name | What |
-|---|---|---|
-| GitHub secret | `DATABASE_URL` | Neon connection string for `neondb_owner`. The direct (non-pooled) host is fine here. |
-| GitHub secret | `GOOGLE_SERVICE_ACCOUNT_JSON` | The full JSON key of a Google service account that can read the sheet. |
-| GitHub secret | `SLACK_WEBHOOK_URL` | Slack incoming webhook for the channel that should get the daily result. Optional, but without it nobody hears about failures. |
-| GitHub variable (not secret) | `ROSTER_SHEET_ID` | Optional. Defaults to `1NTpBPmdpcwfTjBXJFbnpyZ-v1Nzd7q85yndn-d4fBvQ`. |
-
-Set them in GitHub: repo > Settings > Secrets and variables > Actions.
-
-### Google service account (one time)
-1. Google Cloud Console: create or pick a project, enable the **Google Sheets API**.
-2. IAM & Admin > Service accounts > create one (no roles needed), then Keys > Add key > JSON. That file is `GOOGLE_SERVICE_ACCOUNT_JSON`.
-3. Open the Google Sheet > Share > add the service account's `...@...iam.gserviceaccount.com` address as **Viewer**.
-
-If your Google Workspace blocks service account keys, use the fallback below.
-
-### Slack webhook (one time)
-api.slack.com/apps > Create app > Incoming Webhooks > on > Add to workspace > pick the channel > copy the URL.
-
-## Try it
-Actions tab > Roster sync > Run workflow. Tick **dry run** first: it reads the sheet and reports to Slack without writing to Neon.
-
-Locally:
 ```
-DATABASE_URL=... GOOGLE_SERVICE_ACCOUNT_JSON="$(cat key.json)" DRY_RUN=1 npm run sync:roster
+Claude routine (9:40)  ──POST JSON + token──▶  /api/roster-sync  ──▶  Neon
+        ▲                                            │
+   Google Sheets connector                  summary: written, changed, unknown names
 ```
+
+## Setup
+1. **Vercel env var** `SYNC_TOKEN`: any long random string (`openssl rand -hex 32`), Sensitive, Production and Preview. Optional `ROSTER_MIN_ROWS` (default 20).
+2. **Put the same token in the routine** (see the prompt below).
+3. Neon: migration 6 creates `roster_sync_runs`, a history of every call. It is optional; the sync works without it.
+4. Redeploy after adding the env var.
+
+## The endpoint
+`POST https://<your-site>/api/roster-sync` with header `Authorization: Bearer <SYNC_TOKEN>` and `Content-Type: application/json`.
+
+```json
+{
+  "source": "claude-routine",
+  "dryRun": false,
+  "days": [
+    {
+      "date": "2026-10-01",
+      "rows": [
+        { "n": "Harsh",     "t": "Harsh (Email)" },
+        { "n": "Sundarr",   "t": "Sundarr (Calls)" },
+        { "n": "Isna",      "t": "Isna", "c": "R" },
+        { "n": "Ekdant",    "t": "Ekdant (12-9) - avl in 1st half", "c": "H" },
+        { "n": "Aksa",      "t": "" }
+      ]
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `days` | 1 to 8 days. A whole day is about 2 KB. |
+| `date` | `YYYY-MM-DD`. Accepted from 2 days ago to 14 days ahead (IST). |
+| `n` | The person's name as the sheet spells it on their row (`Sundarr`, `Priya Darshini`, `Pooja HB`). Matched against `people.name` and `people.aliases`. |
+| `t` | The cell text for that day, exactly as on the sheet. Empty string = week off. The tags in it (`- E`, `(BOT)`, `- L`, `(12-9)`, `avl in 2nd half`, `SWAP`) are read by the server. |
+| `c` | Cell colour, optional: `R` red (leave), `H` bright green (half day), `Y` yellow (extra day), `P` pink (sabbatical), `M` orange (maternity). Leave it out for white or light green. The sheet's own colour object also works, e.g. `{"red":1}`. |
+| `dryRun` | `true` reports what would change and writes nothing. |
+
+Response:
+```json
+{ "ok": true, "dryRun": false, "synced": 1, "skipped": 0,
+  "results": [ { "date": "2026-10-01", "written": 61, "changed": 2, "changedNames": ["Isna", "Sai"],
+                 "statuses": { "working": 47, "leave": 2, "week_off": 12 }, "unknown": [] } ] }
+```
+- `changed` counts people whose status, shift, half, late flag or channels differ from what was in Neon. `0` means the day was already up to date.
+- `unknown` lists names that match nobody. Add the spelling to that person's `aliases`.
+- Errors: `401` wrong or missing token, `400` bad body (the reply lists the problems), `413` body over 300 KB, `422` nothing was synced, `503` `SYNC_TOKEN` not set.
+
+## Safety rules (server side)
+- A day is **left untouched** if fewer than 20 people match, or the date is outside the window. The reply says why.
+- Each day is one transaction: delete that date, insert the new rows. If anything fails, the old day stays.
+- Anything a TL overrode in the app for a synced day is replaced (the agreed V1 behaviour).
+- Resigned people still on old rows (`RESIGNED` in `parse.ts`) are skipped silently.
+- Every call is logged in `roster_sync_runs`.
+
+## Routine prompt (paste into the Claude routine, every day at 9:40 IST)
+```
+Sync today's roster from the Google Sheet to the CX TL Portal.
+
+1. Open Google spreadsheet 1NTpBPmdpcwfTjBXJFbnpyZ-v1Nzd7q85yndn-d4fBvQ, tab "Roster CX Team".
+2. Find today's date (IST) and tomorrow's in the header rows (formats dd/mm/yyyy or dd-mm-yyyy). Each week is a
+   7 column block: the date row, then weekday names, then one row per person, until a row of plain numbers
+   (the headcount). Ignore everything below that row.
+3. For each of the two days build rows. For every person row: n = the name from the first non-empty cell in that
+   person's row, t = the cell in today's column (empty string if blank), c = the cell's background colour:
+   R red, H bright green, Y yellow, P pink (#EAD1DC), M orange; omit c for white or light green.
+   Keep t exactly as written. Do not interpret tags. Skip fully blank rows.
+4. POST it with curl:
+   curl -s -X POST https://<your-site>/api/roster-sync \
+     -H "Authorization: Bearer <SYNC_TOKEN>" -H "Content-Type: application/json" \
+     -d '{"source":"claude-routine","days":[{"date":"YYYY-MM-DD","rows":[...]},{...}]}'
+5. Read the reply. Post to Slack: who is on leave or half day today, how many people changed (changedNames),
+   any "unknown" names, and any skipped day with its reason. If ok is false or the call failed, say so clearly.
+```
+Checking first: ask the routine to add `"dryRun": true` for its first run. The Slack message then shows what it would have changed.
+The routine needs a way to make an HTTP POST (for example the shell `curl`). If it can't, tell me and we'll find another transport.
 
 ## If a name is unknown
-The Slack message lists names on the sheet that match nobody. Add the person to `people`, or add the spelling to their `aliases` (a migration, like `20261001000005_more_aliases.sql`). Resigned people still on old rows can be added to `RESIGNED` in `parse.ts`.
-
-## Fallback without a Google key
-A Claude scheduled task can do the same job through the Google Sheets and Neon connectors, with no keys in GitHub. It only runs while the Claude desktop app is open on a machine that is awake, so GitHub Actions is the more reliable choice.
+Add the person to `people`, or add the spelling to their `aliases` (a migration, like `20261001000005_more_aliases.sql`).

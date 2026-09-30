@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { findDayBlock, cellDate, weekdayIndex } from "./locate";
 import { matchPerson, parseCell, statusFromFill, type Fill, type PersonRef, type Team } from "./parse";
-import { buildDay } from "./run";
-import type { GridCell } from "./sheet";
+import { applyPayload, buildDay, type Db } from "./apply";
+import { Payload, toFill } from "./payload";
 
 const RED = { red: 1 }, LIME = { green: 1 }, YELLOW = { red: 1, green: 1 }, PINK = { red: 0.91764706, green: 0.81960785, blue: 0.8627451 };
 const WHITE = { red: 1, green: 1, blue: 1 }, SAGE = { red: 0.7137255, green: 0.84313726, blue: 0.65882355 };
@@ -92,30 +91,26 @@ describe("names", () => {
   });
 });
 
-describe("findDayBlock", () => {
-  const num = (n: number) => String(n);
-  const sheet = [
-    ["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
-    ["28/09/2026", "29/09/2026", "30/09/2026", "01/10/2026", "02/10/2026", "03/10/2026", "04/10/2026", "", "05-10-2026", "06-10-2026"],
-    ["Monday", "Tuesday", "Wenesday", "Thursday ", "Friday", "Saturday", "Sunday", "", "Monday", "Tuesday"],
-    ["Harsh", "Harsh (BOT)", "Harsh (Email)", "Harsh (ORM)", "Harsh (Calls)", "", "", "", "Harsh", "Harsh"],
-    [],
-    ["Neha", "Neha", "Neha", "Neha", "Neha"],
-    [num(31), num(32), num(32), num(30), num(26), num(28), num(28)],
-    ["Aml", "Comms", "JIRA"],
-  ];
-  it("parses both date formats", () => {
-    expect(cellDate("05-10-2026")).toBe("2026-10-05");
-    expect(cellDate("5/9/2026")).toBe("2026-09-05");
-    expect(cellDate("Monday")).toBeNull();
+describe("payload", () => {
+  it("accepts letter codes and the sheet's colour object", () => {
+    const ok = Payload.safeParse({ days: [{ date: "2026-10-01", rows: [{ n: "Harsh", t: "Harsh (Email)" }, { n: "Isna", t: "Isna", c: "R" }, { n: "Sai", t: "Sai", c: { red: 1 } }] }] });
+    expect(ok.success).toBe(true);
   });
-  it("finds the block, skips the weekday row and stops at the headcount row", () => {
-    const b = findDayBlock(sheet, "2026-10-01")!;
-    expect(b).toMatchObject({ dateRow: 1, col: 3, startCol: 0, firstRow: 3, endRow: 6 });
+  it("rejects bad dates, unknown colours and empty days", () => {
+    expect(Payload.safeParse({ days: [{ date: "1 Oct", rows: [{ n: "a" }] }] }).success).toBe(false);
+    expect(Payload.safeParse({ days: [{ date: "2026-10-01", rows: [{ n: "a", c: "Z" }] }] }).success).toBe(false);
+    expect(Payload.safeParse({ days: [{ date: "2026-10-01", rows: [] }] }).success).toBe(false);
+    expect(Payload.safeParse({ days: [] }).success).toBe(false);
   });
-  it("finds a block in another column group", () => expect(findDayBlock(sheet, "2026-10-06")).toMatchObject({ startCol: 8, col: 9 }));
-  it("returns null for a missing date", () => expect(findDayBlock(sheet, "2027-01-01")).toBeNull());
-  it("weekdays start on Monday", () => expect(weekdayIndex("2026-10-04")).toBe(6));
+  it("letters map to the same statuses as the raw colours", () => {
+    expect(statusFromFill(toFill("R"))).toBe("leave");
+    expect(statusFromFill(toFill("H"))).toBe("half_day");
+    expect(statusFromFill(toFill("Y"))).toBe("extra_day");
+    expect(statusFromFill(toFill("P"))).toBe("sabbatical");
+    expect(statusFromFill(toFill("M"))).toBe("maternity");
+    expect(statusFromFill(toFill("W"))).toBe("working");
+    expect(statusFromFill(toFill(undefined))).toBe("working");
+  });
 });
 
 describe("buildDay", () => {
@@ -124,23 +119,77 @@ describe("buildDay", () => {
     { id: 2, name: "Sundar", team: "tl", aliases: ["Sundarr"] },
     { id: 3, name: "Aksa", team: "ir", aliases: [] },
   ];
-  const c = (text: string, fill = WHITE): GridCell => ({ text, fill });
-  const row = (...t: string[]): GridCell[] => Array.from({ length: 7 }, (_, i) => c(t[i] ?? ""));
-  it("builds one entry per person for the chosen weekday and reports strangers", () => {
-    const grid = [
-      row("Harsh", "Harsh (BOT)", "Harsh (Email)"),
-      row("Sundarr (ORM)", "", "Sundarr (Calls)"),
-      row("Aksa", "Aksa - ORM", ""),
-      row("Newperson", "Newperson"),
-      row("Anusha", "Anusha"),
-      row(),
-    ];
-    const { entries, unknown } = buildDay(grid, "2026-09-30", people); // Wednesday = column 2
+  it("builds one entry per person and reports strangers", () => {
+    const { entries, unknown } = buildDay(
+      [
+        { n: "Harsh", t: "Harsh (Email)" },
+        { n: "Sundarr", t: "Sundarr (Calls)" },
+        { n: "Aksa", t: "" },
+        { n: "Newperson", t: "Newperson" },
+        { n: "Anusha", t: "Anusha" },
+        { n: "Harsh", t: "Harsh (ORM)" }, // duplicate: first wins
+      ],
+      people,
+    );
     expect(unknown).toEqual(["Newperson"]);
     expect(entries.map((e) => [e.person.name, e.parsed.status, e.parsed.channels])).toEqual([
       ["Harsh", "working", ["email"]],
       ["Sundar", "working", ["calls"]],
       ["Aksa", "week_off", []],
     ]);
+  });
+});
+
+describe("applyPayload", () => {
+  // A fake database: enough to see what gets written and that guards stop bad days before any write.
+  function fake(existing: Record<string, unknown>[] = []) {
+    const log: string[] = [];
+    const people = Array.from({ length: 25 }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, team: "ir", aliases: [] }));
+    const db: Db = {
+      async query(text) {
+        log.push(text.trim().split(/\s+/).slice(0, 3).join(" "));
+        if (text.includes("from people where is_active")) return { rows: people };
+        if (text.includes("from roster_entries e join people")) return { rows: existing };
+        if (text.includes("returning id, person_id")) return { rows: people.map((p) => ({ id: String(p.id), person_id: p.id })) };
+        return { rows: [] };
+      },
+    };
+    return { db, log };
+  }
+  const opt = { today: "2026-10-01", minRows: 20, windowBefore: 2, windowAfter: 14 };
+  const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ n: `P${i + 1}`, t: `P${i + 1}` }));
+
+  it("writes a full day in one transaction", async () => {
+    const { db, log } = fake();
+    const [r] = await applyPayload(db, Payload.parse({ days: [{ date: "2026-10-02", rows: rows(25) }] }), opt);
+    expect(r).toMatchObject({ written: 25, changed: 25, unknown: [] });
+    expect(r.skipped).toBeUndefined();
+    expect(log).toContain("begin");
+    expect(log.at(-1)).toBe("commit");
+  });
+  it("leaves a thin day untouched", async () => {
+    const { db, log } = fake();
+    const [r] = await applyPayload(db, Payload.parse({ days: [{ date: "2026-10-02", rows: rows(5) }] }), opt);
+    expect(r.skipped).toMatch(/only 5 people/);
+    expect(log).not.toContain("begin");
+  });
+  it("refuses dates far from today", async () => {
+    const { db, log } = fake();
+    const res = await applyPayload(db, Payload.parse({ days: [{ date: "2026-12-25", rows: rows(25) }, { date: "2026-09-01", rows: rows(25) }] }), opt);
+    expect(res.every((r) => r.skipped?.includes("outside"))).toBe(true);
+    expect(log).not.toContain("begin");
+  });
+  it("dry run reports but writes nothing", async () => {
+    const { db, log } = fake();
+    const [r] = await applyPayload(db, Payload.parse({ dryRun: true, days: [{ date: "2026-10-02", rows: rows(25) }] }), opt);
+    expect(r.written).toBe(25);
+    expect(log).not.toContain("begin");
+  });
+  it("counts only real changes", async () => {
+    const same = Array.from({ length: 25 }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, status: "working", shift: "standard", availability: "full", late: false, channels: "chat" }));
+    const { db } = fake(same);
+    const [r] = await applyPayload(db, Payload.parse({ days: [{ date: "2026-10-02", rows: [...rows(24), { n: "P25", t: "P25", c: "R" }] }] }), opt);
+    expect(r.changed).toBe(1);
+    expect(r.changedNames).toEqual(["P25"]);
   });
 });

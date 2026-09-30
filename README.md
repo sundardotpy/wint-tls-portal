@@ -71,7 +71,7 @@ No accounts in the beta. `ACCESS_KEY` is the shared team key; `SESSION_SECRET` s
 
 ## Daily roster sync
 
-A GitHub Actions job syncs the roster from the Google Sheet into Neon at 9:40 AM IST: see [docs/ROSTER_SYNC.md](docs/ROSTER_SYNC.md) for the keys it needs.
+A Claude routine reads the roster sheet at 9:40 AM IST and POSTs it to `/api/roster-sync`, which updates Neon. Payload, token and the routine prompt: [docs/ROSTER_SYNC.md](docs/ROSTER_SYNC.md).
 
 ## Deploy
 

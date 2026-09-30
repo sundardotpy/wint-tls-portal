@@ -41,6 +41,7 @@ services:
       DATABASE_URL: postgres://postgres:postgres@db:5432/wint_tls?sslmode=disable
       ACCESS_KEY: ${ACCESS_KEY:-wintcxtl}
       SESSION_SECRET: ${SESSION_SECRET:-local-dev-secret-change-me-please}
+      SYNC_TOKEN: ${SYNC_TOKEN:-}
       INSECURE_COOKIE: "1" # plain http on localhost
     ports: ["3000:3000"]
     depends_on:

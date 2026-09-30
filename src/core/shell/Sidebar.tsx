@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOut } from "lucide-react";
@@ -8,6 +7,7 @@ import { MODULES } from "@/modules/registry";
 import { MODULE_ICON } from "./icons";
 import { cn } from "../ui/cn";
 import { Avatar } from "../ui/Avatar";
+import { Logo } from "../ui/Logo";
 import { logout } from "@/app/login/actions";
 
 export function Sidebar({ user, avatarUrl }: { user: string; avatarUrl?: string | null }) {
@@ -17,7 +17,7 @@ export function Sidebar({ user, avatarUrl }: { user: string; avatarUrl?: string 
   return (
     <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col border-r border-line bg-surface px-4 pb-4 pt-5 md:flex">
       <div className="mb-5 flex items-center gap-2.5 px-2">
-        <Image src="/wint-logo-hd.png" alt="Wint Wealth" width={80} height={80} className="size-8 rounded-lg" />
+        <Logo className="h-7 shrink-0" />
         <div>
           <p className="text-[15px] font-bold leading-5">CX TL Portal</p>
           <p className="text-[11px] font-medium text-ink-3">Wint Wealth · CX</p>

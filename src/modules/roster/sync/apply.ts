@@ -86,7 +86,7 @@ export async function applyPayload(db: Db, payload: PayloadInput, opt: ApplyOpti
   return results;
 }
 
-export async function writeDay(db: Db, date: string, entries: Entry[]) {
+async function writeDay(db: Db, date: string, entries: Entry[]) {
   await db.query("begin");
   try {
     await db.query("delete from roster_entries where date = $1", [date]);

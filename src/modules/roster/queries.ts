@@ -34,9 +34,3 @@ export async function getViolations(date: string): Promise<Violation[]> {
   const r = await db.execute(sql`select channel, rule, detail from roster_rule_violations where date = ${date}`);
   return r.rows as unknown as Violation[];
 }
-
-/** Dates that have roster rows, for the date picker hint. */
-export async function getDataRange(): Promise<{ min: string | null; max: string | null }> {
-  const r = await db.execute(sql`select to_char(min(date),'YYYY-MM-DD') as min, to_char(max(date),'YYYY-MM-DD') as max from roster_entries`);
-  return r.rows[0] as { min: string | null; max: string | null };
-}

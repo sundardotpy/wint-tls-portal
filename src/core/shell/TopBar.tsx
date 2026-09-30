@@ -3,6 +3,7 @@ import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
 import { addDays, fmtMinutes, longDate, shortDate, todayIST } from "../dates";
 import { ThemeToggle } from "./ThemeToggle";
 import { Avatar } from "../ui/Avatar";
+import { Logo } from "../ui/Logo";
 import { buttonClass } from "../ui/Button";
 
 type OnSlot = { current: { name: string; avatarUrl: string | null; end: number }; next: { name: string } | null } | null;
@@ -47,7 +48,7 @@ export function TopBar({
       {/* Mobile */}
       <header className="md:hidden">
         <div className="flex items-center gap-2.5 px-4 pb-3 pt-4">
-          <span className="flex size-[30px] items-center justify-center rounded-lg bg-brand-600 text-xs font-bold text-on-brand">TL</span>
+          <Logo className="h-6 shrink-0" />
           <h1 className="mr-auto text-[22px] font-bold">{title}</h1>
           <ThemeToggle />
         </div>

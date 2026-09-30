@@ -33,7 +33,7 @@ insert into people (name, aliases, level, team, is_calling_team, in_slot_rotatio
 insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Charchita', '{}', 'L1', 'ir', true, false, 'rotating', NULL);
 insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Charvi', '{}', 'L1', 'ir', true, false, 'rotating', NULL);
 insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Devansh', '{}', 'L1', 'ir', true, false, 'rotating', NULL);
-insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Dhanush N C', '{}', 'L1', 'ir', false, false, 'rotating', NULL);
+insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Dhanush N C', '{Dhanush}', 'L1', 'ir', false, false, 'rotating', NULL);
 insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Divya', '{}', 'L1', 'ir', true, false, 'rotating', NULL);
 insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Ekdant Tomar', '{Ekdant}', 'L1', 'ir', false, false, 'rotating', NULL);
 insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Elton', '{}', 'L2', 'ir', false, false, 'rotating', NULL);
@@ -51,7 +51,7 @@ insert into people (name, aliases, level, team, is_calling_team, in_slot_rotatio
 insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Priyadharshini', '{Priya Darshini}', 'L1', 'ir', false, false, 'rotating', NULL);
 insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Priyam', '{Priyam Agarwal}', 'L1', 'ir', true, false, 'rotating', NULL);
 insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Priyank', '{}', 'L1', 'ir', true, false, 'rotating', NULL);
-insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Rhythm', '{Rhythum Singhal}', 'L1', 'ir', true, false, 'rotating', NULL);
+insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Rhythm', '{Rhythum,Rhythum Singhal}', 'L1', 'ir', true, false, 'rotating', NULL);
 insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Roopashree', '{Roopasree}', 'L1', 'ir', true, false, 'rotating', NULL);
 insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Sahana', '{}', 'L1', 'ir', false, false, 'rotating', NULL);
 insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Sai', '{}', 'L1', 'ir', true, false, 'rotating', NULL);
@@ -59,7 +59,7 @@ insert into people (name, aliases, level, team, is_calling_team, in_slot_rotatio
 insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Shreya', '{Shreya Sankaran}', 'L1', 'ir', true, false, 'rotating', NULL);
 insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Shubhangini', '{}', 'L2', 'ir', false, false, 'rotating', NULL);
 insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Sneha', '{Sneha R S}', 'L1', 'ir', false, false, 'rotating', NULL);
-insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Suchint', '{Suchinth K Shivaram}', 'L1', 'ir', true, false, 'rotating', NULL);
+insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Suchint', '{Suchinth,Suchinth K Shivaram}', 'L1', 'ir', true, false, 'rotating', NULL);
 insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Tushar', '{}', 'L1', 'ir', false, false, 'rotating', NULL);
 insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Vedansh', '{}', 'L1', 'ir', true, false, 'rotating', NULL);
 insert into people (name, aliases, level, team, is_calling_team, in_slot_rotation, week_off_type, fixed_week_off_days) values ('Viraj', '{}', 'L1', 'ir', false, false, 'rotating', NULL);

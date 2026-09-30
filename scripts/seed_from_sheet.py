@@ -34,7 +34,7 @@ ALIAS = {"Sundarr": "Sundar", "Anjali": "Anjali Arvind Kumar", "Ekdant": "Ekdant
          "Priyam Agarwal": "Priyam", "Hillol Das": "Hillol", "Shreya Sankaran": "Shreya", "Santosh Kumar Gandhe": "Santosh",
          "Aishwarya Gupta": "Aishwarya", "Rhythum Singhal": "Rhythm", "Kashvi Sethi": "Kashvi",
          "Suchinth K Shivaram": "Suchint", "Roopasree": "Roopashree", "Amith": "Amit", "Nitya Sharma": "Nitya",
-         "Nityaa": "Nityaa Chaturvedi", "Nishant Raj": "Nishant", "Arpit Jaggi": "Arpit", "Dhanush N C": "Dhanush N C"}
+         "Nityaa": "Nityaa Chaturvedi", "Suchinth": "Suchint", "Rhythum": "Rhythm", "Dhanush": "Dhanush N C", "Nishant Raj": "Nishant", "Arpit Jaggi": "Arpit", "Dhanush N C": "Dhanush N C"}
 PODS = {   # TL -> IRs in their pod (from the team mapping sheet)
     'Harsh': ['Bhavika', 'Dhanush N C', 'Santosh', 'Pavithra', 'Karan', 'Shubhangini', 'Anjali Arvind Kumar'],
     'Yashika': ['Aksa', 'Sahana', 'Priyam', 'Shreya', 'Bhavna Sharma', 'Aditya', 'Anisto', 'Nityaa Chaturvedi'],

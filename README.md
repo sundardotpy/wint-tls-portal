@@ -69,6 +69,10 @@ No accounts in the beta. `ACCESS_KEY` is the shared team key; `SESSION_SECRET` s
 - `db/seed/team-structure.xlsx` (the staff structure export) is git-ignored; keep your local copy to re-run `scripts/seed_from_sheet.py`.
 - Anisto is on the roster but not in the structure file; seeded as IR. Anusha has resigned and is removed. Vaibhavi is L&D.
 
+## Daily roster sync
+
+A GitHub Actions job syncs the roster from the Google Sheet into Neon at 9:40 AM IST: see [docs/ROSTER_SYNC.md](docs/ROSTER_SYNC.md) for the keys it needs.
+
 ## Deploy
 
 Beta plan, Neon status and env vars: [docs/DEPLOY.md](docs/DEPLOY.md). Schema conventions: [db/README.md](db/README.md).

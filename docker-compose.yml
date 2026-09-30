@@ -1,0 +1,50 @@
+# Local beta: Postgres 16 + migrations + seed data + the app on http://localhost:3000
+# Start:   docker compose up --build
+# Reset:   docker compose down -v && docker compose up --build
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: wint_tls
+    ports: ["5432:5432"]
+    volumes: [dbdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d wint_tls"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    image: ghcr.io/amacneil/dbmate:2
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/wint_tls?sslmode=disable
+    volumes: [./db:/db]
+    command: ["--migrations-dir", "/db/migrations", "--no-dump-schema", "--wait", "up"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  seed:
+    image: postgres:16-alpine
+    environment:
+      PGPASSWORD: postgres
+    volumes: [./db/seed:/seed:ro]
+    # Reloads the sample week (Sep 30 to Oct 4) on every `up`. Remove this service to keep your edits.
+    command: ["psql", "-h", "db", "-U", "postgres", "-d", "wint_tls", "-v", "ON_ERROR_STOP=1", "-q", "-f", "/seed/seed.sql"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/wint_tls?sslmode=disable
+      ACCESS_KEY: ${ACCESS_KEY:-wintcxtl}
+      SESSION_SECRET: ${SESSION_SECRET:-local-dev-secret-change-me-please}
+      INSECURE_COOKIE: "1" # plain http on localhost
+    ports: ["3000:3000"]
+    depends_on:
+      seed: { condition: service_completed_successfully }
+
+volumes:
+  dbdata:

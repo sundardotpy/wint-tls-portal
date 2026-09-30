@@ -1,0 +1,26 @@
+# dependencies and build output
+node_modules
+.next
+out
+coverage
+*.tsbuildinfo
+next-env.d.ts
+
+# secrets and local config (only .env.example is committed)
+.env
+.env.*
+!.env.example
+.vercel
+
+# local tooling
+.DS_Store
+*.log
+.venv
+venv
+__pycache__
+
+# raw source files for the tool icons (converted PNGs live in public/tool-icons)
+icons-to-convert/
+
+# raw staff export used to build seed.sql (kept local; seed.sql is committed)
+db/seed/*.xlsx

@@ -1,0 +1,66 @@
+# Snapshot of Google Sheet "CX Team Essentials" > tab "Roster CX Team": weeks 28 Sep (rows I239:O302) and 5 Oct (rows A15:F76).
+# Pulled 2026-09-30 via the Google Sheets connector. Loaded by scripts/seed_from_sheet.py --snapshot.
+# One line per person: canonical name | sheet spellings | 11 cells for 30 Sep, 1 Oct ... 10 Oct, separated by ~
+# A cell is the sheet text, optionally followed by @colour: R red (leave), L green (half day), Y yellow (extra day), P pink (sabbatical).
+# An empty cell is a week off; a cell of - means not on the roster that day (new joiner). Anusha (resigned) is left out on purpose.
+Neha|Neha|Neha~Neha~Neha@Y~~~Neha@R~Neha@R~Neha@R~Neha@R~Neha~
+Harsh|Harsh|Harsh (Email)~Harsh (ORM)~Harsh (Calls)@Y~~~Harsh~Harsh~Harsh~~~Harsh
+Yashika|Yashika|Yashika (BOT)~Yashika (Calls)~Yashika (ORM)@Y~~~Yashika~Yashika~Yashika~Yashika~Yashika~
+Puja|Puja|~Puja (Email)~Puja @Y~Puja (BOT)~Puja ~Puja~Puja~Puja~Puja~~Puja
+Sundar|Sundarr,Sundar|Sundarr (Calls)~Sundarr (BOT)~~Sundarr ~~Sundar~Sundar~Sundar~~Sundar~Sundar
+Vedant|Vedant|Vedant~Vedant~Vedant (Email)@Y~~~Vedant~Vedant~Vedant~Vedant~Vedant~
+Kriti|Kriti|Kriti (ORM)~~Kriti (BOT)@Y~Kriti ~Kriti (Email)~Kriti~Kriti~Kriti~Kriti~~
+Yashvi|Yashvi|Yashvi~Yashvi~Yashvi@Y~~~Yashvi~Yashvi~Yashvi~Yashvi~Yashvi~
+Isna|Isna|Isna~Isna~Isna@Y~~~Isna~Isna~Isna~Isna~Isna~
+Manorathi|Manorathi|Manorathi~Manorathi~Manorathi@Y~~~Manorathi~Manorathi~Manorathi~Manorathi~Manorathi~
+Nandani|Nandani|Nandani~Nandani@R~~~~Nandani~Nandani~Nandani~Nandani~Nandani~
+Sindhu|Sindhu|Sindhu  L~Sindhu ~Sindhu@Y~~~Sindhu~Sindhu~Sindhu~Sindhu~Sindhu~
+Dipti|Dipti|Dipti~Dipti~Dipti@Y~~~Dipti~Dipti~Dipti~Dipti~Dipti~
+Vaibhavi|Vaibhavi|Vaibhavi~Vaibhavi~Vaibhavi@Y~~~Vaibhavi~Vaibhavi~Vaibhavi~Vaibhavi~Vaibhavi~
+Ritik|Ritik|Ritik~Ritik~Ritik@Y~~~Ritik~Ritik~Ritik~Ritik~Ritik~
+Anjali Arvind Kumar|Anjali|Anjali(12-9) ~Anjali(12-9)~~~~Anjali~Anjali~Anjali~~~Anjali
+Nityaa Chaturvedi|Nityaa|Nityaa ~Nityaa @R~~Nityaa @R~Nityaa ~~Nityaa ~Nityaa ~Nityaa ~Nityaa ~Nityaa 
+Ekdant Tomar|Ekdant|Ekdant (12-9) - avl in 1st half@L~Ekdant (12-9)@R~Ekdant (12-9)@Y~Ekdant ~~~Ekdant ~Ekdant ~Ekdant ~~Ekdant 
+Bhavana Patil|Bhavana|Bhavana L~Bhavana~Bhavana@Y~Bhavana~~~Bhavana~Bhavana~Bhavana~~Bhavana
+Ashwitha|Ashwitha|Ashwitha ~~~Ashwitha ~Ashwitha ~~Ashwitha ~Ashwitha ~Ashwitha ~Ashwitha ~
+Viraj|Viraj|Viraj - Repayment~Viraj - Repayment~Viraj - Repayment@Y~~~Viraj ~Viraj ~Viraj ~Viraj ~Viraj ~
+Priyadharshini|Priya Darshini|Priya Darshini~Priya Darshini~~Priya Darshini~~Priya Darshini~Priya Darshini~~~Priya Darshini~Priya Darshini
+Pooja|Pooja HB|Pooja HB - E~Pooja HB~Pooja HB@Y~Pooja HB~Pooja HB~~Pooja HB~Pooja HB~Pooja HB~Pooja HB~Pooja HB
+Aditya|Aditya|~Aditya~Aditya@Y~Aditya~Aditya~~Aditya~Aditya~Aditya~Aditya~Aditya
+Tushar|Tushar|Tushar ~~~Tushar ~Tushar ~Tushar ~~Tushar ~Tushar ~Tushar ~
+Priti|Priti|Priti~Priti~Priti@Y~~~Priti~Priti~Priti~Priti~Priti~
+Anwesha|Anwesha|Anwesha~Anwesha~~~Anwesha~Anwesha~Anwesha~~~Anwesha~Anwesha
+Bhavika|Bhavika|Bhavika - E~~Bhavika @Y~Bhavika ~Bhavika ~Bhavika ~~Bhavika ~Bhavika ~Bhavika ~
+Aksa|Aksa|~Aksa~~Aksa~Aksa~Aksa~Aksa~Aksa~Aksa~~
+Sneha|Sneha R S,Sneha|Sneha R S ~~Sneha R S @Y~Sneha R S ~Sneha R S ~Sneha ~~Sneha ~Sneha ~Sneha ~Sneha 
+Dhanush N C|Dhanush N C,Dhanush|~~Dhanush N C @Y~Dhanush N C ~Dhanush N C ~Dhanush ~Dhanush ~Dhanush ~~Dhanush ~Dhanush 
+Elton|Elton|Elton - E~Elton ~~Elton ~Elton ~~Elton ~Elton ~Elton ~Elton ~
+Sahana|Sahana|~~Sahana @Y~Sahana ~Sahana ~~Sahana ~Sahana ~Sahana ~Sahana ~Sahana 
+Nirmiti|Nirmiti|Nirmiti - ORM~Nirmiti~Nirmiti@Y~~Nirmiti~Nirmiti~Nirmiti~Nirmiti~~~Nirmiti
+Sai|Sai|Sai@R~Sai~Sai@Y~Sai~Sai~~Sai~Sai~Sai~Sai~Sai
+Pavithra|Pavithra|~Pavithra@R~~Pavithra~Pavithra~Pavithra~~Pavithra~Pavithra~Pavithra~
+Hassan|Hasan|~~Hasan@Y~Hasan~Hasan~~Hasan~Hasan~Hasan~Hasan~Hasan
+Priyam|Priyam Agarwal,Priyam|Priyam Agarwal  L~Priyam Agarwal ~~~Priyam Agarwal ~Priyam  ~Priyam  ~~Priyam  ~~Priyam  
+Hillol|Hillol Das,Hillol|Hillol Das~Hillol Das~~~Hillol Das~Hillol ~Hillol ~~Hillol ~~Hillol 
+Shreya|Shreya Sankaran,Shreya|Shreya Sankaran - C~Shreya Sankaran ~Shreya Sankaran @Y~Shreya Sankaran ~~Shreya  ~Shreya  ~Shreya  ~Shreya  ~~
+Santosh|Santosh Kumar Gandhe,Santosh|Santosh Kumar Gandhe @P~Santosh Kumar Gandhe ~Santosh Kumar Gandhe @Y~Santosh Kumar Gandhe ~Santosh Kumar Gandhe ~Santosh  ~~Santosh  ~Santosh  ~Santosh  ~
+Aishwarya|Aishwarya Gupta,Aishwarya|~Aishwarya Gupta~Aishwarya Gupta@Y~Aishwarya Gupta~Aishwarya Gupta~~Aishwarya ~Aishwarya ~Aishwarya ~Aishwarya ~Aishwarya 
+Bhavna Sharma|Bhavna Sharma|Bhavna Sharma~Bhavna Sharma~Bhavna Sharma@Y~~Bhavna Sharma~Bhavna Sharma~Bhavna Sharma~~Bhavna Sharma~~Bhavna Sharma
+Rhythm|Rhythum Singhal,Rhythum|~Rhythum Singhal~~Rhythum Singhal~Rhythum Singhal~Rhythum ~~Rhythum ~Rhythum ~Rhythum ~
+Kashvi|Kashvi Sethi,Kashvi|~~Kashvi Sethi@Y~Kashvi Sethi~Kashvi Sethi~~Kashvi~Kashvi~Kashvi~Kashvi~Kashvi
+Suchint|Suchinth K Shivaram,Suchinth|Suchinth K Shivaram - SIP~Suchinth K Shivaram~Suchinth K Shivaram@Y~~~Suchinth ~Suchinth ~Suchinth ~~~Suchinth 
+Roopashree|Roopasree|Roopasree - E~Roopasree ~Roopasree @Y~~~Roopasree ~Roopasree ~~Roopasree ~~Roopasree 
+Charchita|Charchita|Charchita L~Charchita~Charchita@Y~Charchita~~Charchita~~Charchita~~Charchita~Charchita
+Anushka|Anushka|Anushka ~~Anushka @Y~Anushka ~Anushka ~Anushka ~~~Anushka ~Anushka ~Anushka 
+Karan|Karan|Karan L~Karan ~~~Karan ~Karan ~~Karan ~~Karan ~Karan 
+Amit|Amith|~~Amith@Y~Amith~Amith~Amith~~Amith~Amith~Amith~Amith
+Devansh|Devansh|Devansh@R~~~Devansh~Devansh~Devansh~~Devansh~Devansh~Devansh~
+Nitya|Nitya Sharma|Nitya Sharma SWAP ~Nitya Sharma (12-9)~Nitya Sharma (12-9)@Y~~~Nitya Sharma @R~Nitya Sharma @R~Nitya Sharma @R~Nitya Sharma ~Nitya Sharma ~
+Divya|Divya|Divya (12-9) - C~Divya (12-9)~~~~Divya @P~~Divya @P~~Divya @P~Divya @P
+Shubhangini|Shubhangini|Shubhangini - avl in 2nd half @R~Shubhangini~Shubhangini@Y~Shubhangini~~Shubhangini~Shubhangini~~~Shubhangini~Shubhangini
+Nishant|Nishant Raj,Nishant|Nishant Raj (12-9) SWAP - C~~~Nishant Raj~Nishant Raj~Nishant~Nishant~Nishant~Nishant~Nishant~
+Arpit|Arpit Jaggi,Arpit|Arpit Jaggi - C~Arpit Jaggi~Arpit Jaggi@Y~~~Arpit ~Arpit ~~~Arpit ~Arpit 
+Anisto|Anisto|Anisto~Anisto~Anisto@Y~~~Anisto~Anisto~Anisto~Anisto~Anisto~
+Charvi|Charvi|-~-~-~-~-~Charvi~Charvi~Charvi~Charvi~Charvi~
+Priyank|Priyank|-~-~-~-~-~Priyank~Priyank~Priyank~Priyank~Priyank~
+Vedansh|Vedansh|-~-~-~-~-~Vedansh~Vedansh~Vedansh~Vedansh~Vedansh~

@@ -1,0 +1,27 @@
+"use client";
+
+import { useActionState } from "react";
+import { login, type LoginState } from "./actions";
+import { buttonClass } from "@/core/ui/Button";
+
+export function LoginForm({ names }: { names: string[] }) {
+  const [state, action, pending] = useActionState<LoginState, FormData>(login, {});
+  return (
+    <form action={action} className="flex flex-col gap-4">
+      <label className="flex flex-col gap-2">
+        <span className="text-xs font-semibold text-ink-2">Who are you?</span>
+        <select name="name" required defaultValue={state.name ?? ""} key={state.name ?? "none"} className="min-h-11 rounded-lg border border-line bg-surface px-3 text-sm">
+          <option value="" disabled>Pick your name</option>
+          {names.map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </label>
+      <label className="flex flex-col gap-2">
+        <span className="text-xs font-semibold text-ink-2">Access key</span>
+        <input name="key" type="password" required autoComplete="current-password" placeholder="Enter the team key"
+          className="min-h-11 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand-600" />
+      </label>
+      {state.error && <p role="alert" className="rounded-lg bg-leave-bg px-3 py-2 text-sm font-medium text-leave">{state.error}</p>}
+      <button disabled={pending} className={buttonClass("primary", "min-h-11 w-full")}>{pending ? "Checking…" : "Open portal"}</button>
+    </form>
+  );
+}

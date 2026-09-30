@@ -1,0 +1,13 @@
+import { BarChart3, Clock, Code2, Database, Link2, MessageSquare, UserCog, Users } from "lucide-react";
+import type { ModuleIcon } from "@/modules/registry";
+
+export const MODULE_ICON: Record<ModuleIcon, React.ComponentType<{ className?: string }>> = {
+  roster: Users,
+  clock: Clock,
+  database: Database,
+  code: Code2,
+  link: Link2,
+  chat: MessageSquare,
+  team: UserCog,
+  chart: BarChart3,
+};

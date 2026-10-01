@@ -62,6 +62,14 @@ Response:
 - Resigned people still on old rows (`RESIGNED` in `parse.ts`) are skipped silently.
 - Every call is logged in `roster_sync_runs`.
 
+## Routine environment (Claude Code)
+Set these in the environment the routine runs in, so the prompt needs no pasted URL or token:
+```
+ROSTER_SYNC_URL=https://wint-tls-portal.vercel.app/api/roster-sync
+SYNC_TOKEN=<same value as in Vercel>
+```
+The environment's network access must also allow the host `wint-tls-portal.vercel.app`, or the sandbox proxy rejects the POST with a 403.
+
 ## Routine prompt (paste into the Claude routine, every day at 9:40 IST)
 ```
 Sync today's roster from the Google Sheet to the CX TL Portal.
@@ -75,8 +83,8 @@ Sync today's roster from the Google Sheet to the CX TL Portal.
    R red, H bright green, Y yellow, P pink (#EAD1DC), M orange; omit c for white or light green.
    Keep t exactly as written. Do not interpret tags. Skip fully blank rows.
 4. POST it with curl:
-   curl -s -X POST https://wint-tls-portal.vercel.app/api/roster-sync \
-     -H "Authorization: Bearer <SYNC_TOKEN>" -H "Content-Type: application/json" \
+   curl -s -X POST "$ROSTER_SYNC_URL" \
+     -H "Authorization: Bearer $SYNC_TOKEN" -H "Content-Type: application/json" \
      -d '{"source":"claude-routine","days":[{"date":"YYYY-MM-DD","rows":[...]},{...}]}'
 5. Read the reply. Post to Slack channel #<CHANNEL NAME>: who is on leave or half day today, how many people changed (changedNames),
    any "unknown" names, and any skipped day with its reason. If ok is false or the call failed, say so clearly.

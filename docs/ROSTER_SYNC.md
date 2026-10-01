@@ -15,7 +15,7 @@ Claude routine (9:40)  ──POST JSON + token──▶  /api/roster-sync  ─�
 4. Redeploy after adding the env var.
 
 ## The endpoint
-`POST https://<your-site>/api/roster-sync` with header `Authorization: Bearer <SYNC_TOKEN>` and `Content-Type: application/json`.
+`POST https://wint-tls-portal.vercel.app/api/roster-sync` with header `Authorization: Bearer <SYNC_TOKEN>` and `Content-Type: application/json`.
 
 ```json
 {
@@ -75,10 +75,10 @@ Sync today's roster from the Google Sheet to the CX TL Portal.
    R red, H bright green, Y yellow, P pink (#EAD1DC), M orange; omit c for white or light green.
    Keep t exactly as written. Do not interpret tags. Skip fully blank rows.
 4. POST it with curl:
-   curl -s -X POST https://<your-site>/api/roster-sync \
+   curl -s -X POST https://wint-tls-portal.vercel.app/api/roster-sync \
      -H "Authorization: Bearer <SYNC_TOKEN>" -H "Content-Type: application/json" \
      -d '{"source":"claude-routine","days":[{"date":"YYYY-MM-DD","rows":[...]},{...}]}'
-5. Read the reply. Post to Slack: who is on leave or half day today, how many people changed (changedNames),
+5. Read the reply. Post to Slack channel #<CHANNEL NAME>: who is on leave or half day today, how many people changed (changedNames),
    any "unknown" names, and any skipped day with its reason. If ok is false or the call failed, say so clearly.
 ```
 Checking first: ask the routine to add `"dryRun": true` for its first run. The Slack message then shows what it would have changed.

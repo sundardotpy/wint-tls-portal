@@ -1,5 +1,7 @@
 """
 Build db/migrations/20261001000004_tools.sql from db/seed/tools-bookmarks.csv.
+Migration 4 is frozen once applied: tools added later (e.g. Konnect Insights) get their own migration, so do not
+re-run this to add them.
 Tools are reference data (also needed on Neon, where the seed is not run), so the rows live in the migration.
 Re-run after editing the CSV, then `docker compose down -v && docker compose up --build` (or edit rows in SQL).
 Columns: Bookmark name, link, Type, Collection. Collection groups the tools.

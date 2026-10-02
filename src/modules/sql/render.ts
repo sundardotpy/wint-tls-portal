@@ -4,7 +4,7 @@
 //   - text and phone values may only sit inside single quotes in the template, and every ' in them is doubled
 //   - backslashes and control characters are rejected (a backslash can break out of a string on some databases)
 //   - the template is substituted in one pass, so a value that looks like {{another}} is never expanded
-import type { ParamDef, ParamKind } from "./types";
+import type { ParamDef, ParamKind, Risk } from "./types";
 
 export type Values = Record<string, string>;
 export type Check = { ok: true; value: string } | { ok: false; error: string };
@@ -59,6 +59,20 @@ export function lintTemplate(sql: string, defs: ParamDef[], opt: { allowUnused?:
       if (bare.test(sql)) problems.push(`{{${d.key}}} is a ${d.kind} value, so it must sit inside single quotes: '{{${d.key}}}'`);
     }
   }
+  return problems;
+}
+
+/**
+ * A "read" template skips the check and confirmation steps, so it must really be a single SELECT.
+ * This stops a write that was filed as a lookup from slipping through.
+ */
+export function lintRisk(sql: string, risk: Risk): string[] {
+  if (risk !== "read") return [];
+  const body = sql.trim().replace(/;\s*$/, "");
+  const problems: string[] = [];
+  if (!/^(select|with)\b/i.test(body)) problems.push("a lookup query must start with SELECT");
+  if (body.includes(";")) problems.push("a lookup query must be a single statement");
+  if (/\b(insert|update|delete|drop|alter|truncate|create|grant|revoke|merge|call|exec|execute|copy)\b/i.test(body)) problems.push("a lookup query must not contain a write or DDL keyword");
   return problems;
 }
 

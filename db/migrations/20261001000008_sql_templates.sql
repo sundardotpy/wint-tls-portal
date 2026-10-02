@@ -66,7 +66,19 @@ DELETE FROM referralsignupmapping
 WHERE userid = '{{referee_user_id}}';$q$,
  $q$select m.id as mapping_id, m.userid, (select count(*) from referral_interest_rewards r where r.referral_signup_mapping_id = m.id) as reward_rows from referralsignupmapping m where m.userid = '{{referee_user_id}}';$q$,
  'This cannot be undone. Copy the check result somewhere first, and run both statements together, in this order.',
- 30);
+ 30),
+
+('kyc_rejection_reason',
+ 'Check KYC rejection reason',
+ 'Shows the KYC request rows for a user, including the reason the KYC was rejected.',
+ 'KYC', 'read',
+ $j$[
+  {"key":"userid","label":"User id","kind":"int","example":"1234567"}
+ ]$j$::jsonb,
+ $q$select * from ops_kyc_request_tracker where userid = {{userid}};$q$,
+ NULL,
+ NULL,
+ 40);
 
 -- migrate:down
 drop table sql_templates;

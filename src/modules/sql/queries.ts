@@ -2,7 +2,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/core/db";
-import { lintTemplate } from "./render";
+import { lintRisk, lintTemplate } from "./render";
 import type { SqlTemplate } from "./types";
 
 const Param = z.object({
@@ -26,14 +26,16 @@ export async function getTemplates(): Promise<{ templates: SqlTemplate[]; proble
     const key = String(x.key);
     const params = z.array(Param).safeParse(x.params);
     if (!params.success) { problems.push({ key, problems: ["parameter definitions are invalid"] }); continue; }
+    const risk = x.risk as SqlTemplate["risk"];
     const found = [
       ...lintTemplate(String(x.sqlText), params.data),
+      ...lintRisk(String(x.sqlText), risk),
       ...(x.checkSql ? lintTemplate(String(x.checkSql), params.data, { allowUnused: true }).map((p) => `check query: ${p}`) : []),
     ];
     if (found.length) { problems.push({ key, problems: found }); continue; }
     templates.push({
       id: Number(x.id), key, title: String(x.title), description: String(x.description ?? ""), category: String(x.category),
-      risk: x.risk as SqlTemplate["risk"], params: params.data, sql: String(x.sqlText),
+      risk, params: params.data, sql: String(x.sqlText),
       checkSql: x.checkSql ? String(x.checkSql) : null, notes: x.notes ? String(x.notes) : null,
     });
   }

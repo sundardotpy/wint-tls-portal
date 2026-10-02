@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lintTemplate, placeholders, previewSql, render, validateParam } from "./render";
+import { lintRisk, lintTemplate, placeholders, previewSql, render, validateParam } from "./render";
 import type { ParamDef } from "./types";
 
 const name: ParamDef = { key: "name", label: "Name", kind: "text" };
@@ -94,4 +94,22 @@ describe("previewSql", () => {
   it("keeps unfilled fields visible", () => {
     expect(previewSql("where p = '{{phone}}' and n = '{{name}}'", [phone, name], { name: "Aditi" })).toBe("where p = '{{phone}}' and n = 'Aditi'");
   });
+});
+
+describe("lintRisk: a lookup must really be a lookup", () => {
+  it("accepts a plain select and a with-select", () => {
+    expect(lintRisk("select * from ops_kyc_request_tracker where userid = {{userid}};", "read")).toEqual([]);
+    expect(lintRisk("with x as (select 1) select * from x", "read")).toEqual([]);
+  });
+  it("rejects writes, DDL and extra statements filed as lookups", () => {
+    expect(lintRisk("update t set a = 1", "read").length).toBeGreaterThan(0);
+    expect(lintRisk("delete from t", "read").length).toBeGreaterThan(0);
+    expect(lintRisk("select 1; drop table t", "read").length).toBeGreaterThan(0);
+    expect(lintRisk("select * from t; select * from u", "read").length).toBeGreaterThan(0);
+    expect(lintRisk("with d as (delete from t returning *) select * from d", "read").length).toBeGreaterThan(0);
+  });
+  it("does not trip on column names that contain a keyword", () => {
+    expect(lintRisk("select updated_at, created_by, deleted from t", "read")).toEqual([]);
+  });
+  it("leaves change queries alone", () => expect(lintRisk("update t set a = 1", "update")).toEqual([]));
 });

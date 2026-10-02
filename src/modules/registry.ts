@@ -13,7 +13,7 @@ export type PortalModule = {
 export const MODULES: PortalModule[] = [
   { key: "roster", label: "Roster", href: "/roster", icon: "roster", enabled: true },
   { key: "slots", label: "TL Slots", href: "/slots", icon: "clock", enabled: true },
-  { key: "sql-repo", label: "SQL Repo", href: "/sql", icon: "database", enabled: false },
+  { key: "sql-repo", label: "SQL Repo", href: "/sql", icon: "database", enabled: true },
   { key: "api-repo", label: "API Repo", href: "/api-repo", icon: "code", enabled: false },
   { key: "tools", label: "Tools", href: "/tools", icon: "link", enabled: true },
   { key: "team-management", label: "Team Management", href: "/team", icon: "team", enabled: false },

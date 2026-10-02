@@ -11,6 +11,7 @@ Migrations are plain SQL with dbmate markers (`-- migrate:up` / `-- migrate:down
 | roster | `roster_entries`, `roster_assignments`, views `roster_day`, `channel_staffing`, `roster_rule_violations` |
 | slots | `tl_slots` (reads `roster_day` to find TLs on duty) |
 | tools | `tool_collections`, `tools` |
+| sql | `sql_templates` (templates with `{{placeholders}}`; the portal only builds SQL, it never runs it against the Wint database) |
 
 Adding a module (Team Management, Leave Analytics, SQL Repo, API Repo, 1:1s):
 - Prefix new tables with the module name (`sqlrepo_queries`, `oneonone_notes`), except where the name is already unambiguous.

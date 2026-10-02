@@ -35,11 +35,3 @@ export async function getPublished(date: string): Promise<PublishedSlot[]> {
     avatarUrl: (x.avatarUrl as string) ?? null,
   }));
 }
-
-/** The published slot covering `minute` on `date`, if any. */
-export async function getOnSlot(date: string, minute: number) {
-  const slots = await getPublished(date);
-  const i = slots.findIndex((s) => minute >= s.start && minute < s.end);
-  if (i < 0) return null;
-  return { current: slots[i], next: slots[i + 1] ?? null };
-}

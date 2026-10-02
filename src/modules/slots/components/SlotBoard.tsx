@@ -7,6 +7,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { AlertTriangle, GripVertical } from "lucide-react";
 import { CHANNEL_SHORT, STATUS_LABEL, type Channel, type Status } from "@/core/channels";
 import { fmtMinutes } from "@/core/dates";
+import { useClock } from "@/core/useClock";
 import { Avatar } from "@/core/ui/Avatar";
 import { Button } from "@/core/ui/Button";
 import { Tag, STATUS_TAG } from "@/core/ui/Tag";
@@ -109,9 +110,12 @@ function Side({ onDuty, off }: { onDuty: DutyTL[]; off: DutyTL[] }) {
   );
 }
 
-export function SlotBoard({ date, onDuty, off, published, nowMinute }: {
-  date: string; onDuty: DutyTL[]; off: DutyTL[]; published: PublishedSlot[]; nowMinute: number | null;
+export function SlotBoard({ date, today, onDuty, off, published, nowMinute }: {
+  date: string; today: string; onDuty: DutyTL[]; off: DutyTL[]; published: PublishedSlot[]; nowMinute: number;
 }) {
+  // The server only knows the minute it rendered in; the browser keeps it moving so the live slot, progress bar and "Up next" stay true.
+  const clock = useClock({ today, minute: nowMinute });
+  const liveNow = date === clock.today ? clock.minute : null;
   const names = useMemo(() => new Map([...onDuty, ...off].map((t) => [t.personId, t.name])), [onDuty, off]);
   published.forEach((p) => names.set(p.personId, p.name));
   const avatars = new Map([...onDuty, ...off, ...published].map((t) => [t.personId, t.avatarUrl]));
@@ -136,7 +140,7 @@ export function SlotBoard({ date, onDuty, off, published, nowMinute }: {
   const items: Item[] = draft
     ? splitDay(order.length).map((s, i) => ({ id: order[i], name: names.get(order[i]) ?? "?", avatarUrl: avatars.get(order[i]), group: groupOf(order[i]), ...s }))
     : published.map((p) => ({ id: p.personId, name: p.name, avatarUrl: p.avatarUrl, group: groupOf(p.personId), start: p.start, end: p.end }));
-  const liveIndex = nowMinute == null ? -1 : items.findIndex((i) => nowMinute >= i.start && nowMinute < i.end);
+  const liveIndex = liveNow == null ? -1 : items.findIndex((i) => liveNow >= i.start && liveNow < i.end);
 
   function onDragEnd(e: DragEndEvent) {
     if (!e.over || e.active.id === e.over.id) return;
@@ -218,7 +222,7 @@ export function SlotBoard({ date, onDuty, off, published, nowMinute }: {
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
               <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
                 <ol aria-label="Slots">
-                  {items.map((it, i) => <SlotBlock key={it.id} item={it} draft={draft} now={draft ? null : nowMinute} next={liveIndex >= 0 && i === liveIndex + 1} />)}
+                  {items.map((it, i) => <SlotBlock key={it.id} item={it} draft={draft} now={draft ? null : liveNow} next={liveIndex >= 0 && i === liveIndex + 1} />)}
                 </ol>
               </SortableContext>
             </DndContext>

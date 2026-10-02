@@ -9,6 +9,9 @@ import { Board } from "./Board";
 import { Table } from "./Table";
 import { Week } from "./Week";
 import { OverridePanel } from "./OverridePanel";
+import { PullCard } from "./PullCard";
+import { findPulls } from "../pulls";
+import { dayParts } from "@/core/dates";
 import type { RosterRow, Staffing, Violation } from "../types";
 
 export type View = "board" | "table" | "week";
@@ -28,9 +31,9 @@ function Stat({ value, label }: { value: number | string; label: string }) {
   );
 }
 
-export function RosterView({ date, today, view, user, rows, weekRows, monday, staffing, violations }: {
+export function RosterView({ date, today, view, user, rows, prevRows, prevDate, weekRows, monday, staffing, violations }: {
   date: string; today: string; view: View; user: string;
-  rows: RosterRow[]; weekRows: RosterRow[]; monday: string;
+  rows: RosterRow[]; prevRows: RosterRow[]; prevDate: string; weekRows: RosterRow[]; monday: string;
   staffing: Staffing[]; violations: Violation[];
 }) {
   const [filter, setFilter] = useState<Filter>("all");
@@ -57,6 +60,14 @@ export function RosterView({ date, today, view, user, rows, weekRows, monday, st
   const podSize = rows.filter((r) => r.tlName === user).length;
   const FILTER_NAME: Record<Filter, string> = { all: "All", pod: `My pod (${user})`, tls: "TLs", late: "Late", shift: "12-9 shift", edited: "Edited" };
   const shownWeek = weekRows.filter(match);
+  // Pull list: IRs on emails or chat the day before who are off that queue today. Honours the same filters as the board.
+  const pulls = useMemo(() => {
+    const all = findPulls(prevRows, rows);
+    const keep = (i: { today: RosterRow | null; yesterday: RosterRow }) => match(i.today ?? i.yesterday);
+    return { email: all.email.filter(keep), chat: all.chat.filter(keep) };
+  }, [prevRows, rows, match]);
+  const pd = dayParts(prevDate);
+  const prevLabel = `${pd.dow} ${pd.day} ${pd.month}`;
   const onFloor = rows.filter((r) => r.team === "ir" || r.team === "tl");
   const stats = {
     working: onFloor.filter((r) => isWorking(r.status)).length,
@@ -132,7 +143,8 @@ export function RosterView({ date, today, view, user, rows, weekRows, monday, st
           <b className="font-semibold text-ink">No IRs are mapped to {user} yet.</b> My pod lists the IRs whose TL is {user}. So far only Sundar&apos;s pod is set up; the rest need the IR to TL mapping filled in.
         </div>
       )}
-      {view === "board" && rows.length > 0 && <Board rows={shown} staffing={staffing} violations={violations} onOpen={setOpen} filtered={filtered} />}
+      {view === "board" && rows.length > 0 && <Board rows={shown} staffing={staffing} violations={violations} onOpen={setOpen} filtered={filtered}
+        beforeOthers={<PullCard pulls={pulls} staffing={staffing} yesterdayLabel={prevLabel} hasYesterday={prevRows.length > 0} onOpen={setOpen} />} />}
       {view === "table" && rows.length > 0 && <Table rows={shown} onOpen={setOpen} />}
       {view === "week" && <Week rows={shownWeek} monday={monday} today={today} onOpen={setOpen} />}
 

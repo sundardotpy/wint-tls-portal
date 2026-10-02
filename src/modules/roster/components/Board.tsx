@@ -54,8 +54,10 @@ function ChannelCard({ channel, rows, staffing, flagged, filtered, onOpen }: {
   );
 }
 
-export function Board({ rows, staffing, violations, onOpen, filtered }: {
+export function Board({ rows, staffing, violations, onOpen, filtered, beforeOthers }: {
   rows: RosterRow[]; staffing: Staffing[]; violations: { channel: string; rule: string; detail: string }[]; onOpen: (r: RosterRow) => void; filtered: boolean;
+  /** Rendered between the channel cards and "Other teams" (the pull card). */
+  beforeOthers?: React.ReactNode;
 }) {
   const byChannel = (c: Channel) => rows.filter((r) => isWorking(r.status) && r.channels.includes(c));
   const unassigned = rows.filter((r) => (r.team === "ir" || r.team === "tl") && isWorking(r.status) && r.channels.length === 0);
@@ -79,6 +81,8 @@ export function Board({ rows, staffing, violations, onOpen, filtered }: {
           </section>
         )}
       </div>
+
+      {beforeOthers}
 
       {others.length > 0 && (
         <section className="rounded-[14px] border border-line bg-surface px-4 py-3.5">

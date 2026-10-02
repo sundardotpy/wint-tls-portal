@@ -1,6 +1,6 @@
 import { isISODate, longDate, nowMinutesIST, todayIST } from "@/core/dates";
 import { TopBar } from "@/core/shell/TopBar";
-import { getDutyTLs, getOnSlot, getPublished } from "@/modules/slots/queries";
+import { getDutyTLs, getPublished } from "@/modules/slots/queries";
 import { SlotBoard } from "@/modules/slots/components/SlotBoard";
 
 export default async function SlotsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -8,14 +8,15 @@ export default async function SlotsPage({ searchParams }: { searchParams: Promis
   const today = todayIST();
   const date = isISODate(sp.date) ? sp.date : today;
   const now = nowMinutesIST();
-  const [{ onDuty, off }, published, onSlot] = await Promise.all([getDutyTLs(date), getPublished(date), getOnSlot(today, now)]);
+  const [{ onDuty, off }, published, todaySlots] = await Promise.all([getDutyTLs(date), getPublished(date), date === today ? Promise.resolve(null) : getPublished(today)]);
+  const slots = todaySlots ?? published;
   return (
     <>
       <TopBar title="TL Slots" subtitle="Query duty · 10 AM to 7 PM" date={date} dateLabel={longDate(date)}
-        hrefFor={(d) => `/slots?date=${d}`} onSlot={onSlot} />
+        hrefFor={(d) => `/slots?date=${d}`} slots={slots} now={{ today, minute: now }} />
       {/* key resets draft state when the date or the published board changes */}
       <SlotBoard key={`${date}-${published.map((p) => p.personId).join(".")}-${published[0]?.publishedAt ?? ""}`}
-        date={date} onDuty={onDuty} off={off} published={published} nowMinute={date === today ? now : null} />
+        date={date} today={today} onDuty={onDuty} off={off} published={published} nowMinute={now} />
     </>
   );
 }

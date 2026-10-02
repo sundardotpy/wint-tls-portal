@@ -1,21 +1,23 @@
 import Link from "next/link";
 import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
-import { addDays, fmtMinutes, longDate, shortDate, todayIST } from "../dates";
+import { addDays, longDate, shortDate, todayIST } from "../dates";
 import { ThemeToggle } from "./ThemeToggle";
-import { Avatar } from "../ui/Avatar";
 import { Logo } from "../ui/Logo";
 import { buttonClass } from "../ui/Button";
-
-type OnSlot = { current: { name: string; avatarUrl: string | null; end: number }; next: { name: string } | null } | null;
+import { OnSlotNow } from "./OnSlotNow";
+import type { SlotLite } from "../onslot";
+import type { Clock } from "../useClock";
 
 export function TopBar({
-  title, subtitle, date, hrefFor, onSlot, dateLabel, step = 1,
+  title, subtitle, date, hrefFor, slots, now, dateLabel, step = 1,
 }: {
   title: string;
   subtitle: string;
   date: string;
   hrefFor: (date: string) => string;
-  onSlot: OnSlot;
+  /** Today's published slots and the server's clock; the browser keeps "on slot now" current from here. */
+  slots: SlotLite[];
+  now: Clock;
   dateLabel?: string;
   step?: number;
 }) {
@@ -35,13 +37,7 @@ export function TopBar({
           <Link aria-label={step === 7 ? "Next week" : "Next day"} href={hrefFor(addDays(date, step))} className="flex size-8 items-center justify-center rounded-md hover:bg-sunken"><ChevronRight className="size-5 text-ink-2" /></Link>
         </div>
         <Link href={hrefFor(today)} className={buttonClass("secondary")}>Today</Link>
-        {onSlot && (
-          <span className="flex items-center gap-2 rounded-full border border-brand-100 bg-brand-50 py-2 pl-2.5 pr-3.5 text-xs">
-            <span className="size-2 animate-pulse rounded-full bg-brand-500" />
-            <span className="font-medium text-ink-2">On slot now</span>
-            <span className="font-semibold text-brand-700">{onSlot.current.name} · till {fmtMinutes(onSlot.current.end).replace(" AM", "").replace(" PM", "")}</span>
-          </span>
-        )}
+        <OnSlotNow slots={slots} now={now} variant="pill" />
         <ThemeToggle />
       </header>
 
@@ -60,21 +56,7 @@ export function TopBar({
           </Link>
           <Link aria-label={step === 7 ? "Next week" : "Next day"} href={hrefFor(addDays(date, step))} className="flex size-11 items-center justify-center rounded-xl border border-line bg-surface"><ChevronRight className="size-5 text-ink-2" /></Link>
         </div>
-        {onSlot && (
-          <div className="mx-4 mb-3 flex items-center gap-3 rounded-[14px] bg-brand-600 px-3.5 py-3 text-on-brand">
-            <Avatar name={onSlot.current.name} src={onSlot.current.avatarUrl} size={36} className="bg-surface text-brand-700" />
-            <div className="mr-auto">
-              <p className="text-[10px] font-semibold opacity-80">ON SLOT NOW</p>
-              <p className="text-[15px] font-semibold">{onSlot.current.name} · till {fmtMinutes(onSlot.current.end)}</p>
-            </div>
-            {onSlot.next && (
-              <div className="text-right">
-                <p className="text-[10px] font-semibold opacity-80">Next</p>
-                <p className="text-[13px] font-semibold">{onSlot.next.name}</p>
-              </div>
-            )}
-          </div>
-        )}
+        <OnSlotNow slots={slots} now={now} variant="banner" />
       </header>
     </>
   );

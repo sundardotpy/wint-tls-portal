@@ -18,7 +18,7 @@ export type View = "board" | "table" | "week";
 type Filter = "all" | "tls" | "late" | "shift" | "edited" | "pod";
 
 const FILTERS: { k: Filter; l: string }[] = [
-  { k: "all", l: "All" }, { k: "pod", l: "My pod" }, { k: "tls", l: "TLs" },
+  { k: "all", l: "All" }, { k: "pod", l: "My team" }, { k: "tls", l: "TLs" },
   { k: "late", l: "Late" }, { k: "shift", l: "12-9" }, { k: "edited", l: "Edited" },
 ];
 
@@ -58,7 +58,7 @@ export function RosterView({ date, today, view, user, rows, prevRows, prevDate, 
   const shown = rows.filter(match);
   const filtered = filter !== "all" || q.trim() !== "";
   const podSize = rows.filter((r) => r.tlName === user).length;
-  const FILTER_NAME: Record<Filter, string> = { all: "All", pod: `My pod (${user})`, tls: "TLs", late: "Late", shift: "12-9 shift", edited: "Edited" };
+  const FILTER_NAME: Record<Filter, string> = { all: "All", pod: `My team (${user})`, tls: "TLs", late: "Late", shift: "12-9 shift", edited: "Edited" };
   const shownWeek = weekRows.filter(match);
   // Pull list: IRs on emails or chat the day before who are off that queue today. Honours the same filters as the board.
   const pulls = useMemo(() => {
@@ -140,7 +140,7 @@ export function RosterView({ date, today, view, user, rows, prevRows, prevDate, 
       )}
       {filter === "pod" && podSize === 0 && rows.length > 0 && (
         <div role="status" className="rounded-xl border border-line bg-surface px-4 py-3 text-[13px] text-ink-2">
-          <b className="font-semibold text-ink">No IRs are mapped to {user} yet.</b> My pod lists the IRs whose TL is {user}. So far only Sundar&apos;s pod is set up; the rest need the IR to TL mapping filled in.
+          <b className="font-semibold text-ink">No IRs are mapped to {user} yet.</b> My team lists the IRs whose TL is {user}.
         </div>
       )}
       {view === "board" && rows.length > 0 && <Board rows={shown} staffing={staffing} violations={violations} onOpen={setOpen} filtered={filtered}

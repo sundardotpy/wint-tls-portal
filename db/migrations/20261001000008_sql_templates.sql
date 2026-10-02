@@ -10,7 +10,7 @@ create table sql_templates (
   description  text     not null default '',
   category     text     not null,
   risk         sql_risk not null,
-  params       jsonb    not null default '[]',   -- [{key, label, kind: text|phone|int, help?, example?}]
+  params       jsonb    not null default '[]',   -- [{key, label, kind: text|phone|int, example?}]
   sql_text     text     not null,                -- the statement(s) with {{key}} placeholders
   check_sql    text,                             -- read-only query to run first, to see who the change will hit
   notes        text,
@@ -28,8 +28,8 @@ insert into sql_templates (key, title, description, category, risk, params, sql_
  'The name saved for the user does not match the name Digio returned after they e-signed, which breaks the e-sign. Sets the address proof name to the e-sign name.',
  'Users', 'update',
  $j$[
-  {"key":"user_esign_name","label":"Name on the e-sign","kind":"text","help":"Exactly as Digio returned it","example":"Aditi Rao"},
-  {"key":"user_phone_number","label":"User mobile number","kind":"phone","help":"In the same format as usertable.usermobilenumber","example":"9876543210"}
+  {"key":"user_esign_name","label":"Name on the e-sign","kind":"text","example":"Aditi Rao"},
+  {"key":"user_phone_number","label":"User mobile number","kind":"phone","example":"9876543210"}
  ]$j$::jsonb,
  $q$update master_address_details set address_proof_name ='{{user_esign_name}}' where userid in (select userid from usertable where usermobilenumber = '{{user_phone_number}}');$q$,
  $q$select u.userid, u.usermobilenumber, m.address_proof_name as current_name from master_address_details m join usertable u on u.userid = m.userid where u.usermobilenumber = '{{user_phone_number}}';$q$,
@@ -41,7 +41,7 @@ insert into sql_templates (key, title, description, category, risk, params, sql_
  'Sets the referral reward scheme to TWO_X for a referee, when it did not happen through the normal flow or in an ad hoc case.',
  'Referrals', 'update',
  $j$[
-  {"key":"referee_user_id","label":"Referee user id","kind":"int","help":"The user id of the person who was referred","example":"1234567"}
+  {"key":"referee_user_id","label":"Referee user id","kind":"int","example":"1234567"}
  ]$j$::jsonb,
  $q$update referralsignupmapping set reward_scheme='TWO_X' where userid = {{referee_user_id}};$q$,
  $q$select id, userid, reward_scheme from referralsignupmapping where userid = {{referee_user_id}};$q$,
@@ -53,7 +53,7 @@ insert into sql_templates (key, title, description, category, risk, params, sql_
  'Removes the referral for a referee: first the interest reward rows that hang off the mapping, then the mapping itself.',
  'Referrals', 'delete',
  $j$[
-  {"key":"referee_user_id","label":"Referee user id","kind":"int","help":"The user id of the person who was referred","example":"1234567"}
+  {"key":"referee_user_id","label":"Referee user id","kind":"int","example":"1234567"}
  ]$j$::jsonb,
  $q$DELETE FROM referral_interest_rewards
 WHERE referral_signup_mapping_id = (

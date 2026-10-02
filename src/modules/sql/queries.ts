@@ -9,7 +9,6 @@ const Param = z.object({
   key: z.string().regex(/^[A-Za-z0-9_]+$/),
   label: z.string().min(1),
   kind: z.enum(["text", "phone", "int"]),
-  help: z.string().optional(),
   example: z.string().optional(),
 });
 
@@ -20,7 +19,7 @@ export async function getTemplates(): Promise<{ templates: SqlTemplate[]; proble
   const r = await db.execute(sql`
     select id::int as id, key, title, description, category, risk::text as risk, params, sql_text as "sqlText",
            check_sql as "checkSql", notes
-      from sql_templates where is_active order by category, position, title`);
+      from sql_templates where is_active order by position, title`);
   const templates: SqlTemplate[] = [];
   const problems: TemplateProblem[] = [];
   for (const x of r.rows as Record<string, unknown>[]) {

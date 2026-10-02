@@ -5,7 +5,6 @@ export type ParamDef = {
   key: string;        // the {{key}} placeholder in the SQL
   label: string;
   kind: ParamKind;
-  help?: string;
   example?: string;
 };
 

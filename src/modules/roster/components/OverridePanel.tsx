@@ -86,7 +86,7 @@ export function OverridePanel({ row, onClose }: { row: RosterRow | null; onClose
               <div className="flex items-center gap-3 border-b border-line px-5 pb-4 pt-3 md:px-6 md:pt-5">
                 <div className="mr-auto">
                   <Dialog.Title className="text-lg font-bold">{row.name}</Dialog.Title>
-                  <p className="text-xs text-ink-3">{shortDate(row.date)} · {TEAM_LABEL[row.team]}{row.tlName ? ` · Pod ${row.tlName}` : ""}</p>
+                  <p className="text-xs text-ink-3">{shortDate(row.date)} · {TEAM_LABEL[row.team]}{row.tlName ? ` · Team ${row.tlName}` : ""}</p>
                 </div>
                 {row.source === "app" && <Tag kind="edited">Edited{row.updatedBy ? ` by ${row.updatedBy}` : ""}</Tag>}
                 <Dialog.Close aria-label="Close" className="rounded-md p-1.5 hover:bg-sunken"><X className="size-5" /></Dialog.Close>

@@ -9,7 +9,7 @@ export function metaFor(r: RosterRow): string {
   parts.push(r.shift === "12_to_9" ? "12 to 9" : "10 to 7");
   if (r.availability === "first_half") parts.push("1st half");
   if (r.availability === "second_half") parts.push("2nd half");
-  if (r.tlName) parts.push(`Pod: ${r.tlName}`);
+  if (r.tlName) parts.push(`Team: ${r.tlName}`);
   return parts.join(" · ");
 }
 

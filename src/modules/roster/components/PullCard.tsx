@@ -29,7 +29,7 @@ function Row({ item, onOpen }: { item: PullItem; onOpen: (r: NonNullable<PullIte
       <Avatar name={item.name} src={item.avatarUrl} />
       <span className="min-w-0 flex-1 text-left">
         <span className="block truncate text-[13px] font-semibold">{item.name}</span>
-        <span className="block truncate text-[11px] text-ink-3">{item.detail}{half ? ` (${half})` : ""}{item.tlName ? ` · Pod: ${item.tlName}` : ""}</span>
+        <span className="block truncate text-[11px] text-ink-3">{item.detail}{half ? ` (${half})` : ""}{item.tlName ? ` · Team: ${item.tlName}` : ""}</span>
       </span>
       <Tag kind={REASON_TAG[item.reason]}>{REASON_LABEL[item.reason]}</Tag>
     </>

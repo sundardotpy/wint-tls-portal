@@ -35,14 +35,14 @@ function CopyButton({ text, disabled, label, primary }: { text: string; disabled
 function MetabaseChip() {
   return (
     <a href={DB_CONSOLE_URL} target="_blank" rel="noopener noreferrer"
-      className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-brand-100 bg-brand-50 px-4 text-sm font-semibold text-brand-700 transition-colors hover:bg-brand-100">
+      className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-brand-100 bg-brand-50 px-4 text-sm font-semibold leading-5 text-brand-700 transition-colors hover:bg-brand-100">
       Open Metabase <ExternalLink className="size-3.5" />
     </a>
   );
 }
 
 function Code({ children }: { children: string }) {
-  return <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-line bg-canvas p-4 font-mono text-[12.5px] leading-5 text-ink">{children}</pre>;
+  return <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-line bg-canvas p-4 font-mono text-[13px] leading-6 text-ink">{children}</pre>;
 }
 
 export function SqlBuilder({ templates, problems, loadError }: { templates: SqlTemplate[]; problems: { key: string; problems: string[] }[]; loadError: string | null }) {
@@ -105,16 +105,16 @@ export function SqlBuilder({ templates, problems, loadError }: { templates: SqlT
             <nav aria-label="Templates" className="flex flex-col gap-5">
               {groups.map((g) => (
                 <section key={g.title} className="flex flex-col gap-1.5">
-                  <h2 className="px-1 pb-0.5 text-xs font-semibold text-ink-3">{g.title}</h2>
+                  <h2 className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-3">{g.title}</h2>
                   {g.list.map((x) => {
                     const on = t?.key === x.key;
                     return (
                       <button key={x.key} onClick={() => setSel(x.key)} aria-current={on}
-                        className={cn("flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors", on ? "border-brand-100 bg-brand-50" : "border-transparent hover:bg-sunken")}>
-                        <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold", on ? "bg-brand-600 text-on-brand" : "bg-sunken text-ink-3")}>{numberOf(x.key)}</span>
+                        className={cn("flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors", on ? "border-brand-100 bg-brand-50" : "border-transparent hover:bg-sunken")}>
+                        <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold", on ? "bg-brand-600 text-on-brand" : "bg-sunken text-ink-3")}>{numberOf(x.key)}</span>
                         <span className="min-w-0">
-                          <span className={cn("block text-sm font-semibold leading-5", on ? "text-brand-700" : "text-ink-2")}>{x.title}</span>
-                          <span className={cn("block text-xs", on ? "text-brand-700/80" : "text-ink-3")}>{x.category}</span>
+                          <span className={cn("block text-sm font-semibold leading-5", on ? "text-brand-700" : "text-ink")}>{x.title}</span>
+                          <span className={cn("block text-xs leading-4", on ? "text-brand-700/80" : "text-ink-3")}>{x.category}</span>
                         </span>
                       </button>
                     );
@@ -125,27 +125,27 @@ export function SqlBuilder({ templates, problems, loadError }: { templates: SqlT
 
             {t && main && (
               <section aria-label={t.title} className="min-w-0 overflow-hidden rounded-[18px] border border-line bg-surface">
-                <div className="flex flex-col gap-6 p-5 md:p-7">
-                  <header className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-6 p-5 md:p-6">
+                  <header className="flex flex-col gap-2">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <h2 className="text-lg font-semibold">{t.title}</h2>
+                      <h2 className="text-lg font-semibold leading-7">{t.title}</h2>
                       {RISK_TAG[t.risk] && <Tag kind={RISK_TAG[t.risk]!.kind}>{RISK_TAG[t.risk]!.label}</Tag>}
                     </div>
-                    <p className="text-sm text-ink-2">{t.description}</p>
+                    <p className="max-w-prose text-sm leading-6 text-ink-2">{t.description}</p>
                   </header>
 
-                  <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     {t.params.map((p) => {
                       const raw = v[p.key] ?? "";
                       const r = raw ? validateParam(p, raw) : null;
                       return (
-                        <label key={p.key} className="flex flex-col gap-2">
-                          <span className="text-[15px] font-medium">{p.label}</span>
+                        <label key={p.key} className="flex flex-col gap-1.5">
+                          <span className="text-[13px] font-medium text-ink-2">{p.label}</span>
                           <input value={raw} inputMode={p.kind === "text" ? "text" : "numeric"} autoComplete="off" spellCheck={false}
                             onChange={(e) => setValues((s) => ({ ...s, [t.key]: { ...(s[t.key] ?? {}), [p.key]: e.target.value } }))}
                             placeholder={p.example ? `e.g. ${p.example}` : undefined}
                             aria-invalid={r != null && !r.ok}
-                            className={cn("min-h-12 rounded-xl border bg-surface px-4 text-[15px] outline-none placeholder:text-ink-3 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20", r && !r.ok ? "border-leave" : "border-line-strong")} />
+                            className={cn("min-h-11 rounded-lg border bg-surface px-3.5 text-sm outline-none placeholder:text-ink-3 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20", r && !r.ok ? "border-leave" : "border-line-strong")} />
                           {r && !r.ok && <span role="alert" className="text-xs font-medium text-leave">{r.error}</span>}
                         </label>
                       );
@@ -154,7 +154,7 @@ export function SqlBuilder({ templates, problems, loadError }: { templates: SqlT
 
                   {check && (
                     <div className="flex flex-col gap-3 border-t border-line pt-6">
-                      <h3 className="text-base font-semibold">Check who it hits</h3>
+                      <h3 className="text-sm font-semibold">Check who it hits</h3>
                       <Code>{previewSql(t.checkSql!, t.params, v)}</Code>
                       <div className="flex flex-wrap items-center gap-2.5">
                         <CopyButton text={check.ok ? check.sql : ""} disabled={!check.ok} label="Copy check" />
@@ -164,13 +164,13 @@ export function SqlBuilder({ templates, problems, loadError }: { templates: SqlT
                   )}
 
                   <div className="flex flex-col gap-3 border-t border-line pt-6">
-                    <h3 className="text-base font-semibold">{isChange ? "Run the change" : "Query"}</h3>
+                    <h3 className="text-sm font-semibold">{isChange ? "Run the change" : "Query"}</h3>
                     <Code>{previewSql(t.sql, t.params, v)}</Code>
-                    {t.notes && <p className="text-sm text-ink-2">{t.notes}</p>}
+                    {t.notes && <p className="text-[13px] leading-5 text-ink-3">{t.notes}</p>}
                   </div>
                 </div>
 
-                <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-canvas px-5 py-4 md:px-7">
+                <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-canvas px-5 py-4 md:px-6">
                   {isChange ? (
                     <label className="flex items-center gap-2.5 text-sm">
                       <input type="checkbox" checked={!!checked[t.key]} onChange={(e) => setChecked((s) => ({ ...s, [t.key]: e.target.checked }))} className="size-4" />

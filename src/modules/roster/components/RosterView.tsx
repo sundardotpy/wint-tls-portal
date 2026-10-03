@@ -128,7 +128,7 @@ export function RosterView({ date, today, view, user, rows, prevRows, prevDate, 
         <label className="ml-auto flex min-h-10 w-full items-center gap-2 rounded-[10px] border border-line bg-surface px-3 sm:w-60">
           <Search className="size-4 text-ink-3" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search person" aria-label="Search person"
-            className="w-full bg-transparent text-[13px] outline-none placeholder:text-ink-3" />
+            className="w-full bg-transparent text-base outline-none placeholder:text-ink-3 md:text-[13px]" />
         </label>
       </div>
 

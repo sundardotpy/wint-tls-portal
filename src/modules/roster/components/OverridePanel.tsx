@@ -158,7 +158,7 @@ export function OverridePanel({ row, onClose }: { row: RosterRow | null; onClose
                   <span className="text-xs font-semibold text-ink-2">Note (optional)</span>
                   <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={300}
                     placeholder="Why the change, for the other TLs"
-                    className="rounded-[10px] border border-line bg-surface px-3 py-2.5 text-sm outline-none focus:border-brand-600" />
+                    className="rounded-[10px] border border-line bg-surface px-3 py-2.5 text-base outline-none focus:border-brand-600 md:text-sm" />
                 </label>
 
                 <p className="text-[11px] text-ink-3">Changes last until the 9:40 AM sync rewrites this day from the sheet.</p>

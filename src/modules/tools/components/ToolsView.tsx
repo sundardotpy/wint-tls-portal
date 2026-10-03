@@ -68,7 +68,7 @@ export function ToolsView({ collections }: { collections: ToolCollection[] }) {
             <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
             <input
               type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter tools…" aria-label="Filter tools"
-              className="min-h-10 w-full rounded-lg border border-line bg-canvas pl-9 pr-3 text-sm outline-none focus:border-brand-600"
+              className="min-h-11 w-full rounded-lg border border-line bg-canvas pl-9 pr-3 text-base outline-none focus:border-brand-600 md:min-h-10 md:text-sm"
             />
           </label>
         </div>

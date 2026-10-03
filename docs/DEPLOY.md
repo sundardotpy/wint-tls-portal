@@ -21,6 +21,7 @@
 | `ACCESS_KEY` | The team key. Use a real one for the deployed beta, not the local `wintcxtl`. |
 | `SESSION_SECRET` | `openssl rand -hex 32` |
 | `SYNC_TOKEN` | `openssl rand -hex 32`. Token the roster routine sends to `/api/roster-sync` (see [ROSTER_SYNC.md](ROSTER_SYNC.md)). Sensitive. |
+| `ROSTER_VIEW_KEY` | `openssl rand -hex 16`. The key in the link for the no-login, view-only roster (`/view/<key>`). Leave it unset to keep that page switched off. Sensitive. |
 
 3. Use a separate Neon branch for Preview deployments so previews never write to production data.
 4. Region: pick Singapore (`sin1`) to sit next to Neon `ap-southeast-1`.

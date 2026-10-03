@@ -30,8 +30,8 @@ services:
     environment:
       PGPASSWORD: postgres
     volumes: [./db/seed:/seed:ro]
-    # Reloads the sample week (Sep 30 to Oct 4) on every `up`. Remove this service to keep your edits.
-    command: ["psql", "-h", "db", "-U", "postgres", "-d", "wint_tls", "-v", "ON_ERROR_STOP=1", "-q", "-f", "/seed/seed.sql"]
+    # Reloads the roster (Sep 30 to Oct 10) and then September (Sep 1 to 29) on every `up`. Remove this service to keep your edits.
+    command: ["psql", "-h", "db", "-U", "postgres", "-d", "wint_tls", "-v", "ON_ERROR_STOP=1", "-q", "-f", "/seed/seed.sql", "-f", "/seed/seed-2026-09.sql"]
     depends_on:
       migrate: { condition: service_completed_successfully }
 
@@ -42,6 +42,7 @@ services:
       ACCESS_KEY: ${ACCESS_KEY:-wintcxtl}
       SESSION_SECRET: ${SESSION_SECRET:-local-dev-secret-change-me-please}
       SYNC_TOKEN: ${SYNC_TOKEN:-}
+      ROSTER_VIEW_KEY: ${ROSTER_VIEW_KEY:-}
       INSECURE_COOKIE: "1" # plain http on localhost
     ports: ["3000:3000"]
     depends_on:

@@ -24,7 +24,7 @@ function Cell({ r }: { r?: RosterRow }) {
   );
 }
 
-export function Week({ rows, monday, today, onOpen }: { rows: RosterRow[]; monday: string; today: string; onOpen: (r: RosterRow) => void }) {
+export function Week({ rows, monday, today, onOpen }: { rows: RosterRow[]; monday: string; today: string; onOpen?: (r: RosterRow) => void }) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   const people = new Map<number, { name: string; avatarUrl: string | null; team: string; byDate: Map<string, RosterRow> }>();
   for (const r of rows) {
@@ -67,9 +67,13 @@ export function Week({ rows, monday, today, onOpen }: { rows: RosterRow[]; monda
                       const r = p.byDate.get(d);
                       return (
                         <td key={d} className={cn("border-l border-line p-0 text-center", d === today && "bg-brand-50/60")}>
-                          <button disabled={!r} onClick={() => r && onOpen(r)} className="flex min-h-11 w-full items-center justify-center px-1.5 py-1.5 hover:bg-sunken disabled:cursor-default disabled:hover:bg-transparent">
-                            <Cell r={r} />
-                          </button>
+                          {onOpen ? (
+                            <button disabled={!r} onClick={() => r && onOpen(r)} className="flex min-h-11 w-full items-center justify-center px-1.5 py-1.5 hover:bg-sunken disabled:cursor-default disabled:hover:bg-transparent">
+                              <Cell r={r} />
+                            </button>
+                          ) : (
+                            <span className="flex min-h-11 w-full items-center justify-center px-1.5 py-1.5"><Cell r={r} /></span>
+                          )}
                         </td>
                       );
                     })}

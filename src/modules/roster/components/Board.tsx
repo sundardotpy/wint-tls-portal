@@ -10,11 +10,17 @@ import type { RosterRow, Staffing } from "../types";
 
 const ORDER: Channel[] = ["email", "chat", "calls", "orm", "sip", "repayment"];
 
+/** A person chip in the availability lists: a button when the roster is editable, plain text when it is read-only. */
+function Pill({ row, onOpen, children }: { row: RosterRow; onOpen?: (r: RosterRow) => void; children: React.ReactNode }) {
+  const cls = "flex min-h-9 items-center gap-2 rounded-full border border-line bg-canvas py-1 pl-3 pr-1.5 text-xs font-medium";
+  return onOpen ? <button onClick={() => onOpen(row)} className={cls}>{children}</button> : <span className={cls}>{children}</span>;
+}
+
 const VISIBLE = 5;          // doers visible before the list scrolls
 const ROW = 62;             // person card height (54) + gap (8)
 
 function ChannelCard({ channel, rows, staffing, flagged, filtered, onOpen }: {
-  channel: Channel; rows: RosterRow[]; staffing?: Staffing; flagged: string[]; filtered: boolean; onOpen: (r: RosterRow) => void;
+  channel: Channel; rows: RosterRow[]; staffing?: Staffing; flagged: string[]; filtered: boolean; onOpen?: (r: RosterRow) => void;
 }) {
   const [atEnd, setAtEnd] = useState(false);
   const sup = rows.filter((r) => r.role === "supervisor");
@@ -55,7 +61,7 @@ function ChannelCard({ channel, rows, staffing, flagged, filtered, onOpen }: {
 }
 
 export function Board({ rows, staffing, violations, onOpen, filtered, beforeOthers }: {
-  rows: RosterRow[]; staffing: Staffing[]; violations: { channel: string; rule: string; detail: string }[]; onOpen: (r: RosterRow) => void; filtered: boolean;
+  rows: RosterRow[]; staffing: Staffing[]; violations: { channel: string; rule: string; detail: string }[]; onOpen?: (r: RosterRow) => void; filtered: boolean;
   /** Rendered between the channel cards and "Other teams" (the pull card). */
   beforeOthers?: React.ReactNode;
 }) {
@@ -89,10 +95,10 @@ export function Board({ rows, staffing, violations, onOpen, filtered, beforeOthe
           <h2 className="mb-2.5 text-sm font-semibold">Other teams · availability only</h2>
           <div className="flex flex-wrap gap-2">
             {others.map((r) => (
-              <button key={r.entryId} onClick={() => onOpen(r)} className="flex min-h-9 items-center gap-2 rounded-full border border-line bg-canvas py-1 pl-3 pr-1.5 text-xs font-medium">
+              <Pill key={r.entryId} onOpen={onOpen} row={r}>
                 {r.name} <span className="text-ink-3">{TEAM_LABEL[r.team]}</span>
                 {isWorking(r.status) ? <Tag kind="edited">In</Tag> : <Tag kind={STATUS_TAG[r.status] ?? "neutral"}>{STATUS_LABEL[r.status]}</Tag>}
-              </button>
+              </Pill>
             ))}
           </div>
         </section>
@@ -103,10 +109,10 @@ export function Board({ rows, staffing, violations, onOpen, filtered, beforeOthe
         {off.length === 0 ? <p className="text-xs text-ink-3">Everyone is in.</p> : (
           <div className="flex flex-wrap gap-2">
             {off.map((r) => (
-              <button key={r.entryId} onClick={() => onOpen(r)} className="flex min-h-9 items-center gap-2 rounded-full border border-line bg-canvas py-1 pl-3 pr-1.5 text-xs font-medium">
+              <Pill key={r.entryId} onOpen={onOpen} row={r}>
                 {r.name}{r.team === "tl" ? " · TL" : ""}
                 <Tag kind={STATUS_TAG[r.status] ?? "neutral"}>{STATUS_LABEL[r.status]}</Tag>
-              </button>
+              </Pill>
             ))}
           </div>
         )}

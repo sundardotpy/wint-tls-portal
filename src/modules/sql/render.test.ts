@@ -5,6 +5,7 @@ import type { ParamDef } from "./types";
 const name: ParamDef = { key: "name", label: "Name", kind: "text" };
 const phone: ParamDef = { key: "phone", label: "Phone", kind: "phone" };
 const uid: ParamDef = { key: "uid", label: "User id", kind: "int" };
+const acct: ParamDef = { key: "acct", label: "Account", kind: "digits" };
 
 describe("validateParam", () => {
   it("text: trims, collapses spaces and rejects empty, long, control and backslash input", () => {
@@ -29,6 +30,23 @@ describe("validateParam", () => {
     expect(validateParam(uid, "-5").ok).toBe(false);
     expect(validateParam(uid, "1.5").ok).toBe(false);
     expect(validateParam(uid, "1".repeat(19)).ok).toBe(false);
+  });
+});
+
+describe("validateParam: digits", () => {
+  it("keeps leading zeros and allows long account numbers", () => {
+    expect(validateParam(acct, "0012 3456-7890")).toEqual({ ok: true, value: "001234567890" });
+    expect(validateParam(acct, "1".repeat(20))).toEqual({ ok: true, value: "1".repeat(20) });
+  });
+  it("rejects letters, quotes, short and very long input", () => {
+    expect(validateParam(acct, "12345").ok).toBe(false);
+    expect(validateParam(acct, "1".repeat(31)).ok).toBe(false);
+    expect(validateParam(acct, "123456'; --").ok).toBe(false);
+    expect(validateParam(acct, "").ok).toBe(false);
+  });
+  it("may sit bare or quoted in a template, like a number", () => {
+    expect(lintTemplate("where a = '{{acct}}'", [acct])).toEqual([]);
+    expect(lintTemplate("where a = {{acct}}", [acct])).toEqual([]);
   });
 });
 

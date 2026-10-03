@@ -1,4 +1,4 @@
-export type ParamKind = "text" | "phone" | "int";
+export type ParamKind = "text" | "phone" | "int" | "digits";
 export type Risk = "read" | "update" | "delete";
 
 export type ParamDef = {

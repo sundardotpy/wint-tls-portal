@@ -8,7 +8,7 @@ import type { SqlTemplate } from "./types";
 const Param = z.object({
   key: z.string().regex(/^[A-Za-z0-9_]+$/),
   label: z.string().min(1),
-  kind: z.enum(["text", "phone", "int"]),
+  kind: z.enum(["text", "phone", "int", "digits"]),
   example: z.string().optional(),
 });
 

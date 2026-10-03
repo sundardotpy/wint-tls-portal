@@ -33,6 +33,13 @@ const RULES: Record<ParamKind, (raw: string) => Check> = {
     if (!/^\+?\d{8,15}$/.test(v)) return { ok: false, error: "Use digits only, 8 to 15 of them, with an optional leading +" };
     return { ok: true, value: v };
   },
+  /** Account numbers and similar: digits only, any length from 6 to 30, leading zeros kept (never turned into a number). */
+  digits(raw) {
+    const v = raw.replace(/[\s-]/g, "");
+    if (!v) return { ok: false, error: "Required" };
+    if (!/^\d{6,30}$/.test(v)) return { ok: false, error: "Digits only, 6 to 30 of them" };
+    return { ok: true, value: v };
+  },
   int(raw) {
     const v = raw.trim();
     if (!v) return { ok: false, error: "Required" };
@@ -53,7 +60,7 @@ export function lintTemplate(sql: string, defs: ParamDef[], opt: { allowUnused?:
   for (const p of used) if (!keys.has(p)) problems.push(`{{${p}}} has no parameter definition`);
   for (const d of defs) {
     if (!used.includes(d.key)) { if (!opt.allowUnused) problems.push(`parameter ${d.key} is not used in the SQL`); continue; }
-    if (d.kind !== "int") {
+    if (d.kind === "text" || d.kind === "phone") {
       // every occurrence of a text or phone placeholder must be wrapped in single quotes
       const bare = new RegExp(`(^|[^'])\\{\\{\\s*${d.key}\\s*\\}\\}|\\{\\{\\s*${d.key}\\s*\\}\\}([^']|$)`);
       if (bare.test(sql)) problems.push(`{{${d.key}}} is a ${d.kind} value, so it must sit inside single quotes: '{{${d.key}}}'`);

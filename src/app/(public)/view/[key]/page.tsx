@@ -1,0 +1,34 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { addDays, isISODate, mondayOf, todayIST } from "@/core/dates";
+import { PublicRosterView, type PublicView } from "@/modules/roster/components/PublicRosterView";
+import { clampDate, inWindow, publicWindow, toPublicRow, viewKeyOk } from "@/modules/roster/public";
+import { getRosterDay, getRosterRange } from "@/modules/roster/queries";
+
+// Read-only roster for associates, opened with a link and no login: /view/<ROSTER_VIEW_KEY>.
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Team roster", robots: { index: false, follow: false } };
+
+export default async function PublicRosterPage({ params, searchParams }: { params: Promise<{ key: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
+  const { key } = await params;
+  if (!viewKeyOk(key, process.env.ROSTER_VIEW_KEY)) notFound(); // a wrong or missing key looks like any other missing page
+
+  const sp = await searchParams;
+  const today = todayIST();
+  const date = clampDate(isISODate(sp.date) ? sp.date : today, today);
+  const view: PublicView = sp.view === "table" || sp.view === "week" ? sp.view : "board";
+  const monday = mondayOf(date);
+  const { min, max } = publicWindow(today);
+
+  const [rows, weekRows] = await Promise.all([
+    getRosterDay(date),
+    view === "week" ? getRosterRange(monday, addDays(monday, 6)) : Promise.resolve([]),
+  ]);
+
+  return (
+    <PublicRosterView
+      base={`/view/${key}`} date={date} today={today} view={view} monday={monday} min={min} max={max}
+      rows={rows.map(toPublicRow)} weekRows={weekRows.filter((r) => inWindow(r.date, today)).map(toPublicRow)}
+    />
+  );
+}

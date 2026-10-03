@@ -7,19 +7,20 @@ import { Tag, STATUS_TAG } from "@/core/ui/Tag";
 import { cn } from "@/core/ui/cn";
 import type { RosterRow } from "../types";
 
-export function Table({ rows, onOpen }: { rows: RosterRow[]; onOpen: (r: RosterRow) => void }) {
+export function Table({ rows, onOpen }: { rows: RosterRow[]; onOpen?: (r: RosterRow) => void }) {
+  const editable = !!onOpen; // read-only: no click-to-edit, no Source column
   return (
     <div className="overflow-hidden rounded-[14px] border border-line bg-surface">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] text-left text-[13px]">
           <thead className="bg-canvas text-[11px] font-semibold tracking-wide text-ink-3">
             <tr className="border-b border-line">
-              {["PERSON", "CHANNELS", "SHIFT", "STATUS", "LATE", "SOURCE", ""].map((h) => <th key={h} className="px-4 py-2.5">{h}</th>)}
+              {(editable ? ["PERSON", "CHANNELS", "SHIFT", "STATUS", "LATE", "SOURCE", ""] : ["PERSON", "CHANNELS", "SHIFT", "STATUS", "LATE"]).map((h) => <th key={h} className="px-4 py-2.5">{h}</th>)}
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.entryId} onClick={() => onOpen(r)} className={cn("cursor-pointer border-b border-line last:border-0 hover:bg-canvas", r.source === "app" && "bg-brand-50")}>
+              <tr key={r.entryId} onClick={onOpen && (() => onOpen(r))} className={cn("border-b border-line last:border-0", editable && "cursor-pointer hover:bg-canvas", r.source === "app" && "bg-brand-50")}>
                 <td className="px-4 py-2.5">
                   <span className="flex items-center gap-2.5">
                     <Avatar name={r.name} src={r.avatarUrl} strong={r.team === "tl"} />
@@ -40,14 +41,14 @@ export function Table({ rows, onOpen }: { rows: RosterRow[]; onOpen: (r: RosterR
                     : <Tag kind={STATUS_TAG[r.status]}>{STATUS_LABEL[r.status]}{r.availability === "first_half" ? " · 1st" : r.availability === "second_half" ? " · 2nd" : ""}</Tag>}
                 </td>
                 <td className="px-4 py-2.5">{r.isLate && <Tag kind="late">Late</Tag>}</td>
-                <td className="px-4 py-2.5">{r.source === "app" ? <Tag kind="edited">Edited{r.updatedBy ? ` · ${r.updatedBy}` : ""}</Tag> : <span className="text-ink-3">Sheet</span>}</td>
-                <td className="px-4 py-2.5 text-ink-3"><MoreHorizontal className="size-5" /></td>
+                {editable && <td className="px-4 py-2.5">{r.source === "app" ? <Tag kind="edited">Edited{r.updatedBy ? ` · ${r.updatedBy}` : ""}</Tag> : <span className="text-ink-3">Sheet</span>}</td>}
+                {editable && <td className="px-4 py-2.5 text-ink-3"><MoreHorizontal className="size-5" /></td>}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="border-t border-line px-4 py-3 text-xs text-ink-3">Showing {rows.length} · TLs first, then A to Z. Click a row to edit.</p>
+      <p className="border-t border-line px-4 py-3 text-xs text-ink-3">Showing {rows.length} · TLs first, then A to Z.{editable && " Click a row to edit."}</p>
     </div>
   );
 }

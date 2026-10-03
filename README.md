@@ -69,6 +69,16 @@ No accounts in the beta. `ACCESS_KEY` is the shared team key; `SESSION_SECRET` s
 - `db/seed/team-structure.xlsx` (the staff structure export) is git-ignored; keep your local copy to re-run `scripts/seed_from_sheet.py`.
 - Anisto is on the roster but not in the structure file; seeded as IR. Anusha has resigned and is removed. Vaibhavi is L&D.
 
+## Public roster for associates (no login)
+
+A read-only roster at `/view/<ROSTER_VIEW_KEY>`, for associates who do not have portal access. Anyone with the link can open it; a wrong key looks like a missing page, and with no key set the page is off.
+
+- Shows the board, table and week views with the All, TLs, Late and 12-9 filters and search. No editing, no "My team" or "Edited" filters, no pull list, no sidebar.
+- Hides who edited a day and why (notes, editor names, source), seniority levels and internal flags; this happens on the server (`src/modules/roster/public.ts`, tested).
+- Only shows from a week back to two weeks ahead.
+- Not indexed by search engines. To change the link, set a new `ROSTER_VIEW_KEY` in Vercel and redeploy; the old link stops working.
+- Vercel preview deployments sit behind Vercel sign-in, so the link only works for associates on the production domain.
+
 ## Daily roster sync
 
 A Claude routine reads the roster sheet at 9:40 AM IST and POSTs it to `/api/roster-sync`, which updates Neon. Payload, token and the routine prompt: [docs/ROSTER_SYNC.md](docs/ROSTER_SYNC.md).

@@ -13,17 +13,16 @@ export function metaFor(r: RosterRow): string {
   return parts.join(" · ");
 }
 
-export function PersonCard({ row, onOpen }: { row: RosterRow; onOpen: (r: RosterRow) => void }) {
+/** Without onOpen the card is read-only: same look, no click, no hover. */
+export function PersonCard({ row, onOpen }: { row: RosterRow; onOpen?: (r: RosterRow) => void }) {
   const tl = row.team === "tl";
-  return (
-    <button
-      type="button"
-      onClick={() => onOpen(row)}
-      className={cn(
-        "flex w-full items-center gap-2.5 rounded-[10px] border px-2.5 py-2 text-left transition-colors hover:border-brand-500 focus-visible:outline-2 focus-visible:outline-brand-600",
-        tl ? "border-brand-100 bg-brand-50" : "border-line bg-surface",
-      )}
-    >
+  const className = cn(
+    "flex w-full items-center gap-2.5 rounded-[10px] border px-2.5 py-2 text-left",
+    onOpen && "transition-colors hover:border-brand-500 focus-visible:outline-2 focus-visible:outline-brand-600",
+    tl ? "border-brand-100 bg-brand-50" : "border-line bg-surface",
+  );
+  const body = (
+    <>
       <Avatar name={row.name} src={row.avatarUrl} strong={tl} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
@@ -37,6 +36,9 @@ export function PersonCard({ row, onOpen }: { row: RosterRow; onOpen: (r: Roster
         {row.status === "half_day" && <Tag kind="half">Half</Tag>}
         {row.status === "extra_day" && <Tag kind="extra">Extra</Tag>}
       </span>
-    </button>
+    </>
   );
+  return onOpen
+    ? <button type="button" onClick={() => onOpen(row)} className={className}>{body}</button>
+    : <div className={className}>{body}</div>;
 }

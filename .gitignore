@@ -24,3 +24,6 @@ icons-to-convert/
 
 # raw staff export used to build seed.sql (kept local; seed.sql is committed)
 db/seed/*.xlsx
+
+# HR data pulled for leave analytics (never commit)
+reports/

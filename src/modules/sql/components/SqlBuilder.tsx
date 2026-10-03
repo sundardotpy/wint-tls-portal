@@ -51,8 +51,12 @@ export function SqlBuilder({ templates, problems, loadError }: { templates: SqlT
   const [values, setValues] = useState<Record<string, Values>>({});
   const [checked, setChecked] = useState<Record<string, boolean>>({});
 
-  // Changes first, then lookups; a query keeps its number whatever the search shows.
-  const ordered = useMemo(() => [...templates.filter((x) => x.risk !== "read"), ...templates.filter((x) => x.risk === "read")], [templates]);
+  // Changes first, then lookups. Inside each, related queries sit together by category (A to Z); the sort is stable,
+  // so queries keep their own order within a category. A query keeps its number whatever the search shows.
+  const ordered = useMemo(() => {
+    const byCategory = (list: SqlTemplate[]) => [...list].sort((a, b) => a.category.localeCompare(b.category));
+    return [...byCategory(templates.filter((x) => x.risk !== "read")), ...byCategory(templates.filter((x) => x.risk === "read"))];
+  }, [templates]);
   const numberOf = (key: string) => ordered.findIndex((x) => x.key === key) + 1;
 
   const visible = useMemo(() => {
@@ -60,10 +64,15 @@ export function SqlBuilder({ templates, problems, loadError }: { templates: SqlT
     if (!needle) return ordered;
     return ordered.filter((x) => `${x.title} ${x.description} ${x.category} ${x.key} ${x.sql}`.toLowerCase().includes(needle));
   }, [ordered, q]);
+  const withCategories = (list: SqlTemplate[]) => {
+    const m = new Map<string, SqlTemplate[]>();
+    for (const x of list) m.set(x.category, [...(m.get(x.category) ?? []), x]);
+    return [...m.entries()].map(([name, items]) => ({ name, items }));
+  };
   const groups = [
-    { title: GROUP_CHANGE, list: visible.filter((x) => x.risk !== "read") },
-    { title: GROUP_LOOKUP, list: visible.filter((x) => x.risk === "read") },
-  ].filter((g) => g.list.length > 0);
+    { title: GROUP_CHANGE, categories: withCategories(visible.filter((x) => x.risk !== "read")) },
+    { title: GROUP_LOOKUP, categories: withCategories(visible.filter((x) => x.risk === "read")) },
+  ].filter((g) => g.categories.length > 0);
 
   const t = visible.find((x) => x.key === sel) ?? visible[0] ?? null; // if the open query is searched away, show the first match
   const v = (t && values[t.key]) || {};
@@ -75,11 +84,11 @@ export function SqlBuilder({ templates, problems, loadError }: { templates: SqlT
   return (
     <>
       <header className="sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-surface px-4 py-3.5 md:px-8">
-        <div className="mr-auto">
+        <div className="mr-auto min-w-0 flex-1">
           <h1 className="text-[22px] font-bold md:text-xl">SQL Repo</h1>
-          <p className="text-xs text-ink-3">Query templates for fixing and checking customer data</p>
+          <p className="truncate text-xs text-ink-3">Query templates for fixing and checking customer data</p>
         </div>
-        <label className="relative order-3 block w-full md:order-none md:w-80">
+        <label className="relative order-3 block w-full md:order-none md:w-80 md:shrink-0">
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search queries" aria-label="Search queries"
             className="min-h-10 w-full rounded-lg border border-line bg-canvas pl-9 pr-3 text-sm outline-none focus:border-brand-600" />
@@ -87,7 +96,7 @@ export function SqlBuilder({ templates, problems, loadError }: { templates: SqlT
         <ThemeToggle />
       </header>
 
-      <div className="flex flex-col gap-4 px-4 pb-10 pt-4 md:px-8 md:pt-6">
+      <div className="flex flex-col gap-4 px-4 pb-10 pt-4 md:h-[calc(100dvh-73px)] md:overflow-hidden md:px-8 md:pb-6 md:pt-5">
         {loadError && <p role="alert" className="rounded-xl bg-leave-bg px-4 py-3 text-sm font-medium text-leave">{loadError} (has the SQL templates migration been applied?)</p>}
         {problems.length > 0 && (
           <div role="alert" className="rounded-xl bg-extra-bg px-4 py-3 text-[13px] font-medium text-extra">
@@ -101,31 +110,33 @@ export function SqlBuilder({ templates, problems, loadError }: { templates: SqlT
         ) : visible.length === 0 ? (
           <p className="rounded-[14px] border border-line bg-surface py-12 text-center text-sm text-ink-3">No queries match “{q}”.</p>
         ) : (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-[300px_1fr] md:items-start">
-            <nav aria-label="Templates" className="flex flex-col gap-5">
+          <div className="grid grid-cols-1 gap-5 md:min-h-0 md:flex-1 md:grid-cols-[300px_1fr] md:grid-rows-[minmax(0,1fr)]">
+            <nav aria-label="Templates" className="flex max-h-72 flex-col gap-5 overflow-y-auto pr-1 md:max-h-none md:min-h-0">
               {groups.map((g) => (
-                <section key={g.title} className="flex flex-col gap-1.5">
-                  <h2 className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-3">{g.title}</h2>
-                  {g.list.map((x) => {
-                    const on = t?.key === x.key;
-                    return (
-                      <button key={x.key} onClick={() => setSel(x.key)} aria-current={on}
-                        className={cn("flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors", on ? "border-brand-100 bg-brand-50" : "border-transparent hover:bg-sunken")}>
-                        <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold", on ? "bg-brand-600 text-on-brand" : "bg-sunken text-ink-3")}>{numberOf(x.key)}</span>
-                        <span className="min-w-0">
-                          <span className={cn("block text-sm font-semibold leading-5", on ? "text-brand-700" : "text-ink")}>{x.title}</span>
-                          <span className={cn("block text-xs leading-4", on ? "text-brand-700/80" : "text-ink-3")}>{x.category}</span>
-                        </span>
-                      </button>
-                    );
-                  })}
+                <section key={g.title} className="flex flex-col gap-3">
+                  <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-ink-3">{g.title}</h2>
+                  {g.categories.map((c) => (
+                    <div key={c.name} className="flex flex-col gap-0.5">
+                      <h3 className="px-1 pb-1 text-xs font-semibold text-ink-2">{c.name}</h3>
+                      {c.items.map((x) => {
+                        const on = t?.key === x.key;
+                        return (
+                          <button key={x.key} onClick={() => setSel(x.key)} aria-current={on}
+                            className={cn("flex items-center gap-3 rounded-xl border px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-600", on ? "border-brand-100 bg-brand-50" : "border-transparent hover:bg-sunken")}>
+                            <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold", on ? "bg-brand-600 text-on-brand" : "bg-sunken text-ink-3")}>{numberOf(x.key)}</span>
+                            <span className={cn("text-sm font-medium leading-5", on ? "text-brand-700" : "text-ink")}>{x.title}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))}
                 </section>
               ))}
             </nav>
 
             {t && main && (
-              <section aria-label={t.title} className="min-w-0 overflow-hidden rounded-[18px] border border-line bg-surface">
-                <div className="flex flex-col gap-6 p-5 md:p-6">
+              <section aria-label={t.title} className="flex min-w-0 flex-col overflow-hidden rounded-[18px] border border-line bg-surface md:min-h-0">
+                <div className="flex flex-col gap-6 p-5 md:min-h-0 md:flex-1 md:overflow-y-auto md:p-6">
                   <header className="flex flex-col gap-2">
                     <div className="flex flex-wrap items-center gap-2.5">
                       <h2 className="text-lg font-semibold leading-7">{t.title}</h2>
@@ -170,7 +181,7 @@ export function SqlBuilder({ templates, problems, loadError }: { templates: SqlT
                   </div>
                 </div>
 
-                <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-canvas px-5 py-4 md:px-6">
+                <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line bg-canvas px-5 py-4 md:px-6">
                   {isChange ? (
                     <label className="flex items-center gap-2.5 text-sm">
                       <input type="checkbox" checked={!!checked[t.key]} onChange={(e) => setChecked((s) => ({ ...s, [t.key]: e.target.checked }))} className="size-4" />

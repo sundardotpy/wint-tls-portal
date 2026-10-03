@@ -31,12 +31,14 @@ describe.skipIf(!process.env.SQL_SANDBOX)("templates against mock tables", () =>
       create temp table referral_interest_rewards (id serial primary key, referral_signup_mapping_id int);
       create temp table modification_change_log (id serial primary key, userid int, modification_task text, created_at timestamptz, last_updated timestamptz);
       create temp table transaction_blocked_mobile_numbers (id serial primary key, mobile_number text);
+      create temp table user_esigned_documents (id serial primary key, userid int, document_type text, document_count int, created_at timestamptz, vendor_webhook_response text);
       create temp table master_pan_details (id serial primary key, userid int, pan_name text);
       create temp table ops_kyc_request_tracker (id serial primary key, userid int, status text, rejection_reason text);
       insert into modification_change_log (userid, modification_task, created_at, last_updated) values (101, 'MOBILE_CHANGE', now() - interval '10 days', now() - interval '10 days'), (102, 'MOBILE_CHANGE', now() - interval '20 days', now() - interval '20 days'), (102, 'EMAIL_CHANGE', now(), now()), (103, 'MOBILE_CHANGE', now() - interval '3 days', now() - interval '3 days'), (103, 'MOBILE_CHANGE', now() - interval '1 day', now() - interval '1 day');
       insert into transaction_blocked_mobile_numbers (mobile_number) values ('9876543210'), ('9123456780');
       insert into master_pan_details (userid, pan_name) values (101, 'Old PAN A'), (102, 'Old PAN B'), (103, 'Old PAN C');
       insert into ops_kyc_request_tracker (userid, status, rejection_reason) values (101, 'REJECTED', 'PAN name mismatch'), (101, 'APPROVED', null), (102, 'REJECTED', 'Blurry selfie');
+      insert into user_esigned_documents (userid, document_type, created_at, vendor_webhook_response) values (101, 'DDPI_FORM', now() - interval '2 days', '{"payload":{"document":{"signing_parties":[{"pki_signature_details":{"name":"Older Name"}}]}}}'), (101, 'DDPI_FORM', now(), '{"payload":{"document":{"signing_parties":[{"pki_signature_details":{"name":"Aditi Rao"}}]}}}');
       insert into usertable values (101, '9876543210'), (102, '9123456780'), (103, '9000000003');
       insert into master_address_details (userid, address_proof_name) values (101, 'Old A'), (102, 'Old B'), (103, 'Old C');
       insert into referralsignupmapping (userid, reward_scheme) values (101, 'STANDARD'), (102, 'STANDARD');
@@ -78,7 +80,7 @@ describe.skipIf(!process.env.SQL_SANDBOX)("templates against mock tables", () =>
   it("fix_esign_name: the check finds one user, and the update changes only that user", async () => {
     const q = build("fix_esign_name", { user_esign_name: "Aditi D'Souza", user_phone_number: "98765 43210" });
     const chk = await db.query(q.check!);
-    expect(chk.rows).toEqual([{ userid: 101, usermobilenumber: "9876543210", current_name: "Old A" }]);
+    expect(chk.rows).toEqual([{ userid: 101, usermobilenumber: "9876543210", current_name: "Old A", esign_name: "Aditi Rao" }]);
     const upd = await db.query(q.main);
     expect(upd.rowCount).toBe(1);
     expect(await names()).toEqual({ 101: "Aditi D'Souza", 102: "Old B", 103: "Old C" });

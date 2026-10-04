@@ -3,7 +3,7 @@
 import { MoreHorizontal } from "lucide-react";
 import { CHANNEL_SHORT, STATUS_LABEL, isWorking } from "@/core/channels";
 import { Avatar } from "@/core/ui/Avatar";
-import { Tag, STATUS_TAG } from "@/core/ui/Tag";
+import { LevelTag, Tag, STATUS_TAG } from "@/core/ui/Tag";
 import { cn } from "@/core/ui/cn";
 import type { RosterRow } from "../types";
 
@@ -25,6 +25,7 @@ export function Table({ rows, onOpen }: { rows: RosterRow[]; onOpen?: (r: Roster
                   <span className="flex items-center gap-2.5">
                     <Avatar name={r.name} src={r.avatarUrl} strong={r.team === "tl"} />
                     <span className="font-semibold">{r.name}</span>
+                    {r.team === "ir" && <LevelTag level={r.level} />}
                     {r.team === "tl" && <Tag kind="tl">TL</Tag>}
                     {r.team !== "tl" && r.team !== "ir" && <Tag>{r.team === "leadership" ? "Senior TL" : r.team === "quality" ? "QA" : r.team === "operations" ? "Ops" : "L&D"}</Tag>}
                   </span>

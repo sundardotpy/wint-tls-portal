@@ -26,6 +26,12 @@ export function Tag({ kind = "neutral", children, className, title }: { kind?: T
   );
 }
 
+/** L1 / L2 next to an associate's name. Renders nothing when the level is unknown (the public page hides it). */
+export function LevelTag({ level }: { level: string | null | undefined }) {
+  if (!level) return null;
+  return <span title={`Level ${level.slice(1)}`} className="inline-flex shrink-0 items-center rounded-md bg-sunken px-1.5 text-[10px] font-semibold leading-4 text-ink-2">{level}</span>;
+}
+
 export const STATUS_TAG: Record<string, TagKind> = {
   leave: "leave",
   half_day: "half",

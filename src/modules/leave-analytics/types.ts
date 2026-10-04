@@ -9,6 +9,8 @@ export type DayRow = {
   pod: string;
   status: string;
   isLate: boolean;
+  /** False for people who have left or moved; their past days stay in team totals but not in lists of who to talk to. */
+  isActive?: boolean;
 };
 
 export type Holiday = { date: string; name: string; kind: "public" | "festival" };
@@ -23,4 +25,18 @@ export type RequestRow = {
   /** IST date the request was raised. */
   raisedOn: string;
   status: string;
+};
+
+/** One person's yearly leave balance from the leave sheet's Tracker tab. Net days: negative is leave taken, positive is an extra day worked. */
+export type BalanceRow = {
+  personId: number;
+  name: string;
+  pod: string;
+  isActive: boolean;
+  joinedOn: string | null;
+  entitlement: number;
+  carryForward: number;
+  availablePerSheet: number | null;
+  months: { month: number; net: number }[];
+  asOf: string;
 };

@@ -93,7 +93,7 @@ describe("lateStats", () => {
 });
 
 describe("patterns", () => {
-  it("finds weekday habits, post-holiday leave and leave next to a week off", () => {
+  it("finds weekday habits, post-holiday leave and streaks", () => {
     const rows: DayRow[] = [];
     // A takes leave on three Fridays and works the rest; Saturday after is a week off.
     for (const fri of ["2026-09-04", "2026-09-11", "2026-09-18"]) {
@@ -105,10 +105,77 @@ describe("patterns", () => {
     const hol: Holiday[] = [{ date: "2026-09-08", name: "H", kind: "public" }];
     const p = patterns(rows, hol, "2026-09-01", "2026-09-30");
     expect(p.weekdayHabits[0]).toMatchObject({ name: "A", weekday: "Fri", count: 3, share: 100 });
-    expect(p.bridging[0]).toMatchObject({ name: "A", count: 3 });
+    expect(p.streaks).toEqual([]);
     expect(p.afterHoliday.people[0]).toMatchObject({ name: "B", count: 1 });
     expect(p.afterHoliday.holidays).toBe(1);
+    const run = patterns(["2026-09-21", "2026-09-22", "2026-09-23", "2026-09-25"].map((d) => row(d, "C", "leave", { personId: 7 })), [], "2026-09-01", "2026-09-30");
+    expect(run.streaks).toEqual([{ name: "C", pod: "Harsh", from: "2026-09-21", to: "2026-09-23", days: 3 }]);
   });
 });
 
 function addD(iso: string, n: number) { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+
+import { balanceStats, tenureBands, weekdayAverages } from "./model";
+import { buildStory } from "./insights";
+import type { BalanceRow } from "./types";
+
+const bal = (name: string, o: Partial<BalanceRow> = {}): BalanceRow => ({
+  personId: name.charCodeAt(0), name, pod: "Harsh", isActive: true, joinedOn: "2025-06-15", entitlement: 33, carryForward: 0, availablePerSheet: null,
+  months: [], asOf: "2026-09-30", ...o,
+});
+
+describe("balanceStats", () => {
+  it("flags people over the limit and those on pace to run out", () => {
+    const s = balanceStats([
+      bal("Over", { months: [{ month: 1, net: -40 }], availablePerSheet: -7 }),
+      // 9 months, 24 days used, 9 left; 24/9 = 2.67 a month for 3 more months = 8 -> ends at about 1, still positive.
+      bal("Fine", { months: [{ month: 1, net: -24 }] }),
+      // 9 months, 27 used, 6 left; 3 a month for 3 months = 9 -> ends at -3.
+      bal("Pace", { months: [{ month: 1, net: -27 }] }),
+    ], 9);
+    const by = Object.fromEntries(s.map((x) => [x.name, x]));
+    expect(by.Over.status).toBe("overdrawn");
+    expect(by.Pace.status).toBe("on_pace_to_run_out");
+    expect(by.Pace.projectedEnd).toBe(-3);
+    expect(by.Fine.status).not.toBe("overdrawn");
+    expect(s[0].name).toBe("Over"); // least left first
+  });
+  it("uses a recent joiner's own months for the pace and notes a sheet that does not add up", () => {
+    const s = balanceStats([bal("New", { joinedOn: "2026-07-20", entitlement: 15, months: [{ month: 8, net: -3 }], availablePerSheet: 9 })], 9);
+    expect(s[0].perMonth).toBe(1); // 3 days over July to September
+    expect(s[0].mismatch).toBe(true); // 15 - 3 = 12, the sheet says 9
+  });
+});
+
+describe("tenureBands", () => {
+  it("compares leave by time on CX", () => {
+    const rows: DayRow[] = [];
+    for (let i = 0; i < 100; i++) rows.push(row(addD("2026-01-01", i), "A", i % 10 === 0 ? "leave" : "working", { personId: 1 }));
+    const bands = tenureBands(rows, new Map([[1, "2026-01-01"]]));
+    expect(bands[0].per100).toBeGreaterThan(0);
+    expect(bands[0].people).toBe(1);
+    expect(bands[1].people).toBe(1);
+    expect(bands[2].people).toBe(0);
+  });
+});
+
+describe("weekdayAverages and buildStory", () => {
+  it("averages leave per weekday and writes plain-language insights", () => {
+    const rows: DayRow[] = [];
+    for (const [d, n] of [["2026-09-07", 1], ["2026-09-10", 5], ["2026-09-14", 1], ["2026-09-17", 6], ["2026-09-12", 4], ["2026-09-19", 5], ["2026-09-08", 2], ["2026-09-15", 2]] as const)
+      for (let k = 0; k < n; k++) rows.push(row(d, "P" + k, "leave", { personId: k }));
+    const wd = weekdayAverages(rows, [], "2026-09-30");
+    expect(wd.find((w) => w.weekday === "Thu")!.average).toBe(5.5);
+    const f = forecastWeek(rows, [], "2026-09-30", "2026-10-05", 40);
+    const story = buildStory({
+      headcount: 40, forecast: f.days, weeksOfHistory: f.weeksOfHistory, weekdays: wd, pods: [], requests: [], late: lateStats([], "2026-09-01", "2026-09-30"),
+      patterns: patterns([], [], "2026-09-01", "2026-09-30"), balances: balanceStats([bal("Pace", { months: [{ month: 1, net: -27 }] })], 9), tenure: [],
+    });
+    const ids = story.map((s) => s.id);
+    expect(ids).toContain("forecast");
+    expect(ids).toContain("weekday");
+    expect(story.find((s) => s.id === "weekday")!.headline).toContain("Thu");
+    expect(story.find((s) => s.id === "balances")!.tone).toBe("watch");
+    expect(story[0].tone).toBe("watch"); // urgent first
+  });
+});

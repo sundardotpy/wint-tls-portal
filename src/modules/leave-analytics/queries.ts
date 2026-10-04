@@ -8,7 +8,7 @@ export async function getDayRows(from: string, to: string): Promise<DayRow[]> {
   const r = await db.execute(sql`
     select to_char(e.date, 'YYYY-MM-DD') as "date", p.id::int as "personId", p.name, p.team::text as team, p.level::text as level,
            case when p.team = 'tl' then 'TLs' else coalesce(tl.name, 'Unassigned') end as pod,
-           e.status::text as status, e.is_late as "isLate"
+           e.status::text as status, e.is_late as "isLate", p.is_active as "isActive"
       from roster_entries e
       join people p on p.id = e.person_id
       left join people tl on tl.id = p.tl_id
@@ -40,5 +40,39 @@ export async function getRequests(from: string, to: string): Promise<RequestRow[
     return r.rows as unknown as RequestRow[];
   } catch {
     return [];
+  }
+}
+
+/** Yearly leave balances for the people still on the floor, with their monthly net days. Empty until the balances are loaded. */
+export async function getBalances(year: number): Promise<import("./types").BalanceRow[]> {
+  try {
+    const r = await db.execute(sql`
+      select p.id::int as "personId", p.name, case when p.team = 'tl' then 'TLs' else coalesce(tl.name, 'Unassigned') end as pod,
+             p.is_active as "isActive", to_char(p.joined_on, 'YYYY-MM-DD') as "joinedOn",
+             b.entitlement::float as entitlement, b.carry_forward::float as "carryForward", b.available_per_sheet::float as "availablePerSheet",
+             to_char(b.as_of, 'YYYY-MM-DD') as "asOf",
+             coalesce((select json_agg(json_build_object('month', m.month, 'net', m.net_days::float) order by m.month)
+                         from leave_tracker_months m where m.person_id = p.id and m.year = b.year), '[]') as months
+        from leave_balances b
+        join people p on p.id = b.person_id
+        left join people tl on tl.id = p.tl_id
+       where b.year = ${year} and p.is_active and p.team in ('ir', 'tl')`);
+    return r.rows as unknown as import("./types").BalanceRow[];
+  } catch {
+    return [];
+  }
+}
+
+export async function getActiveHeadcount(): Promise<number> {
+  const r = await db.execute(sql`select count(*)::int as n from people where is_active and team in ('ir', 'tl')`);
+  return Number((r.rows[0] as { n: number }).n);
+}
+
+export async function getJoined(): Promise<Map<number, string>> {
+  try {
+    const r = await db.execute(sql`select id::int as id, to_char(joined_on, 'YYYY-MM-DD') as d from people where joined_on is not null and team in ('ir', 'tl')`);
+    return new Map((r.rows as { id: number; d: string }[]).map((x) => [x.id, x.d]));
+  } catch {
+    return new Map();
   }
 }

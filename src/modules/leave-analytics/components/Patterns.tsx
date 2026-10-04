@@ -6,7 +6,7 @@ import { Card, Empty } from "./ui";
 const teamName = (pod: string) => (pod === "TLs" ? "Team lead" : pod);
 
 export function Patterns({ data }: { data: PatternData }) {
-  const { weekdayHabits, afterHoliday, bridging } = data;
+  const { weekdayHabits, afterHoliday, streaks } = data;
   const lift = afterHoliday.normalDayAverage > 0 ? afterHoliday.leaveOnThoseDays / afterHoliday.normalDayAverage : 0;
   return (
     <div className="grid gap-5 lg:grid-cols-2">
@@ -51,16 +51,17 @@ export function Patterns({ data }: { data: PatternData }) {
         )}
       </Card>
 
-      <Card title="Leave next to a week off" className="lg:col-span-2" hint="Leave on the day before or after the person's own week off, which makes the break longer. At least 2 times.">
-        {bridging.length === 0 ? <Empty>No one does this more than once.</Empty> : (
+      <Card title="Long stretches of leave" className="lg:col-span-2" hint="Three or more full leave days in a row. These are the hardest to cover.">
+        {streaks.length === 0 ? <Empty>No one has taken three leave days in a row.</Empty> : (
           <ul className="grid gap-x-8 sm:grid-cols-2">
-            {bridging.slice(0, 12).map((b) => (
-              <li key={b.name} className="flex items-center gap-3 border-t border-line py-2.5">
+            {streaks.slice(0, 12).map((b) => (
+              <li key={b.name + b.from} className="flex items-center gap-3 border-t border-line py-2.5">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13px] font-semibold">{b.name}</p>
                   <p className="text-[11px] text-ink-2">{teamName(b.pod)}</p>
                 </div>
-                <span className="text-[12px] text-ink-2">{b.count} of {b.total} leaves</span>
+                <span className="text-[12px] text-ink-2">{shortDate(b.from)} to {shortDate(b.to)}</span>
+                <Tag kind="leave">{b.days} days</Tag>
               </li>
             ))}
           </ul>

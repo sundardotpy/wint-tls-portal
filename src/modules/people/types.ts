@@ -1,0 +1,30 @@
+export const TEAMS = ["ir", "tl", "quality", "operations", "lnd", "leadership"] as const;
+export type PersonTeam = (typeof TEAMS)[number];
+
+export const TEAM_NAME: Record<PersonTeam, string> = {
+  ir: "Associates", tl: "Team leads", quality: "Quality", operations: "Operations", lnd: "L&D", leadership: "Leadership",
+};
+
+export const LEVELS = ["L1", "L2", "L3", "L4", "L5"] as const;
+
+/** Where people go when they leave CX for another team. Free text is allowed too. */
+export const DEPARTMENTS = ["Quality (QA)", "PCG", "L&D", "Operations", "Analytics", "Product ops", "Comms", "Marketing"] as const;
+
+export type PersonRow = {
+  id: number;
+  name: string;
+  team: PersonTeam;
+  level: string | null;
+  tlId: number | null;
+  tlName: string | null;
+  isActive: boolean;
+  joinedOn: string | null;
+  exitKind: "left_company" | "moved_department" | null;
+  exitOn: string | null;
+  movedTo: string | null;
+  exitNote: string | null;
+  aliases: string[];
+  avatarUrl: string | null;
+  /** Associates reporting to this person (TLs only). */
+  reports: number;
+};

@@ -36,9 +36,9 @@ services:
       - -c
       - |
         P="psql -h db -U postgres -d wint_tls -v ON_ERROR_STOP=1 -q"
-        $$P -f /seed/seed.sql -f /seed/seed-2026-09.sql -f /seed/seed-2026-08.sql -f /seed/seed-2026-late-wk40.sql
+        $$P -f /seed/seed.sql -f /seed/seed-2026-09.sql -f /seed/seed-2026-08.sql -f /seed/seed-2026-late-wk40.sql || exit 1
         # Optional, git-ignored extras (for example leave requests): every .sql file in db/seed/local runs after the roster.
-        for f in /seed/local/*.sql; do [ -e "$$f" ] && $$P -f "$$f"; done; exit 0
+        for f in /seed/local/*.sql; do [ -e "$$f" ] || continue; $$P -f "$$f" || exit 1; done
     depends_on:
       migrate: { condition: service_completed_successfully }
 

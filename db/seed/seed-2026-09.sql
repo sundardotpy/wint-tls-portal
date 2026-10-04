@@ -4,7 +4,7 @@
 -- Rishitha and Anusha have left; they are added as inactive people so their September days are kept.
 -- Sep 30 is left alone: it is already loaded in full by seed.sql. Safe to run more than once.
 begin;
-insert into people (name, team, is_active) values ('Rishitha', 'tl', false), ('Anusha', 'tl', false) on conflict (name) do nothing;
+insert into people (name, team, is_active, exit_kind) values ('Rishitha', 'tl', false, 'left_company'), ('Anusha', 'tl', false, 'left_company') on conflict (name) do nothing;
 delete from roster_entries where date between '2026-09-01' and '2026-09-29';
 insert into roster_entries (person_id, date, status, availability, note, is_late, source, updated_by, synced_at)
 select p.id, v.d::date, v.s::day_status, v.a::half_kind, v.n, v.l, 'sheet', 'sep-backfill', now()

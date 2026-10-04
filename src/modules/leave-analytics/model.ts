@@ -1,12 +1,13 @@
 // Everything the leave analytics page shows is computed here from plain rows, so it is easy to test and the page stays
 // a thin layout. A "leave day" is 1 for a full leave and 0.5 for a half day; sabbatical and maternity are not leave.
 import { addDays, mondayOf } from "@/core/dates";
-import type { DayRow, Holiday, RequestRow } from "./types";
+import type { BalanceRow, DayRow, Holiday, RequestRow } from "./types";
 
 export const leaveDays = (status: string): number => (status === "leave" ? 1 : status === "half_day" ? 0.5 : 0);
 const isWorked = (status: string) => status === "working" || status === "extra_day" || status === "half_day";
 const dow = (iso: string) => (new Date(iso + "T00:00:00Z").getUTCDay() + 6) % 7; // 0 = Monday
 export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+export const WEEKDAYS_FULL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
@@ -59,8 +60,14 @@ export function levelFor(value: number, max: number): 0 | 1 | 2 | 3 | 4 {
  * more (half-life two weeks). Holidays are left out of the baseline because they are not normal days. A day's estimate is
  * never below the leave already booked on the roster.
  */
-export function forecastWeek(rows: DayRow[], holidays: Holiday[], today: string, weekStart: string): { days: ForecastDay[]; weeksOfHistory: number } {
-  const byDate = leaveByDate(rows);
+export function forecastWeek(rows: DayRow[], holidays: Holiday[], today: string, weekStart: string, headcount?: number): { days: ForecastDay[]; weeksOfHistory: number } {
+  // With a headcount the baseline is a rate (leave per person on the roster that day) scaled to today's team size, so people
+  // who have since left do not inflate next week.
+  const staff = new Map<string, number>();
+  for (const r of rows) staff.set(r.date, (staff.get(r.date) ?? 0) + 1);
+  const raw = leaveByDate(rows);
+  const scale = (d: string) => (headcount && staff.get(d) ? headcount / staff.get(d)! : 1);
+  const byDate = new Map([...raw].map(([d, v]) => [d, d < today ? v * scale(d) : v]));
   const hol = new Map(holidays.map((h) => [h.date, h.name]));
   const past = [...byDate.keys()].filter((d) => d < today).sort();
   const first = past[0];
@@ -219,17 +226,18 @@ export function lateStats(rows: DayRow[], from: string, to: string): LateStats {
 
 export type WeekdayHabit = { name: string; pod: string; weekday: string; count: number; total: number; share: number };
 export type HolidayHabit = { name: string; pod: string; count: number; dates: string[] };
-export type BridgeHabit = { name: string; pod: string; count: number; total: number };
+export type Streak = { name: string; pod: string; from: string; to: string; days: number };
 export type Patterns = {
   weekdayHabits: WeekdayHabit[];
   afterHoliday: { holidays: number; people: HolidayHabit[]; leaveOnThoseDays: number; normalDayAverage: number };
-  bridging: BridgeHabit[];
+  /** Longest runs of full leave days in a row (3 or more). */
+  streaks: Streak[];
 };
 
 /**
  * - Weekday habit: someone with at least `minLeaves` leave days where at least half fall on one weekday.
  * - After a holiday: leave taken the day after a holiday, against the average leave on a normal day.
- * - Bridging: leave right before or after the person's own week off, which turns it into a longer break.
+ * - Streaks: three or more full leave days in a row, which are the hardest to cover.
  */
 export function patterns(rows: DayRow[], holidays: Holiday[], from: string, to: string, minLeaves = 3): Patterns {
   const inRange = rows.filter((r) => r.date >= from && r.date <= to);
@@ -237,7 +245,7 @@ export function patterns(rows: DayRow[], holidays: Holiday[], from: string, to: 
   for (const r of inRange) byPerson.set(r.personId, [...(byPerson.get(r.personId) ?? []), r]);
 
   const weekdayHabits: WeekdayHabit[] = [];
-  const bridging: BridgeHabit[] = [];
+  const streaks: Streak[] = [];
   for (const days of byPerson.values()) {
     const leaves = days.filter((d) => leaveDays(d.status) > 0);
     if (!leaves.length) continue;
@@ -248,9 +256,14 @@ export function patterns(rows: DayRow[], holidays: Holiday[], from: string, to: 
       const top = c.indexOf(Math.max(...c));
       if (c[top] / leaves.length >= 0.5 && c[top] >= 2) weekdayHabits.push({ name, pod, weekday: WEEKDAYS[top], count: c[top], total: leaves.length, share: Math.round((c[top] / leaves.length) * 100) });
     }
-    const status = new Map(days.map((d) => [d.date, d.status]));
-    const bridged = leaves.filter((l) => status.get(addDays(l.date, -1)) === "week_off" || status.get(addDays(l.date, 1)) === "week_off").length;
-    if (bridged >= 2) bridging.push({ name, pod, count: bridged, total: leaves.length });
+    const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date));
+    let run: DayRow[] = [];
+    const flush = () => { if (run.length >= 3) streaks.push({ name, pod, from: run[0].date, to: run[run.length - 1].date, days: run.length }); run = []; };
+    for (const d of sorted) {
+      if (d.status === "leave" && (!run.length || addDays(run[run.length - 1].date, 1) === d.date)) run.push(d);
+      else { flush(); if (d.status === "leave") run = [d]; }
+    }
+    flush();
   }
 
   const byDate = leaveByDate(inRange);
@@ -272,6 +285,85 @@ export function patterns(rows: DayRow[], holidays: Holiday[], from: string, to: 
       leaveOnThoseDays: round1(sum(afterDates.map((d) => byDate.get(d) ?? 0)) / Math.max(1, afterDates.length)),
       normalDayAverage: round1(sum(normal.map(([, v]) => v)) / Math.max(1, normal.length)),
     },
-    bridging: bridging.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+    streaks: streaks.sort((a, b) => b.days - a.days || a.from.localeCompare(b.from)),
   };
+}
+
+// ---------------------------------------------------------------- weekday averages
+
+export type WeekdayAverage = { weekday: string; average: number; days: number };
+
+/** Average leave days on each weekday over the history, holidays left out. */
+export function weekdayAverages(rows: DayRow[], holidays: Holiday[], today: string): WeekdayAverage[] {
+  const by = leaveByDate(rows);
+  const hol = new Set(holidays.map((h) => h.date));
+  const acc = Array.from({ length: 7 }, () => ({ sum: 0, n: 0 }));
+  for (const [d, v] of by) if (d < today && !hol.has(d)) { acc[dow(d)].sum += v; acc[dow(d)].n++; }
+  return acc.map((a, i) => ({ weekday: WEEKDAYS[i], average: a.n ? round1(a.sum / a.n) : 0, days: a.n }));
+}
+
+// ---------------------------------------------------------------- leave balance
+
+export type BalanceStatus = "overdrawn" | "on_pace_to_run_out" | "low" | "healthy";
+export type BalanceStat = {
+  personId: number; name: string; pod: string; joinedOn: string | null;
+  entitlement: number; carryForward: number;
+  /** Leave taken so far this year, as a positive number. */
+  taken: number;
+  /** What is left for the rest of the year, as the leave sheet reports it. */
+  available: number;
+  usedPct: number;
+  /** Average net leave per month since they started this year (positive means they use leave). */
+  perMonth: number;
+  projectedEnd: number;
+  status: BalanceStatus;
+  /** True when the monthly numbers do not add up to the sheet's own balance. */
+  mismatch: boolean;
+};
+
+/** `asOfMonth` is the last month with numbers in the tracker (9 = September). */
+export function balanceStats(rows: BalanceRow[], asOfMonth: number): BalanceStat[] {
+  const monthsLeft = 12 - asOfMonth;
+  return rows.map((r) => {
+    const net = r.months.reduce((a, m) => a + m.net, 0);
+    const computed = r.entitlement + r.carryForward + net;
+    const available = r.availablePerSheet ?? computed;
+    const startMonth = r.joinedOn && r.joinedOn.startsWith("2026") ? Number(r.joinedOn.slice(5, 7)) : 1;
+    const observed = Math.max(1, asOfMonth - startMonth + 1);
+    const perMonth = round1(-net / observed);
+    const projectedEnd = round1(available - perMonth * monthsLeft);
+    const pool = r.entitlement + r.carryForward;
+    return {
+      personId: r.personId, name: r.name, pod: r.pod, joinedOn: r.joinedOn, entitlement: r.entitlement, carryForward: r.carryForward,
+      taken: round1(Math.max(0, -net)), available: round1(available), usedPct: pool ? Math.round((Math.max(0, pool - available) / pool) * 100) : 0,
+      perMonth, projectedEnd,
+      status: (available < 0 ? "overdrawn" : projectedEnd < 0 ? "on_pace_to_run_out" : available < 5 ? "low" : "healthy") as BalanceStatus,
+      mismatch: r.availablePerSheet !== null && Math.abs(computed - r.availablePerSheet) > 0.15,
+    };
+  }).sort((a, b) => a.available - b.available || a.name.localeCompare(b.name));
+}
+
+// ---------------------------------------------------------------- tenure
+
+export type TenureBand = { band: string; people: number; workedDays: number; leaveDays: number; per100: number };
+
+/** Leave per 100 days on the roster, by how long the person had been on CX on that day. */
+export function tenureBands(rows: DayRow[], joined: Map<number, string>): TenureBand[] {
+  const bands = [
+    { band: "First 3 months", max: 91 }, { band: "3 to 6 months", max: 183 }, { band: "6 months or more", max: Infinity },
+  ];
+  const acc = bands.map(() => ({ people: new Set<number>(), worked: 0, leave: 0 }));
+  for (const r of rows) {
+    const j = joined.get(r.personId);
+    if (!j || r.date < j || (!isWorked(r.status) && leaveDays(r.status) === 0)) continue;
+    const age = (Date.parse(r.date) - Date.parse(j)) / 864e5;
+    const i = bands.findIndex((b) => age < b.max);
+    acc[i].people.add(r.personId);
+    acc[i].leave += leaveDays(r.status);
+    if (isWorked(r.status)) acc[i].worked += r.status === "half_day" ? 0.5 : 1;
+  }
+  return bands.map((b, i) => ({
+    band: b.band, people: acc[i].people.size, workedDays: round1(acc[i].worked), leaveDays: round1(acc[i].leave),
+    per100: acc[i].worked + acc[i].leave ? round1((acc[i].leave / (acc[i].worked + acc[i].leave)) * 100) : 0,
+  }));
 }

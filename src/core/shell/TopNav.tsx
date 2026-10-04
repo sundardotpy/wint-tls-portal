@@ -32,15 +32,14 @@ export function TopNav({ user, avatarUrl }: { user: string; avatarUrl?: string |
           );
         })}
       </nav>
-      <div className="flex items-center gap-2">
-        <ThemeToggle />
-        <div className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3">
-          <Avatar name={user} src={avatarUrl} size={32} strong />
-          <span className="text-[13px] font-semibold">{user}</span>
+      <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1 rounded-full bg-sunken p-1">
+          <ThemeToggle bare />
+          <form action={logout}>
+            <button title="Sign out" aria-label="Sign out" className="flex size-9 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-surface hover:text-ink"><LogOut className="size-[18px]" strokeWidth={1.6} /></button>
+          </form>
         </div>
-        <form action={logout}>
-          <button title="Sign out" aria-label="Sign out" className="flex size-10 items-center justify-center rounded-xl text-ink-3 transition-colors hover:bg-sunken hover:text-ink"><LogOut className="size-[18px]" /></button>
-        </form>
+        <Avatar name={user} src={avatarUrl} size={38} strong className="rounded-full text-[14px]" />
       </div>
     </header>
   );

@@ -128,3 +128,22 @@ body {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Checkbox in the warm palette: soft border, moss fill with a paper-coloured tick. */
+.check {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--bg-surface);
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, transform 0.1s;
+}
+.check:hover { border-color: var(--brand-600); }
+.check:active { transform: scale(0.94); }
+.check:checked {
+  background: var(--brand-600) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fbfaf5' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7'/%3E%3C/svg%3E") center / 72% no-repeat;
+  border-color: var(--brand-600);
+}
+.check:focus-visible { outline: 2px solid var(--brand-600); outline-offset: 2px; }

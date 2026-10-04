@@ -3,6 +3,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AlertTriangle, Check, ChevronRight, Copy, ExternalLink, Search, X } from "lucide-react";
+import { matchesQuery } from "../search";
 import { ThemeToggle } from "@/core/shell/ThemeToggle";
 import { Tag, type TagKind } from "@/core/ui/Tag";
 import { cn } from "@/core/ui/cn";
@@ -74,9 +75,8 @@ export function SqlBuilder({ templates, problems, loadError }: { templates: SqlT
   const numberOf = (key: string) => ordered.findIndex((x) => x.key === key) + 1;
 
   const visible = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    if (!needle) return ordered;
-    return ordered.filter((x) => `${x.title} ${x.description} ${x.category} ${x.key} ${x.sql}`.toLowerCase().includes(needle));
+    if (!q.trim()) return ordered;
+    return ordered.filter((x) => matchesQuery(q, `${x.title} ${x.description} ${x.category} ${x.key}`, x.sql));
   }, [ordered, q]);
   const withCategories = (list: SqlTemplate[]) => {
     const m = new Map<string, SqlTemplate[]>();
@@ -151,7 +151,7 @@ export function SqlBuilder({ templates, problems, loadError }: { templates: SqlT
       <footer className="flex shrink-0 flex-col gap-3 border-t border-line bg-canvas px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:px-6 lg:pb-4">
         {isChange && (
           <label className="flex items-center gap-3 text-sm">
-            <input type="checkbox" checked={!!checked[t.key]} onChange={(e) => setChecked((s) => ({ ...s, [t.key]: e.target.checked }))} className="size-5 shrink-0 lg:size-4" />
+            <input type="checkbox" checked={!!checked[t.key]} onChange={(e) => setChecked((s) => ({ ...s, [t.key]: e.target.checked }))} className="check size-5 shrink-0 lg:size-[18px]" />
             <span>I ran the check and it shows the person I expect{t.risk === "delete" ? ", and I saved its result" : ""}</span>
           </label>
         )}

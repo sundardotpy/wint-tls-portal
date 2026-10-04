@@ -1,7 +1,8 @@
-import Image from "next/image";
 import { cn } from "./cn";
 
-/** Wint logo, trimmed to the mark so it fills its box. Set the height with a class (h-7); width follows. */
-export function Logo({ className }: { className?: string }) {
-  return <Image src="/wint-logo.png" alt="Wint Wealth" width={480} height={303} priority className={cn("w-auto", className)} />;
+/** The "tl" tile: ink square, serif letters. Sized with a class (size-9). */
+export function LogoMark({ className }: { className?: string }) {
+  return (
+    <span aria-hidden className={cn("display inline-flex size-9 shrink-0 items-center justify-center rounded-[12px] bg-ink text-[20px] text-surface", className)}>tl</span>
+  );
 }

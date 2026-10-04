@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/core/db";
 import { requireSession } from "@/core/auth";
-import { Sidebar } from "@/core/shell/Sidebar";
+import { TopNav } from "@/core/shell/TopNav";
 import { MobileTabBar } from "@/core/shell/MobileTabBar";
 
 export const dynamic = "force-dynamic";
@@ -11,9 +11,9 @@ export default async function PortalLayout({ children }: { children: React.React
   const r = await db.execute(sql`select avatar_url as "avatarUrl" from people where name = ${session.name}`);
   const avatarUrl = (r.rows[0]?.avatarUrl as string | undefined) ?? null;
   return (
-    <div className="flex min-h-dvh">
-      <Sidebar user={session.name} avatarUrl={avatarUrl} />
-      <main className="min-w-0 flex-1 pb-24 md:pb-0">{children}</main>
+    <div className="min-h-dvh">
+      <TopNav user={session.name} avatarUrl={avatarUrl} />
+      <main className="mx-auto min-w-0 max-w-[1440px] pb-28 md:pb-10">{children}</main>
       <MobileTabBar />
     </div>
   );

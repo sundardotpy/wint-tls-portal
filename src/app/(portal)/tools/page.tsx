@@ -6,12 +6,12 @@ export default async function ToolsPage() {
   const collections = await getToolCollections();
   return (
     <>
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-surface px-4 py-3.5 md:px-8">
+      <header className="sticky top-0 z-20 flex items-center gap-3 px-5 pb-2 pt-4 md:px-8 md:pt-5">
         <div className="mr-auto">
-          <h1 className="text-[22px] font-bold md:text-xl">Tools</h1>
-          <p className="text-xs text-ink-3">Sheets, dashboards and portals the team uses</p>
+          <h1 className="display text-[48px] md:text-[44px]">Tools</h1>
+          <p className="mt-1 text-[13px] text-ink-2">Sheets, dashboards and portals the team uses</p>
         </div>
-        <ThemeToggle />
+        <span className="md:hidden"><ThemeToggle /></span>
       </header>
       <ToolsView collections={collections} />
     </>

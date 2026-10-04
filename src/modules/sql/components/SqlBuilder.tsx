@@ -165,20 +165,20 @@ export function SqlBuilder({ templates, problems, loadError }: { templates: SqlT
 
   return (
     <>
-      <header className="sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-surface px-4 py-3.5 lg:px-8">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 pb-2 pt-4 lg:px-8 lg:pt-5">
         <div className="mr-auto min-w-0 flex-1">
-          <h1 className="text-[22px] font-bold lg:text-xl">SQL Repo</h1>
-          <p className="truncate text-xs text-ink-3">Query templates for fixing and checking customer data</p>
+          <h1 className="display text-[48px] lg:text-[44px]">SQL repo</h1>
+          <p className="mt-1 truncate text-[13px] text-ink-2">Query templates for fixing and checking customer data</p>
         </div>
         <label className="relative order-3 block w-full lg:order-none lg:w-80 lg:shrink-0">
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search queries" aria-label="Search queries" enterKeyHint="search"
-            className="min-h-11 w-full rounded-lg border border-line bg-canvas pl-9 pr-3 text-base outline-none focus:border-brand-600 lg:min-h-10 lg:text-sm" />
+            className="min-h-11 w-full rounded-[16px] border border-line bg-surface pl-9 pr-3 text-base outline-none focus:border-ink lg:min-h-10 lg:text-sm" />
         </label>
-        <ThemeToggle />
+        <span className="lg:hidden"><ThemeToggle /></span>
       </header>
 
-      <div className="flex flex-col gap-4 px-4 pb-6 pt-4 lg:h-[calc(100dvh-73px)] lg:overflow-hidden lg:px-8 lg:pb-6 lg:pt-5">
+      <div className="flex flex-col gap-4 px-4 pb-6 pt-4 lg:h-[calc(100dvh-200px)] lg:overflow-hidden lg:px-8 lg:pb-6 lg:pt-5">
         {loadError && <p role="alert" className="rounded-xl bg-leave-bg px-4 py-3 text-sm font-medium text-leave">{loadError} (has the SQL templates migration been applied?)</p>}
         {problems.length > 0 && (
           <div role="alert" className="rounded-xl bg-extra-bg px-4 py-3 text-[13px] font-medium text-extra">

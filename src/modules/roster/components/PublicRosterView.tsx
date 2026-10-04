@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { Calendar, CalendarDays, ChevronLeft, ChevronRight, LayoutGrid, List, Search } from "lucide-react";
 import { addDays, longDate, shortDate } from "@/core/dates";
 import { ThemeToggle } from "@/core/shell/ThemeToggle";
-import { Logo } from "@/core/ui/Logo";
+import { LogoMark } from "@/core/ui/Logo";
 import { Tag } from "@/core/ui/Tag";
 import { cn } from "@/core/ui/cn";
 import { Board } from "./Board";
@@ -54,11 +54,11 @@ export function PublicRosterView({ base, date, today, view, rows, weekRows, mond
 
   return (
     <>
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-surface px-4 py-3 md:px-8">
-        <Logo className="h-7 shrink-0" />
+      <header className="flex items-center gap-3 px-5 pb-1 pt-5 md:px-8">
+        <LogoMark className="size-8 rounded-[11px] text-[18px]" />
         <div className="mr-auto min-w-0">
-          <h1 className="text-lg font-bold leading-6 md:text-xl">Team roster</h1>
-          <p className="truncate text-xs text-ink-3">Who is working, on what</p>
+          <h1 className="display text-[44px]">Roster</h1>
+          <p className="mt-1 truncate text-[13px] text-ink-2">Who is working, on what</p>
         </div>
         <Tag>View only</Tag>
         <ThemeToggle />
@@ -66,7 +66,7 @@ export function PublicRosterView({ base, date, today, view, rows, weekRows, mond
 
       <div className="flex flex-col gap-4 px-4 pb-10 pt-4 md:gap-5 md:px-8 md:pt-6">
         <div className="flex items-center gap-2">
-          <div className="flex flex-1 items-center gap-2 md:flex-none md:gap-1 md:rounded-[10px] md:border md:border-line md:bg-surface md:px-1.5 md:py-1">
+          <div className="flex flex-1 items-center gap-2 md:flex-none md:gap-1 md:rounded-[14px] md:border md:border-line md:bg-surface md:px-1.5 md:py-1">
             {prevOff
               ? <span aria-hidden className={cn(arrow, "opacity-30")}><ChevronLeft className="size-5 text-ink-2" /></span>
               : <Link aria-label={week ? "Previous week" : "Previous day"} href={href(prev)} className={cn(arrow, "hover:bg-sunken")}><ChevronLeft className="size-5 text-ink-2" /></Link>}

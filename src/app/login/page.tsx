@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { sql } from "drizzle-orm";
 import { db } from "@/core/db";
 import { getSession } from "@/core/auth";
-import { Logo } from "@/core/ui/Logo";
+import { LogoMark } from "@/core/ui/Logo";
 import { LoginForm } from "./LoginForm";
 
 export const dynamic = "force-dynamic";
@@ -12,15 +12,11 @@ export default async function LoginPage() {
   const r = await db.execute(sql`select name from people where team in ('tl','leadership') and is_active order by name`);
   const names = (r.rows as { name: string }[]).map((x) => x.name);
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-canvas p-4">
-      <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-6 shadow-sm sm:p-8">
-        <div className="mb-6 flex items-center gap-3">
-          <Logo className="h-9 shrink-0" />
-          <div>
-            <h1 className="text-lg font-bold">CX TL Portal</h1>
-            <p className="text-xs font-medium text-ink-3">Wint Wealth · CX</p>
-          </div>
-        </div>
+    <main className="flex min-h-dvh items-center justify-center bg-canvas p-5">
+      <div className="w-full max-w-sm">
+        <LogoMark className="mb-5 size-11 rounded-[15px] text-[23px]" />
+        <h1 className="display text-[56px] leading-[0.95]">Welcome back</h1>
+        <p className="mb-8 mt-3 text-sm text-ink-2">Pick your name and enter the team key to manage the roster and slots.</p>
         <LoginForm names={names} />
       </div>
     </main>

@@ -15,7 +15,7 @@ export function ThemeToggle() {
         try { localStorage.setItem("wtl-theme", next); } catch {}
         setDark(!dark);
       }}
-      className="flex size-10 items-center justify-center rounded-[10px] border border-line bg-surface text-ink-2 hover:bg-sunken"
+      className="flex size-10 items-center justify-center rounded-[14px] border border-line bg-surface text-ink-2 hover:bg-sunken"
     >
       {dark ? <Sun className="size-5" /> : <Moon className="size-5" />}
     </button>

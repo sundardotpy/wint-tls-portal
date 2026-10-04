@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/inter"; // self-hosted, no Google Fonts call at build time
+// Self-hosted, no Google Fonts call at build time.
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
+import "@fontsource/instrument-serif";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,7 +13,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0e8a5f",
+  themeColor: "#f5f4ec",
 };
 
 // Applies the saved theme before first paint so there is no flash.

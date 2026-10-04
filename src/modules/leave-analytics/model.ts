@@ -1,7 +1,7 @@
 // Everything the leave analytics page shows is computed here from plain rows, so it is easy to test and the page stays
 // a thin layout. A "leave day" is 1 for a full leave and 0.5 for a half day; sabbatical and maternity are not leave.
 import { addDays, mondayOf } from "@/core/dates";
-import type { BalanceRow, DayRow, Holiday, RequestRow } from "./types";
+import type { AttendanceEvent, BalanceRow, DayRow, Holiday, RequestRow } from "./types";
 
 export const leaveDays = (status: string): number => (status === "leave" ? 1 : status === "half_day" ? 0.5 : 0);
 const isWorked = (status: string) => status === "working" || status === "extra_day" || status === "half_day";
@@ -366,4 +366,49 @@ export function tenureBands(rows: DayRow[], joined: Map<number, string>): Tenure
     band: b.band, people: acc[i].people.size, workedDays: round1(acc[i].worked), leaveDays: round1(acc[i].leave),
     per100: acc[i].worked + acc[i].leave ? round1((acc[i].leave / (acc[i].worked + acc[i].leave)) * 100) : 0,
   }));
+}
+
+// ---------------------------------------------------------------- Slack attendance messages
+
+export type AttendanceStats = {
+  lateLogins: number;
+  earlyLogoffs: number;
+  weeks: { monday: string; lateLogins: number; earlyLogoffs: number }[];
+  /** Most common minutes late or early, with how often. */
+  commonMins: { mins: number; count: number }[];
+  byWeekday: number[];
+  people: { name: string; pod: string; lateLogins: number; earlyLogoffs: number; total: number; avgMins: number }[];
+  from: string | null;
+};
+
+export function attendanceStats(events: AttendanceEvent[]): AttendanceStats {
+  const weeks = new Map<string, { lateLogins: number; earlyLogoffs: number }>();
+  const mins = new Map<number, number>();
+  const people = new Map<string, { pod: string; late: number; early: number; sum: number; n: number }>();
+  const byWeekday = Array(7).fill(0);
+  let lateLogins = 0, earlyLogoffs = 0, from: string | null = null;
+  for (const e of events) {
+    const late = e.kind === "late_login";
+    if (late) lateLogins++; else earlyLogoffs++;
+    const m = mondayOf(e.date);
+    const w = weeks.get(m) ?? { lateLogins: 0, earlyLogoffs: 0 };
+    if (late) w.lateLogins++; else w.earlyLogoffs++;
+    weeks.set(m, w);
+    byWeekday[dow(e.date)]++;
+    if (e.minsOff !== null) mins.set(e.minsOff, (mins.get(e.minsOff) ?? 0) + 1);
+    if (e.isActive) {
+      const p = people.get(e.name) ?? { pod: e.pod, late: 0, early: 0, sum: 0, n: 0 };
+      if (late) p.late++; else p.early++;
+      if (e.minsOff !== null) { p.sum += e.minsOff; p.n++; }
+      people.set(e.name, p);
+    }
+    if (!from || e.date < from) from = e.date;
+  }
+  return {
+    lateLogins, earlyLogoffs, from, byWeekday,
+    weeks: [...weeks.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([monday, v]) => ({ monday, ...v })),
+    commonMins: [...mins.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 4).map(([m, count]) => ({ mins: m, count })),
+    people: [...people.entries()].map(([name, p]) => ({ name, pod: p.pod, lateLogins: p.late, earlyLogoffs: p.early, total: p.late + p.early, avgMins: p.n ? Math.round(p.sum / p.n) : 0 }))
+      .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)),
+  };
 }

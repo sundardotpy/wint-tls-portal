@@ -76,3 +76,21 @@ export async function getJoined(): Promise<Map<number, string>> {
     return new Map();
   }
 }
+
+/** Late logins and early logoffs from Slack. Empty until the attendance table is loaded. */
+export async function getAttendanceEvents(from: string, to: string): Promise<import("./types").AttendanceEvent[]> {
+  try {
+    const r = await db.execute(sql`
+      select coalesce(p.name, e.user_name) as name,
+             case when p.id is null then 'Former staff' when p.team = 'tl' then 'TLs' when p.team not in ('ir') then case p.team::text when 'quality' then 'Quality' when 'lnd' then 'L&D' when 'operations' then 'Operations' else 'Leadership' end else coalesce(tl.name, 'Unassigned') end as pod,
+             coalesce(p.is_active, false) as "isActive", to_char(e.event_date, 'YYYY-MM-DD') as "date", e.kind::text as kind, e.shift,
+             e.mins_off as "minsOff"
+        from attendance_events e
+        left join people p on p.id = e.person_id
+        left join people tl on tl.id = p.tl_id
+       where e.event_date between ${from} and ${to}`);
+    return r.rows as unknown as import("./types").AttendanceEvent[];
+  } catch {
+    return [];
+  }
+}

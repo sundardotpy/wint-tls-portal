@@ -40,3 +40,15 @@ export type BalanceRow = {
   months: { month: number; net: number }[];
   asOf: string;
 };
+
+/** A late login or early logoff announced in Slack. */
+export type AttendanceEvent = {
+  name: string;
+  pod: string;
+  isActive: boolean;
+  date: string;
+  kind: "late_login" | "early_logoff";
+  shift: string;
+  /** Minutes against the shift; null when the message gave no time. */
+  minsOff: number | null;
+};

@@ -1,6 +1,6 @@
 // Turns the numbers into short sentences a TL can act on. Each insight says what is happening, how big it is, and what to do.
 import { dayParts, shortDate } from "@/core/dates";
-import { WEEKDAYS, WEEKDAYS_FULL, type BalanceStat, type ForecastDay, type LateStats, type Patterns, type PodStats, type TenureBand, type WeekdayAverage } from "./model";
+import { WEEKDAYS, WEEKDAYS_FULL, type AttendanceStats, type BalanceStat, type ForecastDay, type LateStats, type Patterns, type PodStats, type TenureBand, type WeekdayAverage } from "./model";
 import type { RequestRow } from "./types";
 
 export type InsightView = "forecast" | "teams" | "late" | "patterns" | "balances";
@@ -25,6 +25,7 @@ export type StoryInput = {
   patterns: Patterns;
   balances: BalanceStat[];
   tenure: TenureBand[];
+  attendance?: AttendanceStats;
 };
 
 const full = (short: string) => WEEKDAYS_FULL[WEEKDAYS.indexOf(short as (typeof WEEKDAYS)[number])] ?? short;
@@ -125,6 +126,20 @@ export function buildStory(i: StoryInput): Insight[] {
       headline: `About ${avg} late marks a week (${i.late.rate}% of days worked)${i.late.trend === null ? "" : `, ${i.late.trend > 0 ? `up ${i.late.trend}%` : i.late.trend < 0 ? `down ${Math.abs(i.late.trend)}%` : "flat"} on the previous month`}.`,
       detail: `${days[day]} is the worst day. Half of all late marks come from ${plural(k, "person", "people")}: ${list(sorted.slice(0, Math.min(k, 4)).map((p) => `${p.name} (${p.lates})`))}${k > 4 ? ", among others" : ""}.`,
       action: `Start with the ${Math.min(k, 5)} people at the top of the list; the rest is background noise.`,
+    });
+  }
+
+  // Slack attendance messages
+  const a = i.attendance;
+  if (a && a.lateLogins + a.earlyLogoffs > 0) {
+    const top = a.people.slice(0, 3);
+    const day = a.byWeekday.indexOf(Math.max(...a.byWeekday));
+    const common = a.commonMins[0];
+    out.push({
+      id: "attendance", view: "late", tone: "info",
+      headline: `${plural(a.lateLogins, "late login")} and ${plural(a.earlyLogoffs, "early logoff")} announced in Slack since ${shortDate(a.from ?? "")}.`,
+      detail: `${WEEKDAYS_FULL[day]} is the busiest day.${common ? ` The most common is ${common.mins} minutes (${common.count} times).` : ""}${top.length ? ` Most announcements: ${list(top.map((p) => `${p.name} (${p.total})`))}.` : ""}`,
+      action: "Late logins announced in advance are fine; repeat early logoffs from the same people are worth a word.",
     });
   }
 

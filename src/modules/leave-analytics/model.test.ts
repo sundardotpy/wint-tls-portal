@@ -179,3 +179,23 @@ describe("weekdayAverages and buildStory", () => {
     expect(story[0].tone).toBe("watch"); // urgent first
   });
 });
+
+import { attendanceStats } from "./model";
+import type { AttendanceEvent } from "./types";
+
+describe("attendanceStats", () => {
+  const ev = (name: string, date: string, kind: AttendanceEvent["kind"], minsOff: number | null, isActive = true): AttendanceEvent => ({ name, pod: "Harsh", isActive, date, kind, shift: "9:45-7", minsOff });
+  it("counts late logins and early logoffs by week, minutes and person, listing only current staff", () => {
+    const s = attendanceStats([
+      ev("A", "2026-09-07", "late_login", 45), ev("A", "2026-09-08", "late_login", 45), ev("A", "2026-09-14", "early_logoff", 30),
+      ev("B", "2026-09-07", "late_login", null), ev("Gone", "2026-09-07", "late_login", 15, false),
+    ]);
+    expect(s.lateLogins).toBe(4);
+    expect(s.earlyLogoffs).toBe(1);
+    expect(s.weeks).toEqual([{ monday: "2026-09-07", lateLogins: 4, earlyLogoffs: 0 }, { monday: "2026-09-14", lateLogins: 0, earlyLogoffs: 1 }]);
+    expect(s.commonMins[0]).toEqual({ mins: 45, count: 2 });
+    expect(s.people.map((p) => p.name)).toEqual(["A", "B"]);
+    expect(s.people[0]).toMatchObject({ lateLogins: 2, earlyLogoffs: 1, total: 3, avgMins: 40 });
+    expect(s.from).toBe("2026-09-07");
+  });
+});

@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { addDays, dayParts, mondayOf, shortDate, todayIST } from "@/core/dates";
 import { cn } from "@/core/ui/cn";
-import { getActiveHeadcount, getBalances, getDayRows, getHolidays, getJoined, getRequests } from "@/modules/leave-analytics/queries";
-import { balanceStats, forecastWeek, heatWeeks, lateStats, patterns, podStats, tenureBands, weekdayAverages } from "@/modules/leave-analytics/model";
+import { getActiveHeadcount, getAttendanceEvents, getBalances, getDayRows, getHolidays, getJoined, getRequests } from "@/modules/leave-analytics/queries";
+import { attendanceStats, balanceStats, forecastWeek, heatWeeks, lateStats, patterns, podStats, tenureBands, weekdayAverages } from "@/modules/leave-analytics/model";
 import { buildStory } from "@/modules/leave-analytics/insights";
 import { Balances } from "@/modules/leave-analytics/components/Balances";
 import { ReadMe, Story } from "@/modules/leave-analytics/components/Story";
@@ -31,13 +31,14 @@ export default async function LeaveAnalyticsPage({ searchParams }: { searchParam
   const nextMonday = addDays(mondayOf(today), 7);
   const lastDone = addDays(today, -1); // today is not finished, so it is left out of the history
 
-  const [rows, holidays, requests, balanceRows, headcount, joined] = await Promise.all([
+  const [rows, holidays, requests, balanceRows, headcount, joined, events] = await Promise.all([
     getDayRows(DATA_FROM, addDays(nextMonday, 6)),
     getHolidays(),
     getRequests(DATA_FROM, today),
     getBalances(Number(today.slice(0, 4))),
     getActiveHeadcount(),
     getJoined(),
+    getAttendanceEvents("2026-01-01", lastDone),
   ]);
   const history = rows.filter((r) => r.date <= lastDone);
   const first = history[0]?.date;
@@ -52,7 +53,8 @@ export default async function LeaveAnalyticsPage({ searchParams }: { searchParam
   const asOf = balanceRows[0]?.asOf ?? today;
   const balances = balanceStats(balanceRows, Number(asOf.slice(5, 7)));
   const tenure = tenureBands(current, joined);
-  const story = buildStory({ headcount, forecast: forecast.days, weeksOfHistory: forecast.weeksOfHistory, weekdays: weekdayAverages(history, holidays, today), pods, requests, late, patterns: pat, balances, tenure });
+  const attendance = attendanceStats(events);
+  const story = buildStory({ headcount, forecast: forecast.days, weeksOfHistory: forecast.weeksOfHistory, weekdays: weekdayAverages(history, holidays, today), pods, requests, late, patterns: pat, balances, tenure, attendance });
   const about = (v: string) => story.filter((i) => i.view === v);
 
   return (
@@ -78,7 +80,7 @@ export default async function LeaveAnalyticsPage({ searchParams }: { searchParam
       {view === "story" && <Story insights={story} week={shortDate(nextMonday)} />}
       {view === "forecast" && (<><ReadMe insights={about("forecast")} /><Forecast days={forecast.days} weeksOfHistory={forecast.weeksOfHistory} history={heat.weeks} max={heat.max} today={today} /></>)}
       {view === "teams" && (<><ReadMe insights={about("teams")} /><Teams pods={pods} /></>)}
-      {view === "late" && (<><ReadMe insights={about("late")} /><Late stats={late} /></>)}
+      {view === "late" && (<><ReadMe insights={about("late")} /><Late stats={late} attendance={attendance} /></>)}
       {view === "patterns" && (<><ReadMe insights={about("patterns")} /><Patterns data={pat} /></>)}
       {view === "balances" && (<><ReadMe insights={about("balances")} /><Balances stats={balances} tenure={tenure} asOf={asOf} /></>)}
     </div>

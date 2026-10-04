@@ -1,3 +1,4 @@
+import { isWeekend } from "./dates";
 // Channel and status vocabulary, shared by every module. Values match the DB enums.
 export const CHANNELS = ["chat", "email", "calls", "orm", "sip", "repayment"] as const;
 export type Channel = (typeof CHANNELS)[number];
@@ -47,4 +48,9 @@ export const TEAM_LABEL: Record<Team, string> = {
 };
 
 export type Shift = "standard" | "12_to_9";
+
+/** Everyone works 10 to 7 on Saturday and Sunday, whatever the sheet or an override says for the weekday shift. */
+export function effectiveShift(date: string, shift: Shift): Shift {
+  return isWeekend(date) ? "standard" : shift;
+}
 export type Half = "full" | "first_half" | "second_half";

@@ -3,6 +3,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AlertTriangle, Check, ChevronRight, Copy, ExternalLink, Search, X } from "lucide-react";
+import { matchesQuery } from "../search";
 import { ThemeToggle } from "@/core/shell/ThemeToggle";
 import { Tag, type TagKind } from "@/core/ui/Tag";
 import { cn } from "@/core/ui/cn";
@@ -74,9 +75,8 @@ export function SqlBuilder({ templates, problems, loadError }: { templates: SqlT
   const numberOf = (key: string) => ordered.findIndex((x) => x.key === key) + 1;
 
   const visible = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    if (!needle) return ordered;
-    return ordered.filter((x) => `${x.title} ${x.description} ${x.category} ${x.key} ${x.sql}`.toLowerCase().includes(needle));
+    if (!q.trim()) return ordered;
+    return ordered.filter((x) => matchesQuery(q, `${x.title} ${x.description} ${x.category} ${x.key}`, x.sql));
   }, [ordered, q]);
   const withCategories = (list: SqlTemplate[]) => {
     const m = new Map<string, SqlTemplate[]>();
@@ -151,7 +151,7 @@ export function SqlBuilder({ templates, problems, loadError }: { templates: SqlT
       <footer className="flex shrink-0 flex-col gap-3 border-t border-line bg-canvas px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:px-6 lg:pb-4">
         {isChange && (
           <label className="flex items-center gap-3 text-sm">
-            <input type="checkbox" checked={!!checked[t.key]} onChange={(e) => setChecked((s) => ({ ...s, [t.key]: e.target.checked }))} className="size-5 shrink-0 lg:size-4" />
+            <input type="checkbox" checked={!!checked[t.key]} onChange={(e) => setChecked((s) => ({ ...s, [t.key]: e.target.checked }))} className="check size-5 shrink-0 lg:size-[18px]" />
             <span>I ran the check and it shows the person I expect{t.risk === "delete" ? ", and I saved its result" : ""}</span>
           </label>
         )}
@@ -165,20 +165,20 @@ export function SqlBuilder({ templates, problems, loadError }: { templates: SqlT
 
   return (
     <>
-      <header className="sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-surface px-4 py-3.5 lg:px-8">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 pb-2 pt-4 lg:px-8 lg:pt-5">
         <div className="mr-auto min-w-0 flex-1">
-          <h1 className="text-[22px] font-bold lg:text-xl">SQL Repo</h1>
-          <p className="truncate text-xs text-ink-3">Query templates for fixing and checking customer data</p>
+          <h1 className="display text-[48px] lg:text-[44px]">SQL repo</h1>
+          <p className="mt-1 truncate text-[13px] text-ink-2">Query templates for fixing and checking customer data</p>
         </div>
         <label className="relative order-3 block w-full lg:order-none lg:w-80 lg:shrink-0">
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search queries" aria-label="Search queries" enterKeyHint="search"
-            className="min-h-11 w-full rounded-lg border border-line bg-canvas pl-9 pr-3 text-base outline-none focus:border-brand-600 lg:min-h-10 lg:text-sm" />
+            className="min-h-11 w-full rounded-[16px] border border-line bg-surface pl-9 pr-3 text-base outline-none focus:border-ink lg:min-h-10 lg:text-sm" />
         </label>
-        <ThemeToggle />
+        <span className="lg:hidden"><ThemeToggle /></span>
       </header>
 
-      <div className="flex flex-col gap-4 px-4 pb-6 pt-4 lg:h-[calc(100dvh-73px)] lg:overflow-hidden lg:px-8 lg:pb-6 lg:pt-5">
+      <div className="flex flex-col gap-4 px-4 pb-6 pt-4 lg:h-[calc(100dvh-200px)] lg:overflow-hidden lg:px-8 lg:pb-6 lg:pt-5">
         {loadError && <p role="alert" className="rounded-xl bg-leave-bg px-4 py-3 text-sm font-medium text-leave">{loadError} (has the SQL templates migration been applied?)</p>}
         {problems.length > 0 && (
           <div role="alert" className="rounded-xl bg-extra-bg px-4 py-3 text-[13px] font-medium text-extra">

@@ -11,3 +11,14 @@ export function pickOnSlot(slots: SlotLite[], minute: number): { current: SlotLi
 export function slotProgress(s: { start: number; end: number }, minute: number): number {
   return Math.min(100, Math.max(0, ((minute - s.start) / (s.end - s.start)) * 100));
 }
+
+/** Minutes of warning before a slot starts. */
+export const NOTIFY_LEAD_MIN = 2;
+
+/**
+ * Slots that start within the next `lead` minutes and have not started yet. A tab that was asleep and wakes up
+ * a minute late still finds the slot here, so the caller keeps its own record of what it already announced.
+ */
+export function slotsDueSoon<T extends { start: number }>(slots: T[], minute: number, lead = NOTIFY_LEAD_MIN): T[] {
+  return slots.filter((s) => minute >= s.start - lead && minute < s.start);
+}

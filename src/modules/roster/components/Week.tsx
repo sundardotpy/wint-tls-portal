@@ -3,7 +3,7 @@
 import { CHANNEL_SHORT, type Status } from "@/core/channels";
 import { addDays, dayParts } from "@/core/dates";
 import { Avatar } from "@/core/ui/Avatar";
-import { Tag } from "@/core/ui/Tag";
+import { LevelTag, Tag } from "@/core/ui/Tag";
 import { cn } from "@/core/ui/cn";
 import type { RosterRow } from "../types";
 
@@ -26,9 +26,9 @@ function Cell({ r }: { r?: RosterRow }) {
 
 export function Week({ rows, monday, today, onOpen }: { rows: RosterRow[]; monday: string; today: string; onOpen?: (r: RosterRow) => void }) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
-  const people = new Map<number, { name: string; avatarUrl: string | null; team: string; byDate: Map<string, RosterRow> }>();
+  const people = new Map<number, { name: string; avatarUrl: string | null; team: string; level: string | null; byDate: Map<string, RosterRow> }>();
   for (const r of rows) {
-    if (!people.has(r.personId)) people.set(r.personId, { name: r.name, avatarUrl: r.avatarUrl, team: r.team, byDate: new Map() });
+    if (!people.has(r.personId)) people.set(r.personId, { name: r.name, avatarUrl: r.avatarUrl, team: r.team, level: r.level, byDate: new Map() });
     people.get(r.personId)!.byDate.set(r.date, r);
   }
   const groups: [string, string[]][] = [["Team Leads", ["tl", "leadership"]], ["IRs", ["ir"]], ["Other teams", ["quality", "operations", "lnd"]]];
@@ -61,7 +61,7 @@ export function Week({ rows, monday, today, onOpen }: { rows: RosterRow[]; monda
                 ...list.map(([id, p]) => (
                   <tr key={id} className="border-b border-line last:border-0">
                     <td className="px-4 py-2">
-                      <span className="flex items-center gap-2.5"><Avatar name={p.name} src={p.avatarUrl} strong={p.team === "tl"} size={26} /><span className="truncate font-semibold">{p.name}</span></span>
+                      <span className="flex items-center gap-2.5"><Avatar name={p.name} src={p.avatarUrl} strong={p.team === "tl"} size={26} /><span className="truncate font-semibold">{p.name}</span>{p.team === "ir" && <LevelTag level={p.level} />}</span>
                     </td>
                     {days.map((d) => {
                       const r = p.byDate.get(d);

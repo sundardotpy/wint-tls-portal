@@ -1,5 +1,5 @@
 import { Avatar } from "@/core/ui/Avatar";
-import { Tag } from "@/core/ui/Tag";
+import { LevelTag, Tag } from "@/core/ui/Tag";
 import { cn } from "@/core/ui/cn";
 import type { RosterRow } from "../types";
 
@@ -27,6 +27,7 @@ export function PersonCard({ row, onOpen }: { row: RosterRow; onOpen?: (r: Roste
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <span className="truncate text-[13px] font-semibold">{row.name}</span>
+          {row.team === "ir" && <LevelTag level={row.level} />}
           {row.source === "app" && <span title={`Edited by ${row.updatedBy ?? "a TL"}`} className="size-1.5 shrink-0 rounded-full bg-brand-600" />}
         </span>
         <span className="block truncate text-[11px] text-ink-2">{metaFor(row)}</span>

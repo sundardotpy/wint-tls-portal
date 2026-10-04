@@ -25,6 +25,12 @@ export function addDays(iso: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** True for Saturday and Sunday. */
+export function isWeekend(iso: string): boolean {
+  const dow = new Date(iso + "T00:00:00Z").getUTCDay();
+  return dow === 0 || dow === 6;
+}
+
 /** Monday of the ISO week containing `iso`. */
 export function mondayOf(iso: string): string {
   const d = new Date(iso + "T00:00:00Z");

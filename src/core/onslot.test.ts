@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickOnSlot, slotProgress, type SlotLite } from "./onslot";
+import { pickOnSlot, slotProgress, slotsDueSoon, type SlotLite } from "./onslot";
 
 const S = (name: string, start: number, end: number): SlotLite => ({ name, avatarUrl: null, start, end });
 const slots = [S("A", 600, 690), S("B", 690, 780), S("C", 780, 870)]; // 10:00, 11:30, 13:00
@@ -28,5 +28,16 @@ describe("slotProgress", () => {
     expect(slotProgress(slots[0], 690)).toBe(100);
     expect(slotProgress(slots[0], 500)).toBe(0);
     expect(slotProgress(slots[0], 900)).toBe(100);
+  });
+});
+
+describe("slotsDueSoon", () => {
+  it("fires two minutes out and until the slot starts", () => {
+    expect(slotsDueSoon(slots, 688).map((s) => s.name)).toEqual(["B"]);
+    expect(slotsDueSoon(slots, 689).map((s) => s.name)).toEqual(["B"]);
+  });
+  it("is empty earlier, and once the slot has started", () => {
+    expect(slotsDueSoon(slots, 687)).toEqual([]);
+    expect(slotsDueSoon(slots, 690)).toEqual([]);
   });
 });

@@ -3,8 +3,8 @@ import type { RosterRow } from "../types";
 
 function Stat({ value, label }: { value: number | string; label: string }) {
   return (
-    <div className="min-w-[104px] flex-1 rounded-xl border border-line bg-surface px-3.5 py-2.5 md:px-4 md:py-3">
-      <p className="text-lg font-bold leading-7 md:text-2xl">{value}</p>
+    <div className="min-w-[104px] flex-1 rounded-[18px] border border-line bg-surface px-4 py-3 md:py-3.5">
+      <p className="text-[26px] font-light leading-8 md:text-[32px] md:leading-9">{value}</p>
       <p className="text-[11px] font-medium text-ink-2 md:text-xs">{label}</p>
     </div>
   );

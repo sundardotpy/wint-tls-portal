@@ -1,65 +1,65 @@
 @import "tailwindcss";
 
-/* Tokens from the Figma file "CX TL Portal V1" (Wint TL / Color). */
+/* Warm paper palette from the Paper redesign ("CX TL Portal · Samantha redesign"). */
 :root {
-  --brand-700: #0a6b49;
-  --brand-600: #0e8a5f;
-  --brand-500: #14a472;
-  --brand-100: #cdeedf;
-  --brand-50: #ecf8f2;
-  --bg-canvas: #f5f7f6;
-  --bg-surface: #ffffff;
-  --bg-sunken: #eef2f0;
-  --border: #e2e8e5;
-  --border-strong: #c9d3ce;
-  --text: #0f1a16;
-  --text-2: #56655e;
-  --text-3: #8a9892;
-  --on-brand: #ffffff;
-  --leave: #c8322f;
-  --leave-bg: #fdeceb;
-  --half: #4d7c0f;
-  --half-bg: #eef7dd;
-  --extra: #a16207;
-  --extra-bg: #fef5d6;
-  --sabbatical: #be185d;
-  --sabbatical-bg: #fce7f1;
-  --maternity: #c2410c;
-  --maternity-bg: #ffeddf;
-  --shift: #1d4ed8;
-  --shift-bg: #e6eefe;
+  --brand-700: #24563f;
+  --brand-600: #2e6b4f;
+  --brand-500: #3f8564;
+  --brand-100: #cfe0d3;
+  --brand-50: #e4ece2;
+  --bg-canvas: #f5f4ec;
+  --bg-surface: #fbfaf5;
+  --bg-sunken: #edebe1;
+  --border: #e4e1d5;
+  --border-strong: #d3cfbf;
+  --text: #1b1a17;
+  --text-2: #625f55;
+  --text-3: #6f6b5d;
+  --on-brand: #fbfaf5;
+  --leave: #b3382f;
+  --leave-bg: #f6e3dd;
+  --half: #5c7a22;
+  --half-bg: #e9efd3;
+  --extra: #946a12;
+  --extra-bg: #f5ebc8;
+  --sabbatical: #a5336e;
+  --sabbatical-bg: #f3e1e9;
+  --maternity: #b0501c;
+  --maternity-bg: #f8e8da;
+  --shift: #3a56a8;
+  --shift-bg: #e5e9f3;
   --late: #7c5e10;
-  --late-bg: #f6efd9;
+  --late-bg: #f3ecd2;
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --brand-700: #7fdcb4;
-  --brand-600: #2fbf86;
-  --brand-500: #34d399;
-  --brand-100: #14453a;
-  --brand-50: #0f2e27;
-  --bg-canvas: #0c1210;
-  --bg-surface: #131b18;
-  --bg-sunken: #1b2622;
-  --border: #25312c;
-  --border-strong: #34443d;
-  --text: #e8efec;
-  --text-2: #a7b5ae;
-  --text-3: #74847d;
-  --on-brand: #04130d;
-  --leave: #f87171;
-  --leave-bg: #3a1716;
-  --half: #a3d65c;
-  --half-bg: #25321a;
-  --extra: #fbbf24;
-  --extra-bg: #372a0b;
-  --sabbatical: #f472b6;
-  --sabbatical-bg: #3a1328;
-  --maternity: #fb923c;
-  --maternity-bg: #3a1f0d;
-  --shift: #93b4ff;
-  --shift-bg: #182644;
+  --brand-700: #9fd3b6;
+  --brand-600: #5fae87;
+  --brand-500: #6fbe97;
+  --brand-100: #25392e;
+  --brand-50: #1d2b23;
+  --bg-canvas: #141310;
+  --bg-surface: #1c1b17;
+  --bg-sunken: #25231e;
+  --border: #302e27;
+  --border-strong: #433f35;
+  --text: #ece9dd;
+  --text-2: #b0ac9d;
+  --text-3: #8a8677;
+  --on-brand: #10170f;
+  --leave: #f08a80;
+  --leave-bg: #3a1e1a;
+  --half: #b3cf72;
+  --half-bg: #2a3016;
+  --extra: #e8bf5a;
+  --extra-bg: #352a0f;
+  --sabbatical: #ee8bba;
+  --sabbatical-bg: #381725;
+  --maternity: #f0a06a;
+  --maternity-bg: #38220f;
+  --shift: #9db4f0;
+  --shift-bg: #1b2440;
   --late: #e5c56a;
   --late-bg: #2f2812;
   color-scheme: dark;
@@ -94,7 +94,12 @@
   --color-shift-bg: var(--shift-bg);
   --color-late: var(--late);
   --color-late-bg: var(--late-bg);
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-2xl: 24px;
 }
 
 html,
@@ -105,6 +110,15 @@ body {
 
 body {
   -webkit-font-smoothing: antialiased;
+  font-feature-settings: "tnum";
+}
+
+/* Page titles: the serif display face, tight and large. */
+.display {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1;
 }
 
 /* Hide scrollbars on the sideways chip rows (mobile). */
@@ -114,3 +128,22 @@ body {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Checkbox in the warm palette: soft border, moss fill with a paper-coloured tick. */
+.check {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--bg-surface);
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, transform 0.1s;
+}
+.check:hover { border-color: var(--brand-600); }
+.check:active { transform: scale(0.94); }
+.check:checked {
+  background: var(--brand-600) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fbfaf5' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7'/%3E%3C/svg%3E") center / 72% no-repeat;
+  border-color: var(--brand-600);
+}
+.check:focus-visible { outline: 2px solid var(--brand-600); outline-offset: 2px; }

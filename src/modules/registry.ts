@@ -17,6 +17,6 @@ export const MODULES: PortalModule[] = [
   { key: "api-repo", label: "API Repo", href: "/api-repo", icon: "code", enabled: false },
   { key: "tools", label: "Tools", href: "/tools", icon: "link", enabled: true },
   { key: "team-management", label: "Team Management", href: "/team", icon: "team", enabled: false },
-  { key: "leave-analytics", label: "Leave Analytics", href: "/leave-analytics", icon: "chart", enabled: false },
+  { key: "leave-analytics", label: "Analytics", href: "/leave-analytics", icon: "chart", enabled: true },
   { key: "one-on-ones", label: "Team 1:1s", href: "/one-on-ones", icon: "chat", enabled: false },
 ];

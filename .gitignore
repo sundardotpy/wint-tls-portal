@@ -27,3 +27,6 @@ db/seed/*.xlsx
 
 # HR data pulled for leave analytics (never commit)
 reports/
+
+# Local-only seed extras (HR data such as leave requests)
+db/seed/local/

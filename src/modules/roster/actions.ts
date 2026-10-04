@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { pool } from "@/core/db";
 import { requireSession } from "@/core/auth";
-import { CHANNELS, STATUSES } from "@/core/channels";
+import { CHANNELS, STATUSES, effectiveShift } from "@/core/channels";
 import { checkOverride } from "./rules";
 
 const Override = z.object({
@@ -55,7 +55,7 @@ export async function saveOverride(input: z.input<typeof Override>): Promise<Sav
     await client.query(
       `update roster_entries set status = $2, shift = $3, availability = $4, is_late = $5, note = $6,
               source = 'app', updated_by = $7 where id = $1`,
-      [v.entryId, v.status, v.shift, availability, v.isLate, v.note?.trim() || null, session.name],
+      [v.entryId, v.status, effectiveShift(row.date, v.shift), availability, v.isLate, v.note?.trim() || null, session.name],
     );
     await client.query(`delete from roster_assignments where entry_id = $1`, [v.entryId]);
     for (const ch of check.channels) {

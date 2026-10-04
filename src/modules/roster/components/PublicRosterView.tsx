@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { Calendar, CalendarDays, ChevronLeft, ChevronRight, LayoutGrid, List, Search } from "lucide-react";
 import { addDays, longDate, shortDate } from "@/core/dates";
 import { ThemeToggle } from "@/core/shell/ThemeToggle";
-import { LogoMark } from "@/core/ui/Logo";
+import { Logo } from "@/core/ui/Logo";
 import { Tag } from "@/core/ui/Tag";
 import { cn } from "@/core/ui/cn";
 import { Board } from "./Board";
@@ -55,7 +55,7 @@ export function PublicRosterView({ base, date, today, view, rows, weekRows, mond
   return (
     <>
       <header className="flex items-center gap-3 px-5 pb-1 pt-5 md:px-8">
-        <LogoMark className="size-8 rounded-[11px] text-[18px]" />
+        <Logo className="h-6 shrink-0" />
         <div className="mr-auto min-w-0">
           <h1 className="display text-[44px]">Roster</h1>
           <p className="mt-1 truncate text-[13px] text-ink-2">Who is working, on what</p>

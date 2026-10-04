@@ -2,6 +2,7 @@
 // database in one transaction. Contract from migration 1: delete the date's roster_entries (assignments cascade),
 // insert the new rows, let the trigger set each assignment's role.
 import { addDays } from "../../../core/dates";
+import { effectiveShift } from "../../../core/channels";
 import { isResigned, matchPerson, parseCell, type Channel, type ParsedCell, type PersonRef, type Team } from "./parse";
 import { toFill, type PayloadInput, type RowInput } from "./payload";
 
@@ -64,7 +65,10 @@ export async function applyPayload(db: Db, payload: PayloadInput, opt: ApplyOpti
       results.push({ ...base, skipped: `date is outside ${opt.windowBefore} days before to ${opt.windowAfter} days after today` });
       continue;
     }
-    const { entries, unknown } = buildDay(day.rows, people);
+    const built = buildDay(day.rows, people);
+    const unknown = built.unknown;
+    // 12 to 9 is a weekday shift: on Saturday and Sunday everyone works 10 to 7.
+    const entries = built.entries.map((e) => ({ ...e, parsed: { ...e.parsed, shift: effectiveShift(day.date, e.parsed.shift) } }));
     const statuses: Record<string, number> = {};
     for (const e of entries) statuses[e.parsed.status] = (statuses[e.parsed.status] ?? 0) + 1;
     if (entries.length < opt.minRows) {

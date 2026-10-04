@@ -6,8 +6,9 @@ import { LogOut } from "lucide-react";
 import { MODULES } from "@/modules/registry";
 import { cn } from "../ui/cn";
 import { Avatar } from "../ui/Avatar";
-import { LogoMark } from "../ui/Logo";
+import { Logo } from "../ui/Logo";
 import { ThemeToggle } from "./ThemeToggle";
+import { NotifyButton } from "./SlotNotifier";
 import { logout } from "@/app/login/actions";
 
 /** Desktop navigation: wordmark, a pill of live modules, and the signed-in user. Mobile uses MobileTabBar. */
@@ -17,7 +18,7 @@ export function TopNav({ user, avatarUrl }: { user: string; avatarUrl?: string |
   return (
     <header className="hidden items-center gap-6 px-8 pb-2 pt-5 md:flex">
       <div className="flex items-center gap-2.5">
-        <LogoMark />
+        <Logo className="h-8 shrink-0" />
         <span className="display text-[24px]">CX TL Portal</span>
       </div>
       <nav aria-label="Modules" className="mx-auto flex gap-1 rounded-full bg-sunken p-1">
@@ -35,6 +36,7 @@ export function TopNav({ user, avatarUrl }: { user: string; avatarUrl?: string |
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-1 rounded-full bg-sunken p-1">
           <ThemeToggle bare />
+          <NotifyButton />
           <form action={logout}>
             <button title="Sign out" aria-label="Sign out" className="flex size-9 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-surface hover:text-ink"><LogOut className="size-[18px]" strokeWidth={1.6} /></button>
           </form>

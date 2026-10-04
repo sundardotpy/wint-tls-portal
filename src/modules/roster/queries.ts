@@ -1,6 +1,7 @@
 import "server-only";
 import { sql } from "drizzle-orm";
 import { db } from "@/core/db";
+import { effectiveShift } from "@/core/channels";
 import type { RosterRow, Staffing, Violation } from "./types";
 
 const ROW = sql`
@@ -15,12 +16,14 @@ const TEAM_ORDER = sql`case team when 'tl' then 1 when 'leadership' then 2 when 
 
 export async function getRosterDay(date: string): Promise<RosterRow[]> {
   const r = await db.execute(sql`${ROW} where date = ${date} order by ${TEAM_ORDER}, name`);
-  return r.rows as unknown as RosterRow[];
+  return withWeekendShift(r.rows as unknown as RosterRow[]);
 }
+
+const withWeekendShift = (rows: RosterRow[]) => rows.map((x) => ({ ...x, shift: effectiveShift(x.date, x.shift) }));
 
 export async function getRosterRange(from: string, to: string): Promise<RosterRow[]> {
   const r = await db.execute(sql`${ROW} where date between ${from} and ${to} order by ${TEAM_ORDER}, name, date`);
-  return r.rows as unknown as RosterRow[];
+  return withWeekendShift(r.rows as unknown as RosterRow[]);
 }
 
 export async function getStaffing(date: string): Promise<Staffing[]> {

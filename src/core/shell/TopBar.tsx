@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
 import { addDays, longDate, shortDate, todayIST } from "../dates";
 import { ThemeToggle } from "./ThemeToggle";
-import { LogoMark } from "../ui/Logo";
+import { NotifyButton } from "./SlotNotifier";
+import { Logo } from "../ui/Logo";
 import { buttonClass } from "../ui/Button";
 import { OnSlotNow } from "./OnSlotNow";
 import type { SlotLite } from "../onslot";
@@ -43,8 +44,9 @@ export function TopBar({
       {/* Mobile */}
       <header className="md:hidden">
         <div className="flex items-center gap-2.5 px-4 pb-3 pt-4">
-          <LogoMark className="size-8 rounded-[11px] text-[18px]" />
+          <Logo className="h-6 shrink-0" />
           <span className="display mr-auto text-[22px]">CX TL Portal</span>
+          <NotifyButton className="flex size-10 items-center justify-center rounded-[14px] border border-line bg-surface text-ink-2 disabled:opacity-40" />
           <ThemeToggle />
         </div>
         <div className="px-5 pb-1 pt-3">

@@ -4,7 +4,6 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AlertTriangle, Check, ChevronRight, Copy, ExternalLink, Search, X } from "lucide-react";
 import { matchesQuery } from "../search";
-import { ThemeToggle } from "@/core/shell/ThemeToggle";
 import { Tag, type TagKind } from "@/core/ui/Tag";
 import { cn } from "@/core/ui/cn";
 import { DB_CONSOLE_URL, GROUP_CHANGE, GROUP_LOOKUP } from "../config";
@@ -175,7 +174,6 @@ export function SqlBuilder({ templates, problems, loadError }: { templates: SqlT
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search queries" aria-label="Search queries" enterKeyHint="search"
             className="min-h-11 w-full rounded-[16px] border border-line bg-surface pl-9 pr-3 text-base outline-none focus:border-ink lg:min-h-10 lg:text-sm" />
         </label>
-        <span className="lg:hidden"><ThemeToggle /></span>
       </header>
 
       <div className="flex flex-col gap-4 px-4 pb-6 pt-4 lg:h-[calc(100dvh-200px)] lg:overflow-hidden lg:px-8 lg:pb-6 lg:pt-5">

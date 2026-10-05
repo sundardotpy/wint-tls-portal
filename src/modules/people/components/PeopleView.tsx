@@ -8,6 +8,7 @@ import { Button } from "@/core/ui/Button";
 import { LevelTag, Tag } from "@/core/ui/Tag";
 import { cn } from "@/core/ui/cn";
 import { addPerson, disablePerson, editPerson, enablePerson, type ActionResult } from "../actions";
+import { Select } from "@/core/ui/Select";
 import { DEPARTMENTS, LEVELS, TEAM_NAME, type PersonRow } from "../types";
 import { disableBlocker } from "../validate";
 
@@ -26,7 +27,7 @@ export function tenure(joinedOn: string | null, today: string): string | null {
   return y ? `${y} yr${months ? ` ${months} mo` : ""}` : `${months} mo`;
 }
 
-type Modal = { kind: "add" } | { kind: "edit"; p: PersonRow } | { kind: "disable"; p: PersonRow } | null;
+type Modal = { kind: "add" } | { kind: "edit"; p: PersonRow } | null;
 
 export function PeopleView({ people, today }: { people: PersonRow[]; today: string }) {
   const [tab, setTab] = useState<"active" | "inactive">("active");
@@ -120,7 +121,6 @@ export function PeopleView({ people, today }: { people: PersonRow[]; today: stri
                     {p.isActive ? (
                       <>
                         <Button onClick={() => { setError(null); setModal({ kind: "edit", p }); }} className="min-h-9 px-3 text-[13px]">Edit</Button>
-                        <Button onClick={() => { setError(null); setModal({ kind: "disable", p }); }} className="min-h-9 px-3 text-[13px] text-leave">Turn off</Button>
                       </>
                     ) : (
                       <Button disabled={pending} onClick={() => run(() => enablePerson(p.id))} className="min-h-9 px-3 text-[13px]">Turn back on</Button>
@@ -133,10 +133,9 @@ export function PeopleView({ people, today }: { people: PersonRow[]; today: stri
         ))}
       </div>
 
-      <Sheet open={!!modal} onClose={() => setModal(null)} title={modal?.kind === "add" ? "Add a person" : modal?.kind === "edit" ? `Edit ${modal.p.name}` : modal?.kind === "disable" ? `Turn off ${modal.p.name}` : ""}>
+      <Sheet open={!!modal} onClose={() => setModal(null)} title={modal?.kind === "add" ? "Add a person" : modal?.kind === "edit" ? `Edit ${modal.p.name}` : ""}>
         {modal?.kind === "add" && <AddForm tls={tls} today={today} pending={pending} error={error} onSubmit={(v) => run(() => addPerson(v))} />}
-        {modal?.kind === "edit" && <EditForm p={modal.p} tls={tls.filter((t) => t.id !== modal.p.id)} pending={pending} error={error} onSubmit={(v) => run(() => editPerson(v))} />}
-        {modal?.kind === "disable" && <DisableForm p={modal.p} today={today} pending={pending} error={error} onSubmit={(v) => run(() => disablePerson(v))} />}
+        {modal?.kind === "edit" && <EditForm p={modal.p} today={today} tls={tls.filter((t) => t.id !== modal.p.id)} pending={pending} error={error} onSubmit={(v, off) => run(async () => { const r = await editPerson(v); return r.ok && off ? disablePerson(off) : r; })} />}
       </Sheet>
     </div>
   );
@@ -172,10 +171,10 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 const Err = ({ msg }: { msg: string | null }) => (msg ? <p role="alert" className="rounded-[14px] bg-leave-bg px-3.5 py-2.5 text-sm font-medium text-leave">{msg}</p> : null);
-const Footer = ({ pending, label, tone }: { pending: boolean; label: string; tone?: "danger" }) => (
+const Footer = ({ pending, blocked, label, tone }: { pending: boolean; blocked?: boolean; label: string; tone?: "danger" }) => (
   <div className="mt-2 flex items-center justify-end gap-2.5">
     <Dialog.Close asChild><Button type="button">Cancel</Button></Dialog.Close>
-    <Button variant="primary" disabled={pending} className={cn("flex-1 md:flex-none", tone === "danger" && "bg-leave text-on-brand")}>{pending ? "Saving…" : label}</Button>
+    <Button variant="primary" disabled={pending || blocked} className={cn("flex-1 md:flex-none", tone === "danger" && "bg-leave text-on-brand")}>{pending ? "Saving…" : label}</Button>
   </div>
 );
 
@@ -214,45 +213,39 @@ function AddForm({ tls, today, pending, error, onSubmit }: { tls: PersonRow[]; t
   );
 }
 
-function EditForm({ p, tls, pending, error, onSubmit }: { p: PersonRow; tls: PersonRow[]; pending: boolean; error: string | null; onSubmit: (v: Parameters<typeof editPerson>[0]) => void }) {
+function EditForm({ p, today, tls, pending, error, onSubmit }: { p: PersonRow; today: string; tls: PersonRow[]; pending: boolean; error: string | null; onSubmit: (v: Parameters<typeof editPerson>[0], off: Parameters<typeof disablePerson>[0] | null) => void }) {
   const [level, setLevel] = useState(p.level ?? ""); const [tlId, setTlId] = useState<number | null>(p.tlId); const [joined, setJoined] = useState(p.joinedOn ?? "");
+  // One status field replaces the old "Turn off" button: Active, Left company, or Moved to a department.
+  const [status, setStatus] = useState("active"); const [on, setOn] = useState(today); const [note, setNote] = useState("");
+  const off = status !== "active";
+  const blocker = off ? disableBlocker(p) : null;
   return (
-    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); onSubmit({ id: p.id, team: p.team, level: (level || null) as (typeof LEVELS)[number] | null, tlId: p.team === "ir" ? tlId : null, joinedOn: joined || null }); }}>
+    <form className="flex flex-col gap-4" onSubmit={(e) => {
+      e.preventDefault();
+      const kind = status === "left" ? "left_company" : "moved_department";
+      onSubmit(
+        { id: p.id, team: p.team, level: (level || null) as (typeof LEVELS)[number] | null, tlId: p.team === "ir" ? tlId : null, joinedOn: joined || null },
+        off ? { id: p.id, kind, movedTo: kind === "moved_department" ? status.slice(3) : null, effectiveOn: on, note: note || null } : null,
+      );
+    }}>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Level"><select value={level} onChange={(e) => setLevel(e.target.value)} className={input}><option value="">None</option>{LEVELS.map((l) => <option key={l}>{l}</option>)}</select></Field>
         <Field label="Joined (training start)"><input type="date" value={joined} onChange={(e) => setJoined(e.target.value)} className={input} /></Field>
       </div>
       {p.team === "ir" && <Field label="Reports to"><TlSelect tls={tls} value={tlId} onChange={setTlId} /></Field>}
-      <Err msg={error} />
-      <Footer pending={pending} label="Save changes" />
-    </form>
-  );
-}
-
-function DisableForm({ p, today, pending, error, onSubmit }: { p: PersonRow; today: string; pending: boolean; error: string | null; onSubmit: (v: Parameters<typeof disablePerson>[0]) => void }) {
-  const [kind, setKind] = useState<"left_company" | "moved_department">("left_company"); const [dept, setDept] = useState(""); const [on, setOn] = useState(today); const [note, setNote] = useState("");
-  const blocker = disableBlocker(p);
-  return (
-    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); onSubmit({ id: p.id, kind, movedTo: kind === "moved_department" ? dept || null : null, effectiveOn: on, note: note || null }); }}>
-      <Field label="What happened">
-        <div className="flex flex-col gap-2">
-          {([["left_company", "Left the company"], ["moved_department", "Moved to another department"]] as const).map(([k, l]) => (
-            <button type="button" key={k} aria-pressed={kind === k} onClick={() => setKind(k)}
-              className={cn("min-h-11 rounded-[14px] border px-4 text-left text-sm font-medium", kind === k ? "border-ink bg-sunken" : "border-line text-ink-2")}>{l}</button>
-          ))}
-        </div>
+      <Field label="Status">
+        <Select aria-label="Status" value={status} onChange={setStatus}
+          options={[{ value: "active", label: "Active" }, { value: "left", label: "Left company" }, ...DEPARTMENTS.map((d) => ({ value: `to:${d}`, label: `Moved to ${d}` }))]} />
       </Field>
-      {kind === "moved_department" && (
-        <Field label="Which department">
-          <input list="departments" value={dept} onChange={(e) => setDept(e.target.value)} className={input} placeholder="Pick or type" required />
-          <datalist id="departments">{DEPARTMENTS.map((d) => <option key={d} value={d} />)}</datalist>
-        </Field>
+      {off && (
+        <>
+          <Field label="Last day on CX" hint="From this date they come off the roster and TL slots. Their past days stay in the analytics."><input type="date" value={on} onChange={(e) => setOn(e.target.value)} required className={input} /></Field>
+          <Field label="Note (optional)"><input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} className={input} /></Field>
+        </>
       )}
-      <Field label="Last day on CX" hint="From this date they come off the roster and TL slots. Their past days stay in the analytics."><input type="date" value={on} onChange={(e) => setOn(e.target.value)} required className={input} /></Field>
-      <Field label="Note (optional)"><input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} className={input} /></Field>
       {blocker && <p className="rounded-[14px] bg-extra-bg px-3.5 py-2.5 text-sm font-medium text-extra">{blocker}</p>}
       <Err msg={error} />
-      <Footer pending={pending || !!blocker} label="Turn off" tone="danger" />
+      <Footer pending={pending} blocked={!!blocker} label={off ? (status === "left" ? "Save and mark as left" : "Save and mark as moved") : "Save changes"} tone={off ? "danger" : undefined} />
     </form>
   );
 }

@@ -17,9 +17,7 @@ const REASON_LABEL: Record<PullReason, string> = {
 
 function coverage(s: Staffing | undefined) {
   if (!s) return null;
-  const range = s.typicalLow != null && s.typicalHigh != null ? `usual ${s.typicalLow} to ${s.typicalHigh}` : null;
-  const low = s.typicalLow != null && s.doers < s.typicalLow;
-  return { text: `${s.doers} on today${range ? ` · ${range}` : ""}`, low };
+  return { text: `${s.doers} on today` };
 }
 
 function Row({ item, onOpen }: { item: PullItem; onOpen: (r: NonNullable<PullItem["today"]>) => void }) {
@@ -62,7 +60,7 @@ export function PullCard({ pulls, staffing, yesterdayLabel, hasYesterday, onOpen
           ))}
         </div>
       </div>
-      {cov && <p className={cn("mb-2.5 text-[11px] font-medium", cov.low ? "text-extra" : "text-ink-3")}>{CHANNEL_LABEL[tab].replace(" (BOT)", "")} today: {cov.text}</p>}
+      {cov && <p className="mb-2.5 text-[11px] font-medium text-ink-3">{CHANNEL_LABEL[tab].replace(" (BOT)", "")} today: {cov.text}</p>}
       {!hasYesterday ? (
         <p className="py-3 text-xs text-ink-3">There is no roster for {yesterdayLabel}, so there is nothing to compare with.</p>
       ) : items.length === 0 ? (

@@ -1,7 +1,7 @@
 import { shortDate } from "@/core/dates";
 import { cn } from "@/core/ui/cn";
 import { Tag, type TagKind } from "@/core/ui/Tag";
-import type { BalanceView, Compliance, CoverageDay, GridCell, GridPerson, Quality, SlackStats, Snapshot, UpcomingLeave } from "../tl";
+import type { BalanceView, Compliance, SameDay, CoverageDay, GridCell, GridPerson, Quality, SlackStats, Snapshot, UpcomingLeave } from "../tl";
 import { Bar, Card, Empty, Stat } from "./ui";
 
 const num = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
@@ -166,39 +166,34 @@ function UpcomingList({ items }: { items: UpcomingLeave[] }) {
   );
 }
 
-// ------------------------------------------------------------------ C. requests and compliance
+// ------------------------------------------------------------------ same-day requests
 
-export function RequestsView({ c, from, to }: { c: Compliance; from: string; to: string }) {
-  const early = from < "2026-08-01";
+export function SameDayView({ d }: { d: SameDay }) {
+  if (!d.total) return <Empty>No leave requests for these filters.</Empty>;
+  const peak = Math.max(1, ...d.byWeekday.map((w) => w.sameDay));
   return (
     <div className="flex flex-col gap-5">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat value={c.total} label={`Requests raised · ${num(c.requestedDays)} days requested`} />
-        <Stat value={c.byStatus.approved ?? 0} label={`Approved · ${c.byStatus.rejected ?? 0} rejected · ${(c.byStatus.pending ?? 0) + (c.byStatus.unknown ?? 0)} open`} />
-        <Stat value={`${c.sameDayRate}%`} label={`Same-day: raised on or after the day (${c.sameDay})`} tone={c.sameDayRate > 25 ? "leave" : undefined} />
-        <Stat value={c.avgNoticeDays === null ? "–" : `${c.avgNoticeDays} d`} label={`Average notice · ${c.backdated} backdated (${c.backdatedRate}%)`} />
+        <Stat value={`${d.rate}%`} label={`Same-day: raised on or after the first leave day (${d.sameDay} of ${d.total})`} tone={d.rate > 25 ? "leave" : undefined} />
+        <Stat value={d.avgNoticeDays === null ? "–" : `${d.avgNoticeDays} d`} label="Average notice" />
+        <Stat value={d.backdated} label="Backdated requests" />
+        <Stat value={d.monthEnd.total ? `${d.monthEnd.rate}%` : "–"} label={`Same-day in the last 3 days of a month (${d.monthEnd.sameDay} of ${d.monthEnd.total})`} />
       </div>
-      <Card title="Does the roster agree with approved requests?" hint={`Approved leave days between ${shortDate(from)} and ${shortDate(to)} that the roster also shows as leave or half day.`}>
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-[32px] font-light leading-10">{c.approvedDays ? `${c.matchRate}%` : "–"}</p>
-          <p className="text-[13px] text-ink-2">{c.matchedDays} of {c.approvedDays} approved days match.</p>
-          <Tag kind={early ? "warn" : "edited"}>{early ? "Lower confidence: January to July rosters match about 73%" : "Higher confidence period"}</Tag>
-        </div>
-      </Card>
       <div className="grid gap-5 lg:grid-cols-2">
-        <Card title="Waiting for approval" hint="Pending or unclear requests in the period.">
-          {c.pending.length ? <ul className="divide-y divide-line text-[13px]">{c.pending.slice(0, 15).map((q, i) => <li key={i} className="flex items-center gap-3 py-2"><span className="flex-1 font-semibold">{q.name}</span><span className="text-ink-2">{range(q.fromDate, q.toDate)}</span><Tag kind="warn">{q.type.replaceAll("_", " ")}</Tag></li>)}</ul> : <Empty>Nothing waiting.</Empty>}
+        <Card title="By weekday" hint="Weekday of the leave day. Bars show same-day requests.">
+          <ul className="flex flex-col gap-2 text-[13px]">
+            {d.byWeekday.map((w) => (
+              <li key={w.weekday} className="flex items-center gap-3"><span className="w-20 shrink-0">{w.weekday.slice(0, 3)}</span><Bar pct={(w.sameDay / peak) * 100} className="bg-leave" /><span className="w-24 shrink-0 text-right tabular-nums text-ink-2">{w.sameDay} of {w.total}</span></li>
+            ))}
+          </ul>
         </Card>
-        <Card title="Same-day or backdated" hint="Raised on or after the leave started. Newest first.">
-          {c.flaggedThisPeriod.length ? <ul className="divide-y divide-line text-[13px]">{c.flaggedThisPeriod.slice(0, 12).map((q, i) => <li key={i} className="flex items-center gap-3 py-2"><span className="flex-1 font-semibold">{q.name}</span><span className="text-ink-2">{shortDate(q.fromDate)}, raised {shortDate(q.raisedOn)}</span>{q.backdated && <Tag kind="leave">backdated</Tag>}</li>)}</ul> : <Empty>None in this period.</Empty>}
-        </Card>
-        <Card title="On the roster, no approved request" hint={`${num(c.unraisedDays)} leave days. Worth asking whether a request was raised.`}>
-          {c.unraised.length ? <ul className="divide-y divide-line text-[13px]">{c.unraised.map((u) => <li key={u.name} className="flex items-center gap-3 py-2"><span className="flex-1 font-semibold">{u.name}</span><span className="text-ink-2">{podName(u.pod)}</span><span className="tabular-nums">{u.days} {u.days === 1 ? "day" : "days"}</span></li>)}</ul> : <Empty>Every leave day has an approved request.</Empty>}
-        </Card>
-        <Card title="Approved, not on the roster" hint="The request is approved but the roster shows that day as something else.">
-          {c.approvedNotInRoster.length ? <ul className="divide-y divide-line text-[13px]">{c.approvedNotInRoster.slice(0, 15).map((m, i) => <li key={i} className="flex items-center gap-3 py-2"><span className="flex-1 font-semibold">{m.name}</span><span className="text-ink-2">{shortDate(m.date)}</span><Tag>{m.rosterStatus.replaceAll("_", " ")}</Tag></li>)}</ul> : <Empty>No mismatches.</Empty>}
+        <Card title="By team">
+          <Table head={["Team", "Same-day", "Requests", "Rate"]}>{d.byTeam.map((t) => <tr key={t.pod} className="border-t border-line"><td className="py-2.5 font-semibold">{podName(t.pod)}</td><td className="text-right tabular-nums">{t.sameDay}</td><td className="text-right tabular-nums">{t.total}</td><td className="text-right tabular-nums">{t.rate}%</td></tr>)}</Table>
         </Card>
       </div>
+      <Card title="Who raises the most same-day requests" hint="Top 10. A person with a high rate on many requests is a pattern; one request is not.">
+        {d.byPerson.length ? <Table head={["Person", "Team", "Same-day", "Requests", "Rate"]}>{d.byPerson.map((p) => <tr key={p.name} className="border-t border-line"><td className="py-2.5 font-semibold">{p.name}</td><td className="text-ink-2">{podName(p.pod)}</td><td className="text-right tabular-nums">{p.sameDay}</td><td className="text-right tabular-nums">{p.total}</td><td className="text-right tabular-nums">{p.rate}%</td></tr>)}</Table> : <Empty>No same-day requests.</Empty>}
+      </Card>
     </div>
   );
 }

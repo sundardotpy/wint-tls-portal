@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { balanceView, complianceStats, coverageDays, slackStats, snapshotStats, upcomingLeave } from "./tl";
+import { balanceView, complianceStats, sameDayStats, coverageDays, slackStats, snapshotStats, upcomingLeave } from "./tl";
 import type { BalanceRow, DayRow, RequestRow } from "./types";
 
 const row = (personId: number, date: string, status: string, extra: Partial<DayRow> = {}): DayRow => ({ date, personId, name: `P${personId}`, team: "ir", level: "L1", pod: "A", status, isLate: false, isActive: true, ...extra });
@@ -77,5 +77,21 @@ describe("slackStats", () => {
     expect(s.totalMins).toBe(30);
     expect(s.blankMins).toBe(1);
     expect(s.nearLeave).toHaveLength(1);
+  });
+});
+
+describe("sameDayStats", () => {
+  it("counts same-day by weekday, person and month end, ignoring rejected", () => {
+    const out = sameDayStats([
+      req(1, "2026-09-29", "approved", { raisedOn: "2026-09-29" }), // Tue, month end, same day
+      req(1, "2026-09-15", "approved", { raisedOn: "2026-09-10" }),
+      req(2, "2026-09-30", "rejected", { raisedOn: "2026-09-30" }),
+    ]);
+    expect(out.total).toBe(2);
+    expect(out.sameDay).toBe(1);
+    expect(out.rate).toBe(50);
+    expect(out.monthEnd).toEqual({ sameDay: 1, total: 1, rate: 100 });
+    expect(out.byWeekday[1]).toMatchObject({ sameDay: 1, total: 2 });
+    expect(out.byPerson[0]).toMatchObject({ name: "P1", sameDay: 1, total: 2 });
   });
 });

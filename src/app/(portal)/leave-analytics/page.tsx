@@ -7,12 +7,12 @@ import { toQuery } from "@/modules/leave-analytics/filters";
 import { loadTl } from "@/modules/leave-analytics/tl-data";
 import { AiAnalysis } from "@/modules/leave-analytics/components/AiAnalysis";
 import { FilterBar } from "@/modules/leave-analytics/components/FilterBar";
-import { BalancesView, CalendarView, QualityFooter, RequestsView, SlackView, SnapshotView } from "@/modules/leave-analytics/components/Tl";
+import { BalancesView, CalendarView, QualityFooter, SameDayView, SlackView, SnapshotView } from "@/modules/leave-analytics/components/Tl";
 
 const VIEWS = [
   { key: "snapshot", label: "Snapshot" },
   { key: "calendar", label: "Calendar & coverage" },
-  { key: "requests", label: "Requests" },
+  { key: "sameday", label: "Same-day requests" },
   { key: "balances", label: "Balances" },
   { key: "late", label: "Late & early" },
   { key: "ai", label: "Forecast & patterns · AI" },
@@ -61,7 +61,7 @@ export default async function LeaveAnalyticsPage({ searchParams }: { searchParam
 
       {view === "snapshot" && <SnapshotView s={a.snapshot} scope={a.scopeLabel} />}
       {view === "calendar" && <CalendarView grid={a.grid} dates={a.periodDates} coverage={a.coverage} ahead={a.coverageAhead} upcoming={a.upcoming} holidays={a.holidays} today={a.today} />}
-      {view === "requests" && <RequestsView c={a.compliance} from={f.from} to={f.to} />}
+      {view === "sameday" && <SameDayView d={a.sameDay} />}
       {view === "balances" && <BalancesView b={a.balances} />}
       {view === "late" && <SlackView s={a.slack} />}
       {view === "ai" && <AiAnalysis hasKey={hasKey} today={a.today} sends={SENDS} scopeLabel={scopeLabel} scope={{ from: f.from, to: f.to, team: f.team, person: f.person ? String(f.person) : "" }} />}

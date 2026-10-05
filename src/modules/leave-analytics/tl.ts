@@ -284,3 +284,43 @@ export function qualityStats(i: { people: PersonOption[]; compliance: Compliance
     requestsThrough: i.lastRequest, balancesAsOf: i.balances.asOf,
   };
 }
+
+// ---------------------------------------------------------------- same-day requests
+
+export type SameDay = {
+  total: number; sameDay: number; rate: number; backdated: number; avgNoticeDays: number | null;
+  /** Month-end = the last 3 days of a month, against the share of all requests that start then. */
+  monthEnd: { sameDay: number; total: number; rate: number };
+  byWeekday: { weekday: string; sameDay: number; total: number; rate: number }[];
+  byPerson: { name: string; pod: string; sameDay: number; total: number; rate: number }[];
+  byTeam: { pod: string; sameDay: number; total: number; rate: number }[];
+};
+
+/** Same-day = raised on or after the first leave day. Rejected requests and extra-day requests are left out. */
+export function sameDayStats(requests: RequestRow[]): SameDay {
+  const live = requests.filter((q) => isRealLeave(q) && q.status !== "rejected");
+  const isSame = (q: RequestRow) => q.raisedOn >= q.fromDate;
+  const wd = WEEKDAYS_FULL.map((weekday) => ({ weekday, sameDay: 0, total: 0, rate: 0 }));
+  const people = new Map<string, { name: string; pod: string; sameDay: number; total: number }>();
+  const teams = new Map<string, { sameDay: number; total: number }>();
+  let me = 0, meSame = 0;
+  for (const q of live) {
+    const same = isSame(q);
+    const w = wd[dow(q.fromDate)]; w.total++; if (same) w.sameDay++;
+    const p = people.get(q.name) ?? { name: q.name, pod: q.pod, sameDay: 0, total: 0 }; p.total++; if (same) p.sameDay++; people.set(q.name, p);
+    const t = teams.get(q.pod) ?? { sameDay: 0, total: 0 }; t.total++; if (same) t.sameDay++; teams.set(q.pod, t);
+    const next = addDays(q.fromDate, 3);
+    if (next.slice(5, 7) !== q.fromDate.slice(5, 7)) { me++; if (same) meSame++; }
+  }
+  const withRate = <T extends { sameDay: number; total: number }>(x: T) => ({ ...x, rate: pct(x.sameDay, x.total) });
+  const notice = live.filter((q) => !q.backdated).map((q) => (Date.parse(q.fromDate) - Date.parse(q.raisedOn)) / 864e5);
+  const same = live.filter(isSame).length;
+  return {
+    total: live.length, sameDay: same, rate: pct(same, live.length), backdated: live.filter((q) => q.backdated).length,
+    avgNoticeDays: notice.length ? round1(notice.reduce((a, b) => a + b, 0) / notice.length) : null,
+    monthEnd: { sameDay: meSame, total: me, rate: pct(meSame, me) },
+    byWeekday: wd.map(withRate),
+    byPerson: [...people.values()].filter((p) => p.sameDay > 0).map(withRate).sort((a, b) => b.sameDay - a.sameDay || b.rate - a.rate || a.name.localeCompare(b.name)).slice(0, 10),
+    byTeam: [...teams.entries()].map(([pod, t]) => withRate({ pod, ...t })).sort((a, b) => b.rate - a.rate),
+  };
+}

@@ -1,7 +1,7 @@
 import { addDays, todayIST } from "@/core/dates";
 import { getAttendanceEvents, getBalances, getDayRows, getHolidays, getPeopleOptions, getRequests } from "./queries";
 import { ALL, defaultPeriod, parseFilters, type Filters } from "./filters";
-import { balanceView, complianceStats, coverageDays, personDayGrid, qualityStats, slackStats, snapshotStats, upcomingLeave } from "./tl";
+import { balanceView, complianceStats, sameDayStats, coverageDays, personDayGrid, qualityStats, slackStats, snapshotStats, upcomingLeave } from "./tl";
 import type { DayRow } from "./types";
 
 export const DATA_FROM = "2026-01-01";
@@ -70,7 +70,7 @@ export async function loadTl(raw: Record<string, string | undefined>, viewer: st
     scopeLabel: [filters.team === ALL ? "Everyone" : filters.team, filters.person ? byId.get(filters.person)?.name ?? "one person" : null].filter(Boolean).join(" · "),
     snapshot, grid: personDayGrid(rows), periodDates, coverage, coverageAhead,
     upcoming: { 7: upcomingLeave(upRows, requests, today, 7), 14: upcomingLeave(upRows, requests, today, 14), 30: upcomingLeave(upRows, requests, today, 30) },
-    compliance, balances: bal, slack, quality, requestsInPeriod: periodReq,
+    compliance, sameDay: sameDayStats(periodReq), balances: bal, slack, quality, requestsInPeriod: periodReq,
   };
 }
 export type TlData = Awaited<ReturnType<typeof loadTl>>;

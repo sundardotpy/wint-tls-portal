@@ -12,29 +12,17 @@ import { ThemeToggle } from "./ThemeToggle";
 import { NotifyButton } from "./SlotNotifier";
 import { logout } from "@/app/login/actions";
 import { openSettings } from "./settings-events";
+import { MODULE_ICON } from "./icons";
 
 /** Desktop navigation: wordmark, a pill of live modules, and the signed-in user. Mobile uses MobileTabBar. */
 export function TopNav({ user, avatarUrl }: { user: string; avatarUrl?: string | null }) {
-  const path = usePathname();
-  const live = MODULES.filter((m) => m.enabled);
   return (
     <header className="hidden items-center gap-6 px-8 pb-2 pt-5 md:flex">
       <div className="flex items-center gap-2.5">
         <Logo className="h-8 shrink-0" />
         <span className="display text-[24px]">CX TL Portal</span>
       </div>
-      <nav aria-label="Modules" className="mx-auto flex gap-1 rounded-full bg-sunken p-1">
-        {live.map((m) => {
-          const active = path.startsWith(m.href);
-          return (
-            <Link key={m.key} href={m.href} aria-current={active ? "page" : undefined}
-              className={cn("rounded-full px-4 py-1.5 text-sm transition-colors",
-                active ? "bg-surface font-semibold text-ink shadow-[0_2px_8px_rgba(27,26,23,0.10)]" : "font-medium text-ink-2 hover:text-ink")}>
-              {m.label}
-            </Link>
-          );
-        })}
-      </nav>
+      <ModulePill />
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-1 rounded-full bg-sunken p-1">
           <ThemeToggle bare />
@@ -43,6 +31,50 @@ export function TopNav({ user, avatarUrl }: { user: string; avatarUrl?: string |
         <UserMenu user={user} avatarUrl={avatarUrl} />
       </div>
     </header>
+  );
+}
+
+/** The module tabs. One white pill slides to the tab you pick, moving as soon as you click rather than when the page arrives. */
+function ModulePill() {
+  const path = usePathname();
+  const live = MODULES.filter((m) => m.enabled);
+  const current = live.find((m) => path.startsWith(m.href))?.key ?? null;
+  const [target, setTarget] = useState<string | null>(null); // the tab just clicked, until the route catches up
+  const [box, setBox] = useState<{ x: number; w: number } | null>(null);
+  const [ready, setReady] = useState(false); // no slide on first paint
+  const wrap = useRef<HTMLElement>(null);
+  const shown = target ?? current;
+
+  useEffect(() => { setTarget(null); }, [path]);
+  useEffect(() => {
+    const measure = () => {
+      const el = shown ? wrap.current?.querySelector<HTMLElement>(`[data-key="${shown}"]`) : null;
+      setBox(el ? { x: el.offsetLeft, w: el.offsetWidth } : null);
+    };
+    measure();
+    const t = setTimeout(() => setReady(true), 50);
+    window.addEventListener("resize", measure);
+    return () => { clearTimeout(t); window.removeEventListener("resize", measure); };
+  }, [shown]);
+
+  return (
+    <nav ref={wrap} aria-label="Modules" className="relative mx-auto flex gap-1 rounded-full bg-sunken p-1">
+      {box && (
+        <span aria-hidden className={cn("absolute inset-y-1 left-0 rounded-full bg-surface shadow-[0_2px_8px_rgba(27,26,23,0.10)]", ready && "transition-[transform,width] duration-300 ease-[cubic-bezier(0.3,1.2,0.4,1)] motion-reduce:transition-none")}
+          style={{ width: box.w, transform: `translateX(${box.x}px)` }} />
+      )}
+      {live.map((m) => {
+        const Icon = MODULE_ICON[m.icon];
+        const on = m.key === shown;
+        return (
+          <Link key={m.key} href={m.href} data-key={m.key} aria-current={m.key === current ? "page" : undefined} onClick={() => setTarget(m.key)}
+            className={cn("group relative z-10 flex items-center gap-2 rounded-full px-4 py-1.5 text-sm transition-colors duration-200 active:scale-[0.97]", on ? "font-semibold text-ink" : "font-medium text-ink-2 hover:text-ink")}>
+            <Icon className={cn("size-[18px] transition-all duration-200 group-hover:scale-110", on ? "text-ink" : "text-ink-3 group-hover:text-ink")} />
+            {m.label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 

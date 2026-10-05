@@ -24,7 +24,9 @@ const SENDS = [
   "Next week's expected leave per day from our model, with booked leave and holidays",
   "Daily leave totals for the last 8 weeks and monthly totals",
   "Weekday habits, leave after holidays, and long runs of leave",
-  "Same-day announcers and late-marking totals",
+  "Coverage for the next 14 days, and same-day requests by weekday, person and month end",
+  "Half-day habits, and leave that sits next to a week off or holiday",
+  "Late and early totals, by shift and repeat names",
   "Leave rate by level and who is below zero on balance",
 ];
 

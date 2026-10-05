@@ -56,6 +56,7 @@ export async function loadAnalytics(raw: Record<string, string | undefined> = {}
   const weekdays = weekdayAverages(history, holidays, today);
   const overview = overviewStats({ history, requests: scopedRequests, holidays, weekdays, balances, headcount: scopedHeadcount, from: filters.from, to: filters.to, lateRate: late.rate });
   const story = buildStory({ headcount, forecast: forecast.days, weeksOfHistory: forecast.weeksOfHistory, weekdays, pods, requests: scopedRequests, late, patterns: pat, balances, tenure, attendance });
-  return { today, nextMonday, lastDone, rows, holidays, requests, headcount, history, first, weeks, forecast, pods, late, pat, asOf, balances, tenure, attendance, weekdays, overview, story, filters, bounds, options };
+  const scopedEvents = events.filter((e) => (filters.team === ALL || e.pod === filters.team) && (!personName || e.name === personName) && e.date >= filters.from && e.date <= filters.to);
+  return { today, nextMonday, lastDone, scopedEvents, scopedRows: scoped, scopedRequests, rows, holidays, requests, headcount, history, first, weeks, forecast, pods, late, pat, asOf, balances, tenure, attendance, weekdays, overview, story, filters, bounds, options };
 }
 export type Analytics = Awaited<ReturnType<typeof loadAnalytics>>;

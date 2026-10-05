@@ -15,11 +15,11 @@ import { dayParts } from "@/core/dates";
 import type { RosterRow, Staffing, Violation } from "../types";
 
 export type View = "board" | "table" | "week";
-type Filter = "all" | "tls" | "late" | "shift" | "edited" | "pod";
+type Filter = "all" | "tls" | "late" | "leave" | "shift" | "edited" | "pod";
 
 const FILTERS: { k: Filter; l: string }[] = [
   { k: "all", l: "All" }, { k: "pod", l: "My team" }, { k: "tls", l: "TLs" },
-  { k: "late", l: "Late" }, { k: "shift", l: "12-9" }, { k: "edited", l: "Edited" },
+  { k: "late", l: "Late" }, { k: "leave", l: "Leave" }, { k: "shift", l: "12-9" }, { k: "edited", l: "Edited" },
 ];
 
 export function RosterView({ date, today, view, user, rows, prevRows, prevDate, weekRows, monday, staffing, violations }: {
@@ -38,6 +38,7 @@ export function RosterView({ date, today, view, user, rows, prevRows, prevDate, 
       switch (filter) {
         case "tls": return r.team === "tl" || r.team === "leadership";
         case "late": return r.isLate;
+        case "leave": return r.status === "leave" || r.status === "half_day";
         case "shift": return r.shift === "12_to_9";
         case "edited": return r.source === "app";
         case "pod": return r.tlName === user || r.name === user;
@@ -49,7 +50,7 @@ export function RosterView({ date, today, view, user, rows, prevRows, prevDate, 
   const shown = rows.filter(match);
   const filtered = filter !== "all" || q.trim() !== "";
   const podSize = rows.filter((r) => r.tlName === user).length;
-  const FILTER_NAME: Record<Filter, string> = { all: "All", pod: `My team (${user})`, tls: "TLs", late: "Late", shift: "12-9 shift", edited: "Edited" };
+  const FILTER_NAME: Record<Filter, string> = { all: "All", pod: `My team (${user})`, tls: "TLs", late: "Late", leave: "On leave", shift: "12-9 shift", edited: "Edited" };
   const shownWeek = weekRows.filter(match);
   // Pull list: IRs on emails or chat the day before who are off that queue today. Honours the same filters as the board.
   const pulls = useMemo(() => {

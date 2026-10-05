@@ -92,7 +92,8 @@ function UserMenu({ user, avatarUrl }: { user: string; avatarUrl?: string | null
   const item = "flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left text-[14px] hover:bg-sunken";
   return (
     <div ref={ref} className="relative">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label="Account menu" className="rounded-full">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label="Account menu" title="Account"
+        className={cn("cursor-pointer rounded-full ring-2 ring-transparent ring-offset-2 ring-offset-canvas transition-all duration-200 hover:scale-105 hover:ring-brand-600/40 hover:shadow-md active:scale-95 focus-visible:outline-none focus-visible:ring-brand-600", open && "ring-brand-600/60")}>
         <Avatar name={user} src={avatarUrl} size={38} strong className="rounded-full text-[14px]" />
       </button>
       {open && (

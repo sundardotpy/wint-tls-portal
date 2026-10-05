@@ -10,7 +10,7 @@ export function MobileTabBar() {
   const path = usePathname();
   return (
     <nav aria-label="Modules" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface pb-[max(env(safe-area-inset-bottom),12px)] pt-2.5 md:hidden">
-      {MODULES.filter((m) => m.enabled).map((m) => {
+      {MODULES.filter((m) => m.enabled && !m.desktopOnly).map((m) => {
         const Icon = MODULE_ICON[m.icon];
         const on = path.startsWith(m.href);
         return (

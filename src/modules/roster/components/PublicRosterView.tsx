@@ -8,6 +8,7 @@ import { ThemeToggle } from "@/core/shell/ThemeToggle";
 import { Logo } from "@/core/ui/Logo";
 import { Tag } from "@/core/ui/Tag";
 import { cn } from "@/core/ui/cn";
+import { PublicNav } from "./PublicNav";
 import { Board } from "./Board";
 import { RosterStats } from "./RosterStats";
 import { Table } from "./Table";
@@ -60,6 +61,7 @@ export function PublicRosterView({ base, date, today, view, rows, weekRows, mond
           <h1 className="display text-[44px]">Roster</h1>
           <p className="mt-1 truncate text-[13px] text-ink-2">Who is working, on what</p>
         </div>
+        <PublicNav base={base} current="roster" />
         <Tag>View only</Tag>
         <ThemeToggle />
       </header>

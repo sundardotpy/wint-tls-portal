@@ -4,6 +4,8 @@ import { addDays, mondayOf } from "@/core/dates";
 import type { AttendanceEvent, BalanceRow, DayRow, Holiday, RequestRow } from "./types";
 
 export const leaveDays = (status: string): number => (status === "leave" ? 1 : status === "half_day" ? 0.5 : 0);
+/** A day the person was meant to work. A week off, sabbatical or maternity is neither worked nor leave. */
+export const isScheduled = (status: string) => status !== "week_off" && status !== "sabbatical" && status !== "maternity";
 const isWorked = (status: string) => status === "working" || status === "extra_day" || status === "half_day";
 const dow = (iso: string) => (new Date(iso + "T00:00:00Z").getUTCDay() + 6) % 7; // 0 = Monday
 export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
@@ -56,45 +58,46 @@ export function levelFor(value: number, max: number): 0 | 1 | 2 | 3 | 4 {
 }
 
 /**
- * Expected leave for each day of the week starting `weekStart`, from the same weekday in past weeks. Recent weeks weigh
- * more (half-life two weeks). Holidays are left out of the baseline because they are not normal days. A day's estimate is
- * never below the leave already booked on the roster.
+ * Expected leave for each day of the week starting `weekStart`, from the same weekday in past weeks. A week off is not leave:
+ * the baseline is a rate (leave per person scheduled that day, week offs left out) multiplied by how many people are scheduled
+ * on the day being forecast, so rotating week offs and people who left do not distort it. Recent weeks weigh more (half-life
+ * two weeks). Holidays are left out of the baseline. A day's estimate is never below the leave already booked on the roster.
  */
 export function forecastWeek(rows: DayRow[], holidays: Holiday[], today: string, weekStart: string, headcount?: number): { days: ForecastDay[]; weeksOfHistory: number } {
-  // With a headcount the baseline is a rate (leave per person on the roster that day) scaled to today's team size, so people
-  // who have since left do not inflate next week.
-  const staff = new Map<string, number>();
-  for (const r of rows) staff.set(r.date, (staff.get(r.date) ?? 0) + 1);
+  const rowsBy = new Map<string, number>();
+  const schedBy = new Map<string, number>();
+  for (const r of rows) {
+    rowsBy.set(r.date, (rowsBy.get(r.date) ?? 0) + 1);
+    if (isScheduled(r.status)) schedBy.set(r.date, (schedBy.get(r.date) ?? 0) + 1);
+  }
   const raw = leaveByDate(rows);
-  const scale = (d: string) => (headcount && staff.get(d) ? headcount / staff.get(d)! : 1);
-  const byDate = new Map([...raw].map(([d, v]) => [d, d < today ? v * scale(d) : v]));
   const hol = new Map(holidays.map((h) => [h.date, h.name]));
-  const past = [...byDate.keys()].filter((d) => d < today).sort();
+  const past = [...rowsBy.keys()].filter((d) => d < today).sort();
   const first = past[0];
   const weeksOfHistory = first ? Math.max(1, Math.round((Date.parse(today) - Date.parse(first)) / (7 * 864e5))) : 0;
-  const maxSeen = scaleTop(past.map((d) => byDate.get(d) ?? 0));
+  const maxSeen = scaleTop(past.map((d) => raw.get(d) ?? 0));
+  const rate = (d: string) => (schedBy.get(d) ? (raw.get(d) ?? 0) / schedBy.get(d)! : 0);
+  const weight = (d: string) => Math.pow(0.5, (Date.parse(today) - Date.parse(d)) / (7 * 864e5) / HALF_LIFE_WEEKS);
 
   const days: ForecastDay[] = Array.from({ length: 7 }, (_, i) => {
     const date = addDays(weekStart, i);
     const sameDay = past.filter((d) => dow(d) === i && !hol.has(d));
-    let wSum = 0, mean = 0;
+    let wSum = 0, meanRate = 0, meanSched = 0, meanShare = 0;
     for (const d of sameDay) {
-      const weeksAgo = (Date.parse(today) - Date.parse(d)) / (7 * 864e5);
-      const w = Math.pow(0.5, weeksAgo / HALF_LIFE_WEEKS);
-      wSum += w; mean += w * (byDate.get(d) ?? 0);
+      const w = weight(d);
+      wSum += w; meanRate += w * rate(d); meanSched += w * (schedBy.get(d) ?? 0); meanShare += w * ((schedBy.get(d) ?? 0) / Math.max(1, rowsBy.get(d) ?? 1));
     }
-    mean = wSum ? mean / wSum : 0;
+    if (wSum) { meanRate /= wSum; meanSched /= wSum; meanShare /= wSum; }
     let varSum = 0;
-    for (const d of sameDay) {
-      const weeksAgo = (Date.parse(today) - Date.parse(d)) / (7 * 864e5);
-      const w = Math.pow(0.5, weeksAgo / HALF_LIFE_WEEKS);
-      varSum += w * Math.pow((byDate.get(d) ?? 0) - mean, 2);
-    }
+    for (const d of sameDay) varSum += weight(d) * Math.pow(rate(d) - meanRate, 2);
     const sd = wSum ? Math.sqrt(varSum / wSum) : 0;
-    const booked = date >= today ? byDate.get(date) ?? 0 : 0;
+    // People scheduled on that day: from the roster when it exists, otherwise today's team size times the usual share.
+    const scheduled = rowsBy.has(date) ? schedBy.get(date) ?? 0 : headcount ? headcount * meanShare : meanSched;
+    const booked = date >= today ? raw.get(date) ?? 0 : 0;
+    const mean = meanRate * scheduled;
     const expected = Math.max(mean, booked);
     return {
-      date, weekday: WEEKDAYS[i], expected: round1(expected), low: round1(Math.max(booked, mean - sd)), high: round1(mean + sd),
+      date, weekday: WEEKDAYS[i], expected: round1(expected), low: round1(Math.max(booked, (meanRate - sd) * scheduled)), high: round1((meanRate + sd) * scheduled),
       booked: round1(booked), samples: sameDay.length, level: levelFor(expected, maxSeen),
       holiday: hol.get(date) ?? null, afterHoliday: hol.has(addDays(date, -1)),
     };
@@ -224,7 +227,7 @@ export function lateStats(rows: DayRow[], from: string, to: string): LateStats {
 
 // ---------------------------------------------------------------- repeat patterns
 
-export type WeekdayHabit = { name: string; pod: string; weekday: string; count: number; total: number; share: number };
+export type WeekdayHabit = { name: string; pod: string; weekday: string; count: number; total: number; share: number; /** Times they were scheduled to work that weekday (week offs left out). */ scheduled: number };
 export type HolidayHabit = { name: string; pod: string; count: number; dates: string[] };
 export type Streak = { name: string; pod: string; from: string; to: string; days: number };
 export type Patterns = {
@@ -251,10 +254,15 @@ export function patterns(rows: DayRow[], holidays: Holiday[], from: string, to: 
     if (!leaves.length) continue;
     const { name, pod } = days[0];
     if (leaves.length >= minLeaves) {
-      const c = Array(7).fill(0);
+      // Judge each weekday by how often they take leave when scheduled to work it, so a rotating week off on a weekday is not a habit.
+      const c = Array(7).fill(0), sched = Array(7).fill(0);
+      for (const d of days) if (isScheduled(d.status)) sched[dow(d.date)]++;
       for (const l of leaves) c[dow(l.date)]++;
-      const top = c.indexOf(Math.max(...c));
-      if (c[top] / leaves.length >= 0.5 && c[top] >= 2) weekdayHabits.push({ name, pod, weekday: WEEKDAYS[top], count: c[top], total: leaves.length, share: Math.round((c[top] / leaves.length) * 100) });
+      const overall = leaves.length / Math.max(1, sched.reduce((x: number, y: number) => x + y, 0));
+      const lift = c.map((n: number, i: number) => (sched[i] ? n / sched[i] : 0));
+      const top = lift.indexOf(Math.max(...lift));
+      if (c[top] / leaves.length >= 0.4 && c[top] >= 2 && lift[top] >= 1.8 * overall)
+        weekdayHabits.push({ name, pod, weekday: WEEKDAYS[top], count: c[top], total: leaves.length, share: Math.round((c[top] / leaves.length) * 100), scheduled: sched[top] });
     }
     const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date));
     let run: DayRow[] = [];
@@ -291,15 +299,17 @@ export function patterns(rows: DayRow[], holidays: Holiday[], from: string, to: 
 
 // ---------------------------------------------------------------- weekday averages
 
-export type WeekdayAverage = { weekday: string; average: number; days: number };
+export type WeekdayAverage = { weekday: string; average: number; days: number; /** Leave as a share of people scheduled that weekday, in percent. */ rate: number };
 
 /** Average leave days on each weekday over the history, holidays left out. */
 export function weekdayAverages(rows: DayRow[], holidays: Holiday[], today: string): WeekdayAverage[] {
   const by = leaveByDate(rows);
+  const sched = new Map<string, number>();
+  for (const r of rows) if (isScheduled(r.status)) sched.set(r.date, (sched.get(r.date) ?? 0) + 1);
   const hol = new Set(holidays.map((h) => h.date));
-  const acc = Array.from({ length: 7 }, () => ({ sum: 0, n: 0 }));
-  for (const [d, v] of by) if (d < today && !hol.has(d)) { acc[dow(d)].sum += v; acc[dow(d)].n++; }
-  return acc.map((a, i) => ({ weekday: WEEKDAYS[i], average: a.n ? round1(a.sum / a.n) : 0, days: a.n }));
+  const acc = Array.from({ length: 7 }, () => ({ sum: 0, n: 0, sched: 0 }));
+  for (const [d, v] of by) if (d < today && !hol.has(d)) { const a = acc[dow(d)]; a.sum += v; a.n++; a.sched += sched.get(d) ?? 0; }
+  return acc.map((a, i) => ({ weekday: WEEKDAYS[i], average: a.n ? round1(a.sum / a.n) : 0, days: a.n, rate: a.sched ? round1((a.sum / a.sched) * 100) : 0 }));
 }
 
 // ---------------------------------------------------------------- leave balance

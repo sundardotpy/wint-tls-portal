@@ -17,6 +17,15 @@ export async function getDayRows(from: string, to: string): Promise<DayRow[]> {
   return r.rows as unknown as DayRow[];
 }
 
+/** Everyone still on the floor, for the Team and Person filters. Cheap, so the filters work before any roster is loaded. */
+export async function getPeopleOptions(): Promise<{ id: number; name: string; pod: string }[]> {
+  const r = await db.execute(sql`
+    select p.id::int as id, p.name, case when p.team = 'tl' then 'TLs' else coalesce(tl.name, 'Unassigned') end as pod
+      from people p left join people tl on tl.id = p.tl_id
+     where p.is_active and p.team in ('ir', 'tl') order by p.name`);
+  return r.rows as unknown as { id: number; name: string; pod: string }[];
+}
+
 export async function getHolidays(): Promise<Holiday[]> {
   try {
     const r = await db.execute(sql`select to_char(date, 'YYYY-MM-DD') as "date", name, kind from holidays order by date`);
@@ -82,7 +91,7 @@ export async function getAttendanceEvents(from: string, to: string): Promise<imp
   try {
     const r = await db.execute(sql`
       select coalesce(p.name, e.user_name) as name,
-             case when p.id is null then 'Former staff' when p.team = 'tl' then 'TLs' when p.team not in ('ir') then case p.team::text when 'quality' then 'Quality' when 'lnd' then 'L&D' when 'operations' then 'Operations' else 'Leadership' end else coalesce(tl.name, 'Unassigned') end as pod,
+             case when p.id is null then 'Former staff' when p.team = 'tl' then 'TLs' when p.team not in ('ir') then case p.team::text when 'quality' then 'Quality' when 'lnd' then 'L&D' when 'operations' then 'Operations' else 'Senior team leads' end else coalesce(tl.name, 'Unassigned') end as pod,
              coalesce(p.is_active, false) as "isActive", to_char(e.event_date, 'YYYY-MM-DD') as "date", e.kind::text as kind, e.shift,
              e.mins_off as "minsOff"
         from attendance_events e

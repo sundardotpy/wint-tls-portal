@@ -1,0 +1,71 @@
+import Link from "next/link";
+import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { shortDate } from "@/core/dates";
+import { cn } from "@/core/ui/cn";
+import { ALL, presets, toQuery, type Filters } from "../filters";
+
+type Props = {
+  view: string; filters: Filters; today: string; bounds: { first: string; last: string };
+  teams: string[]; people: { id: number; name: string; pod: string }[];
+  /** Leave balances are a snapshot, so the period does not apply there. */
+  hidePeriod?: boolean;
+};
+
+const field = "min-h-11 w-full min-w-0 rounded-[12px] border border-line bg-surface px-3 text-base md:min-h-10 md:text-sm";
+
+/** Period, team and person. A plain GET form, so the filtered page is a link you can share. One line you tap open on a phone. */
+export function FilterBar(props: Props) {
+  const { filters, people, hidePeriod } = props;
+  const who = filters.person ? people.find((p) => p.id === filters.person)?.name ?? "One person" : filters.team === ALL ? "Everyone" : filters.team;
+  const summary = `${hidePeriod ? "" : `${shortDate(filters.from)} to ${shortDate(filters.to)} · `}${who}`;
+  return (
+    <div className="mb-5">
+      <details className="group rounded-[18px] border border-line bg-surface md:hidden">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 px-4 text-[14px] [&::-webkit-details-marker]:hidden">
+          <SlidersHorizontal className="size-4 shrink-0 text-ink-2" />
+          <span className="min-w-0 flex-1 truncate font-medium">{summary}</span>
+          <span className="text-[12px] text-ink-2">Filters</span>
+          <ChevronDown className="size-4 shrink-0 text-ink-3 transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="border-t border-line p-4"><Form {...props} /></div>
+      </details>
+      <div className="hidden rounded-[20px] border border-line bg-surface p-4 md:block"><Form {...props} /></div>
+    </div>
+  );
+}
+
+function Form({ view, filters, today, bounds, teams, people, hidePeriod }: Props) {
+  const list = presets(today, bounds);
+  const active = list.find((p) => p.from === filters.from && p.to === filters.to)?.key;
+  const shown = filters.team === ALL ? people : people.filter((p) => p.pod === filters.team);
+  const label = "text-[11px] font-semibold text-ink-2";
+  return (
+    <form method="get" className="grid grid-cols-2 gap-x-3 gap-y-3 md:flex md:flex-wrap md:items-end md:gap-x-4">
+      <input type="hidden" name="view" value={view} />
+      {hidePeriod && <><input type="hidden" name="from" value={filters.from} /><input type="hidden" name="to" value={filters.to} /></>}
+      {!hidePeriod && (
+        <>
+          <div className="col-span-2 flex flex-col gap-1">
+            <span className={label}>Period</span>
+            <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 md:flex-wrap md:overflow-visible">
+              {list.map((p) => (
+                <Link key={p.key} href={`/leave-analytics?${toQuery({ ...filters, from: p.from, to: p.to }, bounds, { view })}`} aria-current={active === p.key ? "true" : undefined}
+                  className={cn("shrink-0 rounded-full px-3 py-2 text-[13px] transition-colors", active === p.key ? "bg-ink font-semibold text-surface" : "border border-line text-ink-2 hover:bg-sunken")}>{p.label}</Link>
+              ))}
+            </div>
+          </div>
+          <label className="flex min-w-0 flex-col gap-1"><span className={label}>From</span><input type="date" name="from" defaultValue={filters.from} min={bounds.first} max={bounds.last} className={field} /></label>
+          <label className="flex min-w-0 flex-col gap-1"><span className={label}>To</span><input type="date" name="to" defaultValue={filters.to} min={bounds.first} max={bounds.last} className={field} /></label>
+        </>
+      )}
+      <label className="flex min-w-0 flex-col gap-1"><span className={label}>Team</span>
+        <select name="team" defaultValue={filters.team} className={field}><option value={ALL}>Everyone</option>{teams.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
+      <label className="flex min-w-0 flex-col gap-1"><span className={label}>Person</span>
+        <select name="person" defaultValue={filters.person ? String(filters.person) : ""} className={field}><option value="">Everyone</option>{shown.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+      <div className="col-span-2 flex justify-end gap-2 md:ml-auto">
+        <Link href={`/leave-analytics?view=${view}`} className="rounded-full border border-line px-4 py-2.5 text-[13px] text-ink-2 hover:bg-sunken">Reset</Link>
+        <button type="submit" className="rounded-full bg-brand-600 px-6 py-2.5 text-[13px] font-semibold text-on-brand active:scale-[0.98]">Apply</button>
+      </div>
+    </form>
+  );
+}

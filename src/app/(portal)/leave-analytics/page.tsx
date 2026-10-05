@@ -1,61 +1,45 @@
 import Link from "next/link";
-import { addDays, dayParts, mondayOf, shortDate, todayIST } from "@/core/dates";
+import { dayParts, shortDate } from "@/core/dates";
 import { cn } from "@/core/ui/cn";
-import { getActiveHeadcount, getAttendanceEvents, getBalances, getDayRows, getHolidays, getJoined, getRequests } from "@/modules/leave-analytics/queries";
-import { attendanceStats, balanceStats, forecastWeek, heatWeeks, lateStats, patterns, podStats, tenureBands, weekdayAverages } from "@/modules/leave-analytics/model";
-import { buildStory } from "@/modules/leave-analytics/insights";
+import { getUserKey } from "@/core/ai-keys";
+import { requireSession } from "@/core/auth";
+import { toQuery } from "@/modules/leave-analytics/filters";
+import { loadAnalytics } from "@/modules/leave-analytics/data";
+import { AiAnalysis } from "@/modules/leave-analytics/components/AiAnalysis";
+import { FilterBar } from "@/modules/leave-analytics/components/FilterBar";
 import { Balances } from "@/modules/leave-analytics/components/Balances";
-import { ReadMe, Story } from "@/modules/leave-analytics/components/Story";
-import { Forecast } from "@/modules/leave-analytics/components/Forecast";
-import { Teams } from "@/modules/leave-analytics/components/Teams";
 import { Late } from "@/modules/leave-analytics/components/Late";
-import { Patterns } from "@/modules/leave-analytics/components/Patterns";
+import { Overview } from "@/modules/leave-analytics/components/Overview";
+import { ReadMe } from "@/modules/leave-analytics/components/Story";
+import { Teams } from "@/modules/leave-analytics/components/Teams";
 
 const VIEWS = [
-  { key: "story", label: "The story" },
-  { key: "forecast", label: "Forecast" },
+  { key: "overview", label: "Overview" },
   { key: "teams", label: "Teams" },
   { key: "late", label: "Late marking" },
-  { key: "patterns", label: "Patterns" },
   { key: "balances", label: "Leave balance" },
+  { key: "ai", label: "Forecast & patterns · AI" },
 ] as const;
 type View = (typeof VIEWS)[number]["key"];
 
-// Roster history starts here. Earlier months are not loaded yet.
-const DATA_FROM = "2026-08-01";
+// What the AI run sends, listed for the "What gets sent" card.
+const SENDS = [
+  "Next week's expected leave per day from our model, with booked leave and holidays",
+  "Daily leave totals for the last 8 weeks and monthly totals",
+  "Weekday habits, leave after holidays, and long runs of leave",
+  "Same-day announcers and late-marking totals",
+  "Leave rate by level and who is below zero on balance",
+];
 
 export default async function LeaveAnalyticsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  const view: View = VIEWS.some((v) => v.key === sp.view) ? (sp.view as View) : "story";
-  const today = todayIST();
-  const nextMonday = addDays(mondayOf(today), 7);
-  const lastDone = addDays(today, -1); // today is not finished, so it is left out of the history
-
-  const [rows, holidays, requests, balanceRows, headcount, joined, events] = await Promise.all([
-    getDayRows(DATA_FROM, addDays(nextMonday, 6)),
-    getHolidays(),
-    getRequests(DATA_FROM, today),
-    getBalances(Number(today.slice(0, 4))),
-    getActiveHeadcount(),
-    getJoined(),
-    getAttendanceEvents("2026-01-01", lastDone),
-  ]);
-  const history = rows.filter((r) => r.date <= lastDone);
-  const first = history[0]?.date;
-  const weeks = first ? Math.max(1, Math.round((Date.parse(lastDone) - Date.parse(first)) / (7 * 864e5))) : 0;
-
-  const forecast = forecastWeek(rows, holidays, today, nextMonday, headcount);
-  const heat = heatWeeks(rows, holidays, today);
-  const pods = podStats(history, requests, DATA_FROM, lastDone);
-  const current = history.filter((r) => r.isActive !== false); // lists of people to talk to only name current staff
-  const late = lateStats(current, DATA_FROM, lastDone);
-  const pat = patterns(current, holidays, DATA_FROM, lastDone);
-  const asOf = balanceRows[0]?.asOf ?? today;
-  const balances = balanceStats(balanceRows, Number(asOf.slice(5, 7)));
-  const tenure = tenureBands(current, joined);
-  const attendance = attendanceStats(events);
-  const story = buildStory({ headcount, forecast: forecast.days, weeksOfHistory: forecast.weeksOfHistory, weekdays: weekdayAverages(history, holidays, today), pods, requests, late, patterns: pat, balances, tenure, attendance });
-  const about = (v: string) => story.filter((i) => i.view === v);
+  const view: View = VIEWS.some((v) => v.key === sp.view) ? (sp.view as View) : "overview";
+  const session = await requireSession();
+  const a = await loadAnalytics(sp);
+  const hasKey = view === "ai" ? Boolean(await getUserKey(session.name, "ollama")) : false;
+  const f = a.filters;
+  const scopeLabel = [`${shortDate(f.from)} to ${shortDate(f.to)}`, f.team === "all" ? "everyone" : f.team, f.person ? a.options.people.find((p) => p.id === f.person)?.name ?? "one person" : "all people"].join(" · ");
+  const about = (v: string) => a.story.filter((i) => i.view === v);
 
   return (
     <div className="px-5 pb-10 md:px-8">
@@ -63,26 +47,27 @@ export default async function LeaveAnalyticsPage({ searchParams }: { searchParam
         <div className="mr-auto">
           <h1 className="display text-[48px] md:text-[44px]">Leave analytics</h1>
           <p className="mt-1 text-[13px] text-ink-2">
-            {first ? `${shortDate(first)} ${dayParts(first).year} to ${shortDate(lastDone)} · ${weeks} week${weeks === 1 ? "" : "s"} of roster` : "No roster history yet"}
+            {`${shortDate(f.from)} ${dayParts(f.from).year} to ${shortDate(f.to)}${f.team === "all" ? "" : ` · ${f.team}`} · ${f.from > a.bounds.first ? "pick a wider period to see more history" : "full history"}`}
           </p>
         </div>
       </header>
 
       <nav aria-label="Analytics views" className="no-scrollbar -mx-5 mb-5 flex gap-2 overflow-x-auto px-5 md:mx-0 md:px-0">
         {VIEWS.map((v) => (
-          <Link key={v.key} href={`/leave-analytics?view=${v.key}`} aria-current={v.key === view ? "page" : undefined}
+          <Link key={v.key} href={`/leave-analytics?${toQuery(f, a.bounds, { view: v.key })}`} aria-current={v.key === view ? "page" : undefined}
             className={cn("shrink-0 rounded-full px-4 py-2 text-sm transition-colors", v.key === view ? "bg-ink font-semibold text-surface" : "border border-line bg-surface font-medium text-ink-2 hover:bg-sunken")}>
             {v.label}
           </Link>
         ))}
       </nav>
 
-      {view === "story" && <Story insights={story} week={shortDate(nextMonday)} />}
-      {view === "forecast" && (<><ReadMe insights={about("forecast")} /><Forecast days={forecast.days} weeksOfHistory={forecast.weeksOfHistory} history={heat.weeks} max={heat.max} today={today} /></>)}
-      {view === "teams" && (<><ReadMe insights={about("teams")} /><Teams pods={pods} /></>)}
-      {view === "late" && (<><ReadMe insights={about("late")} /><Late stats={late} attendance={attendance} /></>)}
-      {view === "patterns" && (<><ReadMe insights={about("patterns")} /><Patterns data={pat} /></>)}
-      {view === "balances" && (<><ReadMe insights={about("balances")} /><Balances stats={balances} tenure={tenure} asOf={asOf} /></>)}
+      <FilterBar view={view} filters={f} today={a.today} bounds={a.bounds} teams={a.options.teams} people={a.options.people} hidePeriod={view === "balances"} />
+
+      {view === "overview" && <Overview o={a.overview} />}
+      {view === "teams" && (<><ReadMe insights={about("teams")} /><Teams pods={a.pods} /></>)}
+      {view === "late" && (<><ReadMe insights={about("late")} /><Late stats={a.late} attendance={a.attendance} /></>)}
+      {view === "balances" && (<><ReadMe insights={about("balances")} /><Balances stats={a.balances} tenure={a.tenure} asOf={a.asOf} /></>)}
+      {view === "ai" && <AiAnalysis hasKey={hasKey} today={a.today} sends={SENDS} scopeLabel={scopeLabel} scope={{ from: f.from, to: f.to, team: f.team, person: f.person ? String(f.person) : "" }} />}
     </div>
   );
 }

@@ -16,29 +16,7 @@ export function InsightCard({ insight, className }: { insight: Insight; classNam
       </span>
       <h3 className="text-[16px] font-semibold leading-6">{insight.headline}</h3>
       <p className="mt-1.5 text-[13px] leading-5 text-ink-2">{insight.detail}</p>
-      {insight.action && (
-        <p className="mt-3 rounded-[14px] bg-sunken px-3.5 py-2.5 text-[13px] leading-5"><strong className="font-semibold">What to do: </strong>{insight.action}</p>
-      )}
     </article>
-  );
-}
-
-/** The summary tab: the points that matter this week, in plain words, most urgent first. */
-export function Story({ insights, week }: { insights: Insight[]; week: string }) {
-  const watch = insights.filter((i) => i.tone === "watch").length;
-  return (
-    <div className="flex flex-col gap-5">
-      <section className="rounded-[24px] bg-ink p-6 text-surface md:p-8">
-        <p className="text-[12px] font-semibold opacity-70">This week in one line</p>
-        <p className="display mt-2 text-[30px] leading-[1.1] md:text-[38px]">
-          {watch === 0 ? "Nothing needs a decision right now." : `${watch} thing${watch === 1 ? "" : "s"} need${watch === 1 ? "s" : ""} your attention before ${week}.`}
-        </p>
-        <p className="mt-3 max-w-2xl text-[13px] leading-5 opacity-75">Each card says what the numbers show, how big it is, and what to do about it. The other tabs hold the charts behind them.</p>
-      </section>
-      <div className="grid gap-4 md:grid-cols-2">
-        {insights.map((i) => <InsightCard key={i.id} insight={i} />)}
-      </div>
-    </div>
   );
 }
 

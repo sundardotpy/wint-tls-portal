@@ -48,30 +48,44 @@ export function SlotNotifier({ slots, now, user }: { slots: SlotLite[]; now: Clo
   return null;
 }
 
-/** Bell in the top bar: asks for permission the first time, then switches the alerts on and off. */
-export function NotifyButton({ className }: { className?: string }) {
-  const [state, setState] = useState<"unsupported" | "off" | "on" | "blocked">("unsupported");
-  useEffect(() => {
-    if (typeof Notification === "undefined") return;
-    setState(Notification.permission === "denied" ? "blocked" : enabled() ? "on" : "off");
-  }, []);
-  if (state === "unsupported") return null;
+export type NotifyState = "unsupported" | "off" | "on" | "blocked";
 
-  const click = async () => {
-    if (state === "blocked") return;
-    if (state === "on") { try { localStorage.setItem(PREF, "off"); } catch {} setState("off"); return; }
+/** Shared by the top-bar bell and the settings dialog: asks for permission the first time, then switches the alerts on and off. */
+export function useNotify() {
+  const [state, setState] = useState<NotifyState>("unsupported");
+  useEffect(() => {
+    const read = () => {
+      if (typeof Notification === "undefined") return;
+      setState(Notification.permission === "denied" ? "blocked" : enabled() ? "on" : "off");
+    };
+    read();
+    window.addEventListener("wtl:notify-changed", read);
+    return () => window.removeEventListener("wtl:notify-changed", read);
+  }, []);
+
+  const toggle = async () => {
+    if (state === "blocked" || state === "unsupported") return;
+    if (state === "on") { try { localStorage.setItem(PREF, "off"); } catch {} setState("off"); window.dispatchEvent(new Event("wtl:notify-changed")); return; }
     const p = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
     if (p === "granted") {
       try { localStorage.setItem(PREF, "on"); } catch {}
       setState("on");
       try { new Notification("Slot alerts are on", { body: `You'll get a heads-up ${NOTIFY_LEAD_MIN} minutes before each slot starts.`, icon: "/wint-logo.png" }); } catch {}
     } else setState(p === "denied" ? "blocked" : "off");
+    window.dispatchEvent(new Event("wtl:notify-changed"));
   };
-  const label = state === "on" ? "Turn off slot alerts" : state === "blocked" ? "Notifications are blocked in your browser settings" : "Alert me 2 minutes before a slot starts";
+  return { state, toggle };
+}
+
+/** Bell in the top bar. */
+export function NotifyButton({ className }: { className?: string }) {
+  const { state, toggle } = useNotify();
+  if (state === "unsupported") return null;
+  const label = state === "on" ? "Slot alerts are on. Click to turn off" : state === "blocked" ? "Notifications are blocked in your browser settings" : "Alert me 2 minutes before a slot starts";
   return (
-    <button onClick={click} aria-label={label} title={label} aria-pressed={state === "on"} disabled={state === "blocked"}
+    <button onClick={toggle} aria-label={label} title={label} aria-pressed={state === "on"} disabled={state === "blocked"}
       className={className ?? "flex size-9 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-surface hover:text-ink disabled:opacity-40"}>
-      {state === "on" ? <Bell className="size-[18px] text-brand-600" strokeWidth={1.6} /> : state === "blocked" ? <BellOff className="size-[18px]" strokeWidth={1.6} /> : <Bell className="size-[18px]" strokeWidth={1.6} />}
+      {state === "on" ? <Bell className="size-[19px] fill-brand-600 text-brand-600" strokeWidth={2.4} /> : state === "blocked" ? <BellOff className="size-[18px]" strokeWidth={1.6} /> : <Bell className="size-[18px]" strokeWidth={1.6} />}
     </button>
   );
 }

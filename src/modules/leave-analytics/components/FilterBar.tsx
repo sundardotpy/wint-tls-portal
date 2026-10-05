@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { shortDate } from "@/core/dates";
 import { cn } from "@/core/ui/cn";
-import { ALL, presets, toQuery, type Filters } from "../filters";
+import { ALL, LEVELS, REQUEST_STATUSES, REQUEST_TYPES, SHIFTS, STATUSES, presets, toQuery, type Filters } from "../filters";
 
 type Props = {
   view: string; filters: Filters; today: string; bounds: { first: string; last: string };
@@ -62,10 +62,32 @@ function Form({ view, filters, today, bounds, teams, people, hidePeriod }: Props
         <select name="team" defaultValue={filters.team} className={field}><option value={ALL}>Everyone</option>{teams.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
       <label className="flex min-w-0 flex-col gap-1"><span className={label}>Person</span>
         <select name="person" defaultValue={filters.person ? String(filters.person) : ""} className={field}><option value="">Everyone</option>{shown.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+      <details className="group/more col-span-2 w-full">
+        <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium text-ink-2 [&::-webkit-details-marker]:hidden">
+          <ChevronDown className="size-4 transition-transform group-open/more:rotate-180" />More filters
+        </summary>
+        <div className="mt-2 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Pick name="who" label="People" value={filters.who} options={[["active", "Active"], ["former", "Former"], ["all", "Active and former"]]} />
+          <Pick name="level" label="Level" value={filters.level} options={[[ALL, "All levels"], ...LEVELS.map((l) => [l, l] as [string, string])]} />
+          <Pick name="status" label="Roster status" value={filters.status} options={[[ALL, "Any"], ...STATUSES.map((l) => [l, l.replace("_", " ")] as [string, string])]} />
+          <Pick name="rtype" label="Request type" value={filters.rtype} options={[[ALL, "Any"], ...REQUEST_TYPES.map((l) => [l, l.replace("_", " ")] as [string, string])]} />
+          <Pick name="rstatus" label="Request status" value={filters.rstatus} options={[[ALL, "Any"], ...REQUEST_STATUSES.map((l) => [l, l] as [string, string])]} />
+          <Pick name="flag" label="Timing" value={filters.flag} options={[["all", "Any"], ["sameday", "Same-day"], ["backdated", "Backdated"]]} />
+          <Pick name="shift" label="Shift" value={filters.shift} options={[[ALL, "Both"], ...SHIFTS.map((l) => [l, l] as [string, string])]} />
+          <Pick name="kind" label="Late or early" value={filters.kind} options={[["all", "Both"], ["late_login", "Late login"], ["early_logoff", "Early logoff"]]} />
+        </div>
+      </details>
       <div className="col-span-2 flex justify-end gap-2 md:ml-auto">
-        <Link href={`/leave-analytics?view=${view}`} className="rounded-full border border-line px-4 py-2.5 text-[13px] text-ink-2 hover:bg-sunken">Reset</Link>
+        <Link href={`/leave-analytics?view=${view}&team=all`} className="rounded-full border border-line px-4 py-2.5 text-[13px] text-ink-2 hover:bg-sunken">Reset</Link>
         <button type="submit" className="rounded-full bg-brand-600 px-6 py-2.5 text-[13px] font-semibold text-on-brand active:scale-[0.98]">Apply</button>
       </div>
     </form>
+  );
+}
+
+function Pick({ name, label, value, options }: { name: string; label: string; value: string; options: [string, string][] }) {
+  return (
+    <label className="flex min-w-0 flex-col gap-1"><span className="text-[11px] font-semibold text-ink-2">{label}</span>
+      <select name={name} defaultValue={value} className={field}>{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
   );
 }

@@ -35,5 +35,6 @@ export async function getStaffing(date: string): Promise<Staffing[]> {
 
 export async function getViolations(date: string): Promise<Violation[]> {
   const r = await db.execute(sql`select channel, rule, detail from roster_rule_violations where date = ${date}`);
-  return r.rows as unknown as Violation[];
+  // "Too few doers" is dropped: days that are not tagged yet show 0 on ORM and SIP, which is noise, not a problem.
+  return (r.rows as unknown as Violation[]).filter((v) => v.rule !== "too few doers");
 }

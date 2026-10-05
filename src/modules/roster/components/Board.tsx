@@ -25,17 +25,12 @@ function ChannelCard({ channel, rows, staffing, flagged, filtered, onOpen }: {
   const [atEnd, setAtEnd] = useState(false);
   const sup = rows.filter((r) => r.role === "supervisor");
   const doers = rows.filter((r) => r.role === "doer");
-  const range = staffing?.typicalLow != null && staffing.typicalHigh != null
-    ? staffing.typicalLow === staffing.typicalHigh ? `needs ${staffing.typicalLow}` : `usual ${staffing.typicalLow} to ${staffing.typicalHigh}`
-    : null;
-  const outside = staffing?.typicalLow != null && (doers.length < staffing.typicalLow || (staffing.typicalHigh != null && doers.length > staffing.typicalHigh));
   const scrolls = doers.length > VISIBLE;
   return (
     <section aria-label={CHANNEL_LABEL[channel]} className="flex flex-col gap-2 rounded-[14px] border border-line bg-surface p-3">
       <header className="flex items-center gap-2 px-1 pb-1">
         <h2 className="text-sm font-semibold">{CHANNEL_LABEL[channel]}</h2>
         <span className="rounded-full bg-sunken px-[7px] py-px text-[11px] font-semibold text-ink-2">{doers.length}</span>
-        {range && <span className={cn("text-[11px]", outside ? "font-semibold text-extra" : "text-ink-3")}>{range}</span>}
         {flagged.length > 0 && <span title={flagged.join(", ")} className="ml-auto"><AlertTriangle className="size-4 text-extra" /></span>}
       </header>
       {rows.length === 0 && <p className="px-1 py-3 text-xs text-ink-3">{filtered ? `No match on ${CHANNEL_LABEL[channel]}.` : `Nobody on ${CHANNEL_LABEL[channel]} yet.`}</p>}

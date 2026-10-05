@@ -30,8 +30,15 @@ services:
     environment:
       PGPASSWORD: postgres
     volumes: [./db/seed:/seed:ro]
-    # Reloads the roster (Sep 30 to Oct 10) and then September (Sep 1 to 29) on every `up`. Remove this service to keep your edits.
-    command: ["psql", "-h", "db", "-U", "postgres", "-d", "wint_tls", "-v", "ON_ERROR_STOP=1", "-q", "-f", "/seed/seed.sql", "-f", "/seed/seed-2026-09.sql"]
+    # Reloads the roster (Sep 30 to Oct 10), then September (Sep 1 to 29) and August (Aug 1 to 31) on every `up`; the roster reload wipes leave_requests, so keep its SQL in db/seed/local. Remove this service to keep your edits.
+    command:
+      - sh
+      - -c
+      - |
+        P="psql -h db -U postgres -d wint_tls -v ON_ERROR_STOP=1 -q"
+        $$P -f /seed/seed.sql -f /seed/seed-2026-09.sql -f /seed/seed-2026-08.sql -f /seed/seed-2026-late-wk40.sql || exit 1
+        # Optional, git-ignored extras (for example leave requests): every .sql file in db/seed/local runs after the roster.
+        for f in /seed/local/*.sql; do [ -e "$$f" ] || continue; $$P -f "$$f" || exit 1; done
     depends_on:
       migrate: { condition: service_completed_successfully }
 
@@ -43,10 +50,20 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:-local-dev-secret-change-me-please}
       SYNC_TOKEN: ${SYNC_TOKEN:-}
       ROSTER_VIEW_KEY: ${ROSTER_VIEW_KEY:-}
+      OLLAMA_HOST: ${OLLAMA_HOST:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
       INSECURE_COOKIE: "1" # plain http on localhost
     ports: ["3000:3000"]
     depends_on:
       seed: { condition: service_completed_successfully }
+    # `docker compose watch`: the image is a production build, so a change cannot be synced in; rebuild the app instead.
+    develop:
+      watch:
+        - { action: rebuild, path: ./src }
+        - { action: rebuild, path: ./public }
+        - { action: rebuild, path: ./package.json }
+        - { action: rebuild, path: ./next.config.ts }
+        - { action: rebuild, path: ./Dockerfile }
 
 volumes:
   dbdata:

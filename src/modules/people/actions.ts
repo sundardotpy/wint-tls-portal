@@ -1,0 +1,138 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import type { z } from "zod";
+import { pool } from "@/core/db";
+import { requireSession } from "@/core/auth";
+import { AddPerson, DisablePerson, EditPerson, disableBlocker, normalizeName } from "./validate";
+
+export type ActionResult = { ok: true } | { ok: false; error: string };
+
+const firstError = (e: z.ZodError) => e.issues[0]?.message ?? "Some fields are invalid.";
+const refresh = () => ["/people", "/roster", "/slots", "/leave-analytics"].forEach((p) => revalidatePath(p));
+
+export async function addPerson(input: z.input<typeof AddPerson>): Promise<ActionResult> {
+  const session = await requireSession();
+  const parsed = AddPerson.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
+  const v = parsed.data;
+  const name = normalizeName(v.name);
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const dup = await client.query("select id, is_active from people where lower(name) = lower($1)", [name]);
+    if (dup.rowCount) {
+      await client.query("rollback");
+      return { ok: false, error: dup.rows[0].is_active ? `${name} is already on the list.` : `${name} is on the list as inactive. Turn them back on instead of adding them again.` };
+    }
+    if (v.tlId) {
+      const tl = await client.query("select 1 from people where id = $1 and team = 'tl' and is_active", [v.tlId]);
+      if (!tl.rowCount) { await client.query("rollback"); return { ok: false, error: "Pick an active TL." }; }
+    }
+    const aliases = v.sheetName && v.sheetName.toLowerCase() !== name.toLowerCase() ? [normalizeName(v.sheetName)] : [];
+    const ins = await client.query(
+      `insert into people (name, team, level, tl_id, joined_on, aliases, is_calling_team, week_off_type)
+       values ($1, $2::team_kind, $3::person_level, $4, $5::date, $6::text[], false, 'rotating') returning id`,
+      [name, v.team, v.level, v.tlId, v.joinedOn, aliases],
+    );
+    await client.query("insert into people_log (person_id, action, detail, changed_by) values ($1, 'added', $2, $3)", [ins.rows[0].id, `${v.team}${v.level ? ` ${v.level}` : ""}`, session.name]);
+    await client.query("commit");
+    refresh();
+    return { ok: true };
+  } catch (e) {
+    await client.query("rollback").catch(() => {});
+    void e;
+    return { ok: false, error: "Could not add the person. Try again." };
+  } finally {
+    client.release();
+  }
+}
+
+export async function editPerson(input: z.input<typeof EditPerson>): Promise<ActionResult> {
+  const session = await requireSession();
+  const parsed = EditPerson.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
+  const v = parsed.data;
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const cur = await client.query("select name, team::text as team from people where id = $1 for update", [v.id]);
+    if (!cur.rowCount) { await client.query("rollback"); return { ok: false, error: "That person no longer exists." }; }
+    if (cur.rows[0].team !== v.team && (v.team === "ir" || v.team === "tl" || cur.rows[0].team === "ir" || cur.rows[0].team === "tl")) {
+      await client.query("rollback");
+      return { ok: false, error: "Moving between associates and TLs changes how the roster treats someone. Add them again under the new team instead." };
+    }
+    if (v.tlId) {
+      const tl = await client.query("select 1 from people where id = $1 and team = 'tl' and is_active and id <> $2", [v.tlId, v.id]);
+      if (!tl.rowCount) { await client.query("rollback"); return { ok: false, error: "Pick an active TL." }; }
+    }
+    await client.query("update people set team = $2::team_kind, level = $3::person_level, tl_id = $4, joined_on = $5::date where id = $1", [v.id, v.team, v.level, v.tlId, v.joinedOn]);
+    await client.query("insert into people_log (person_id, action, detail, changed_by) values ($1, 'edited', $2, $3)", [v.id, `team ${v.team}, level ${v.level ?? "none"}, TL ${v.tlId ?? "none"}`, session.name]);
+    await client.query("commit");
+    refresh();
+    return { ok: true };
+  } catch {
+    await client.query("rollback").catch(() => {});
+    return { ok: false, error: "Could not save the change. Try again." };
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Takes someone off the CX list from a date: they stop appearing on the roster from that day, the morning sync stops
+ * creating rows for them, and their past roster stays so the analytics are not rewritten.
+ */
+export async function disablePerson(input: z.input<typeof DisablePerson>): Promise<ActionResult> {
+  const session = await requireSession();
+  const parsed = DisablePerson.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
+  const v = parsed.data;
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const cur = await client.query(
+      `select name, team::text as team, is_active, (select count(*)::int from people m where m.tl_id = people.id and m.is_active) as reports
+         from people where id = $1 for update`, [v.id]);
+    if (!cur.rowCount) { await client.query("rollback"); return { ok: false, error: "That person no longer exists." }; }
+    const p = cur.rows[0];
+    if (!p.is_active) { await client.query("rollback"); return { ok: false, error: `${p.name} is already inactive.` }; }
+    const blocked = disableBlocker(p);
+    if (blocked) { await client.query("rollback"); return { ok: false, error: blocked }; }
+    await client.query(
+      `update people set is_active = false, exit_kind = $2, exit_on = $3::date, moved_to = $4, exit_note = $5, in_slot_rotation = false where id = $1`,
+      [v.id, v.kind, v.effectiveOn, v.kind === "moved_department" ? v.movedTo : null, v.note]);
+    await client.query("delete from roster_entries where person_id = $1 and date >= $2::date", [v.id, v.effectiveOn]);
+    await client.query("delete from tl_slots where tl_id = $1 and date >= $2::date and published_at is null", [v.id, v.effectiveOn]);
+    await client.query("insert into people_log (person_id, action, detail, changed_by) values ($1, 'disabled', $2, $3)",
+      [v.id, `${v.kind === "left_company" ? "left company" : `moved to ${v.movedTo}`} from ${v.effectiveOn}${v.note ? `: ${v.note}` : ""}`, session.name]);
+    await client.query("commit");
+    refresh();
+    return { ok: true };
+  } catch {
+    await client.query("rollback").catch(() => {});
+    return { ok: false, error: "Could not update the person. Try again." };
+  } finally {
+    client.release();
+  }
+}
+
+export async function enablePerson(id: number): Promise<ActionResult> {
+  const session = await requireSession();
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, error: "Invalid person." };
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const r = await client.query("update people set is_active = true, exit_kind = null, exit_on = null, moved_to = null, exit_note = null where id = $1 and not is_active returning name", [id]);
+    if (!r.rowCount) { await client.query("rollback"); return { ok: false, error: "That person is already active." }; }
+    await client.query("insert into people_log (person_id, action, detail, changed_by) values ($1, 'enabled', null, $2)", [id, session.name]);
+    await client.query("commit");
+    refresh();
+    return { ok: true };
+  } catch {
+    await client.query("rollback").catch(() => {});
+    return { ok: false, error: "Could not turn the person back on. Try again." };
+  } finally {
+    client.release();
+  }
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowUpRight, Folder, Globe, Link2Off, Search } from "lucide-react";
+import { ArrowUpRight, BookOpen, Folder, Globe, Link2Off, Search } from "lucide-react";
 import { cn } from "@/core/ui/cn";
 import type { Tool, ToolCollection, ToolKind } from "../types";
 
@@ -9,6 +9,7 @@ const KIND_LABEL: Record<ToolKind, string> = { website: "Website", sheet: "Googl
 
 /** "docs.google.com" reads as the file type; everything else shows its domain. */
 function subtitle(t: Tool) {
+  if (t.soon) return "Coming soon";
   if (!t.url) return "Link missing";
   if (t.kind !== "website") return KIND_LABEL[t.kind];
   try { return new URL(t.url).hostname.replace(/^www\./, ""); } catch { return KIND_LABEL[t.kind]; }
@@ -20,7 +21,7 @@ function ToolIcon({ tool }: { tool: Tool }) {
       {tool.icon
         // eslint-disable-next-line @next/next/no-img-element -- small local icons; no optimisation needed
         ? <img src={`/tool-icons/${tool.icon}.png`} alt="" width={44} height={44} loading="lazy" className="size-full object-contain p-1" />
-        : <Globe className="size-5 text-ink-3" />}
+        : tool.soon ? <BookOpen className="size-5 text-ink-3" /> : <Globe className="size-5 text-ink-3" />}
     </span>
   );
 }
@@ -31,16 +32,16 @@ function ToolRow({ tool }: { tool: Tool }) {
       <ToolIcon tool={tool} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold">{tool.name}</span>
-        <span className={cn("block truncate text-xs", tool.url ? "text-ink-3" : "font-medium text-extra")}>{subtitle(tool)}</span>
+        <span className={cn("block truncate text-xs", tool.url || tool.soon ? "text-ink-3" : "font-medium text-extra")}>{subtitle(tool)}</span>
       </span>
-      {tool.url ? <ArrowUpRight className="size-4 shrink-0 text-ink-3 transition-colors group-hover:text-brand-600" /> : <Link2Off className="size-4 shrink-0 text-extra" />}
+      {tool.url ? <ArrowUpRight className="size-4 shrink-0 text-ink-3 transition-colors group-hover:text-brand-600" /> : tool.soon ? <span className="shrink-0 rounded-full bg-sunken px-2.5 py-1 text-[11px] font-semibold text-ink-2">Soon</span> : <Link2Off className="size-4 shrink-0 text-extra" />}
     </>
   );
   const cls = "group flex min-h-[68px] items-center gap-3 rounded-xl border border-transparent px-3 py-2";
   return tool.url ? (
     <a href={tool.url} target="_blank" rel="noopener noreferrer" className={cn(cls, "transition-colors hover:border-line hover:bg-canvas focus-visible:outline-2 focus-visible:outline-brand-600")}>{body}</a>
   ) : (
-    <div className={cn(cls, "opacity-80")} title="This tool has no link yet">{body}</div>
+    <div className={cn(cls, "opacity-80")} title={tool.soon ? "Coming soon" : "This tool has no link yet"}>{body}</div>
   );
 }
 

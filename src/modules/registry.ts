@@ -8,15 +8,17 @@ export type PortalModule = {
   href: string;
   icon: ModuleIcon;
   enabled: boolean;
+  /** Hidden from the phone tab bar: only useful on a laptop (for example it needs a Metabase login). */
+  desktopOnly?: boolean;
 };
 
 export const MODULES: PortalModule[] = [
   { key: "roster", label: "Roster", href: "/roster", icon: "roster", enabled: true },
   { key: "slots", label: "TL Slots", href: "/slots", icon: "clock", enabled: true },
-  { key: "sql-repo", label: "SQL Repo", href: "/sql", icon: "database", enabled: true },
+  { key: "sql-repo", label: "SQL Repo", href: "/sql", icon: "database", enabled: true, desktopOnly: true },
   { key: "api-repo", label: "API Repo", href: "/api-repo", icon: "code", enabled: false },
   { key: "tools", label: "Tools", href: "/tools", icon: "link", enabled: true },
-  { key: "team-management", label: "Team Management", href: "/team", icon: "team", enabled: false },
-  { key: "leave-analytics", label: "Leave Analytics", href: "/leave-analytics", icon: "chart", enabled: false },
+  { key: "current-cx", label: "Current CX", href: "/people", icon: "team", enabled: true },
+  { key: "leave-analytics", label: "Analytics", href: "/leave-analytics", icon: "chart", enabled: true },
   { key: "one-on-ones", label: "Team 1:1s", href: "/one-on-ones", icon: "chat", enabled: false },
 ];

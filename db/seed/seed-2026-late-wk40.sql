@@ -1,0 +1,41 @@
+-- Late days (an "L" or "EL" tag in the sheet) for Mon 28 Sep to Sun 4 Oct 2026. seed.sql loads these days without the late flag.
+update roster_entries e set is_late = true
+  from (values
+  ('Neha','2026-10-02'),
+  ('Kriti','2026-10-04'),
+  ('Nandani','2026-09-28'),
+  ('Sindhu','2026-09-30'),
+  ('Dipti','2026-10-01'),
+  ('Ritik','2026-10-02'),
+  ('Bhavana Patil','2026-09-30'),
+  ('Bhavana Patil','2026-10-01'),
+  ('Bhavana Patil','2026-10-03'),
+  ('Priyadharshini','2026-09-28'),
+  ('Pooja','2026-10-02'),
+  ('Aditya','2026-10-03'),
+  ('Tushar','2026-10-04'),
+  ('Priti','2026-09-28'),
+  ('Anwesha','2026-09-28'),
+  ('Bhavika','2026-09-28'),
+  ('Bhavika','2026-10-03'),
+  ('Dhanush N C','2026-09-28'),
+  ('Dhanush N C','2026-10-04'),
+  ('Elton','2026-10-04'),
+  ('Sahana','2026-09-28'),
+  ('Pavithra','2026-09-29'),
+  ('Pavithra','2026-10-04'),
+  ('Priyam','2026-09-30'),
+  ('Hillol','2026-09-29'),
+  ('Santosh','2026-10-03'),
+  ('Aishwarya','2026-10-04'),
+  ('Bhavna Sharma','2026-10-04'),
+  ('Rhythm','2026-09-28'),
+  ('Kashvi','2026-10-04'),
+  ('Charchita','2026-09-30'),
+  ('Anushka','2026-09-28'),
+  ('Karan','2026-09-30'),
+  ('Karan','2026-10-04'),
+  ('Devansh','2026-09-28')
+  ) as v(name, d)
+  join people p on p.name = v.name
+ where e.person_id = p.id and e.date = v.d::date and e.status in ('working', 'extra_day', 'half_day');

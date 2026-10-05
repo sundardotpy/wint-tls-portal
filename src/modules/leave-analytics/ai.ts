@@ -4,6 +4,7 @@ import { z } from "zod";
 import { addDays } from "@/core/dates";
 import { leaveByDate } from "./model";
 import type { Analytics } from "./data";
+import { buildExtras } from "./ai-extras";
 
 /** The cleaned data the model gets. Every number is already computed; the model explains and projects, it does not count. */
 export function buildPayload(a: Analytics) {
@@ -27,8 +28,8 @@ export function buildPayload(a: Analytics) {
       afterHoliday: { avgLeaveDayAfterHoliday: a.pat.afterHoliday.leaveOnThoseDays, avgLeaveNormalDay: a.pat.afterHoliday.normalDayAverage, people: a.pat.afterHoliday.people.slice(0, 5).map((p) => ({ person: p.name, times: p.count })) },
       longRuns: a.pat.streaks.slice(0, 5).map((s) => ({ person: s.name, from: s.from, to: s.to, days: s.days })),
     },
-    sameDayAnnouncers: o.sameDayPeople.slice(0, 5).map((p) => ({ person: p.name, sameDay: p.sameDay, of: p.requests })),
     late: { ratePct: a.late.rate, trendPctLast4Weeks: a.late.trend, byWeekday: a.late.byWeekday, topPeople: a.late.people.slice(0, 5).map((p) => ({ person: p.name, lates: p.lates, ratePct: p.rate })) },
+    ...buildExtras(a),
     byLevel: o.levels,
     balances: { overdrawn: o.overdrawn.map((b) => ({ person: b.name, available: b.available })) },
   };
@@ -39,6 +40,8 @@ Use only the numbers in the JSON the user sends. The "scope" says what the data 
 A week off is not leave. Weekly offs rotate, so Saturday and Sunday are normal working days for some people and off days for others; figures
 are leave per person who was scheduled to work, and people who left or moved department are already excluded. Never describe a week off as leave.
 If scope.person is set the data is about one person: "expectedLeave" is then the chance (0 to 1) they are out that day, so say it that way. Never invent people, dates or figures. Plain, short sentences. No jargon, no hedging filler.
+Also in the data: coverageNext14Days (name any day above 30% away), sameDayRequests (clusters by weekday, person and month end), halfDays (which half, which weekday, who), leaveNextToWeekOffOrHoliday (leave that bridges a week off or holiday), and lateAndEarlyByShift. Use them for patterns and actions only when the numbers are clear; ignore a figure that is tiny.
+Never forecast a balance or say when someone will run out of leave; there is no data to support it.
 "leave" means leave days (a half day is 0.5). The numbers in nextWeekModel come from a statistical model; you may adjust them up or down
 when holidays, the day after a holiday, recent trend, or already-booked leave justify it, and you must say why in one short sentence.
 Reply with JSON only, in exactly this shape:

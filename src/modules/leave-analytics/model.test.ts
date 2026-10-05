@@ -63,9 +63,9 @@ describe("podStats", () => {
     row("2026-09-08", "B", "working", { pod: "Yashika", isLate: true }),
   ];
   const reqs: RequestRow[] = [
-    { personId: 1, name: "A", pod: "Harsh", type: "full_day", fromDate: "2026-09-07", toDate: "2026-09-07", raisedOn: "2026-09-07", status: "approved" },
-    { personId: 1, name: "A", pod: "Harsh", type: "full_day", fromDate: "2026-09-20", toDate: "2026-09-20", raisedOn: "2026-09-10", status: "approved" },
-    { personId: 1, name: "A", pod: "Harsh", type: "full_day", fromDate: "2026-09-07", toDate: "2026-09-07", raisedOn: "2026-09-07", status: "rejected" },
+    { personId: 1, name: "A", pod: "Harsh", type: "full_day", fromDate: "2026-09-07", toDate: "2026-09-07", raisedOn: "2026-09-07", status: "approved", backdated: false, inSlack: false, inSheet: true },
+    { personId: 1, name: "A", pod: "Harsh", type: "full_day", fromDate: "2026-09-20", toDate: "2026-09-20", raisedOn: "2026-09-10", status: "approved", backdated: false, inSlack: false, inSheet: true },
+    { personId: 1, name: "A", pod: "Harsh", type: "full_day", fromDate: "2026-09-07", toDate: "2026-09-07", raisedOn: "2026-09-07", status: "rejected", backdated: false, inSlack: false, inSheet: true },
   ];
   it("groups by TL team with leave, lates and same-day requests", () => {
     const s = podStats(rows, reqs, "2026-09-01", "2026-09-30");
@@ -184,7 +184,7 @@ import { attendanceStats } from "./model";
 import type { AttendanceEvent } from "./types";
 
 describe("attendanceStats", () => {
-  const ev = (name: string, date: string, kind: AttendanceEvent["kind"], minsOff: number | null, isActive = true): AttendanceEvent => ({ name, pod: "Harsh", isActive, date, kind, shift: "9:45-7", minsOff });
+  const ev = (name: string, date: string, kind: AttendanceEvent["kind"], minsOff: number | null, isActive = true): AttendanceEvent => ({ personId: null, name, pod: "Harsh", isActive, date, kind, shift: "9:45-7", minsOff });
   it("counts late logins and early logoffs by week, minutes and person, listing only current staff", () => {
     const s = attendanceStats([
       ev("A", "2026-09-07", "late_login", 45), ev("A", "2026-09-08", "late_login", 45), ev("A", "2026-09-14", "early_logoff", 30),

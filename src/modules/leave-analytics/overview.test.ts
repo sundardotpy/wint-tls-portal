@@ -3,7 +3,7 @@ import { overviewStats } from "./overview";
 import type { DayRow, RequestRow } from "./types";
 
 const row = (date: string, personId: number, name: string, status: string, level = "L1"): DayRow => ({ date, personId, name, team: "ir", level, pod: "A", status, isLate: false, isActive: true });
-const req = (personId: number, name: string, fromDate: string, raisedOn: string): RequestRow => ({ personId, name, pod: "A", type: "full_day", fromDate, toDate: fromDate, raisedOn, status: "approved" });
+const req = (personId: number, name: string, fromDate: string, raisedOn: string): RequestRow => ({ personId, name, pod: "A", type: "full_day", fromDate, toDate: fromDate, raisedOn, status: "approved", backdated: false, inSlack: false, inSheet: true });
 
 describe("overviewStats", () => {
   const history = [

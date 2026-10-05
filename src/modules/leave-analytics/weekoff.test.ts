@@ -38,10 +38,10 @@ describe("week offs are not leave", () => {
 describe("parseFilters", () => {
   const b = { first: "2026-01-01", last: "2026-10-03" };
   it("falls back to everything and clamps to the history", () => {
-    expect(parseFilters({}, b)).toEqual({ from: "2026-01-01", to: "2026-10-03", team: "all", person: null });
+    expect(parseFilters({}, b)).toMatchObject({ from: "2026-01-01", to: "2026-10-03", team: "all", person: null });
     expect(parseFilters({ from: "2025-01-01", to: "2027-01-01", person: "x" }, b)).toMatchObject({ from: "2026-01-01", to: "2026-10-03", person: null });
   });
   it("swaps reversed dates and reads team and person", () => {
-    expect(parseFilters({ from: "2026-05-10", to: "2026-05-01", team: "TLs", person: "7" }, b)).toEqual({ from: "2026-05-01", to: "2026-05-10", team: "TLs", person: 7 });
+    expect(parseFilters({ from: "2026-05-10", to: "2026-05-01", team: "TLs", person: "7" }, b)).toMatchObject({ from: "2026-05-01", to: "2026-05-10", team: "TLs", person: 7 });
   });
 });

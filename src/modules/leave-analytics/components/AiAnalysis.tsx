@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { openSettings } from "@/core/shell/SettingsDialog";
+import { openSettings } from "@/core/shell/settings-events";
 import { dayParts, shortDate } from "@/core/dates";
 import { cn } from "@/core/ui/cn";
 import { runAnalysis, type RunResult } from "../actions";

@@ -180,10 +180,8 @@ const Footer = ({ pending, blocked, label, tone }: { pending: boolean; blocked?:
 
 function TlSelect({ tls, value, onChange }: { tls: PersonRow[]; value: number | null; onChange: (v: number | null) => void }) {
   return (
-    <select value={value ?? ""} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)} className={input}>
-      <option value="">No TL yet</option>
-      {tls.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-    </select>
+    <Select aria-label="Reports to" size="sm" value={value === null ? "" : String(value)} onChange={(v) => onChange(v ? Number(v) : null)}
+      options={[{ value: "", label: "No TL yet" }, ...tls.map((t) => ({ value: String(t.id), label: t.name }))]} />
   );
 }
 
@@ -202,7 +200,7 @@ function AddForm({ tls, today, pending, error, onSubmit }: { tls: PersonRow[]; t
         </div>
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Level"><select value={level} onChange={(e) => setLevel(e.target.value)} className={input}>{LEVELS.map((l) => <option key={l}>{l}</option>)}</select></Field>
+        <Field label="Level"><Select aria-label="Level" size="sm" value={level} onChange={setLevel} options={LEVELS.map((l) => ({ value: l, label: l }))} /></Field>
         <Field label="Joined (training start)"><input type="date" value={joined} onChange={(e) => setJoined(e.target.value)} className={input} /></Field>
       </div>
       {team === "ir" && <Field label="Reports to"><TlSelect tls={tls} value={tlId} onChange={setTlId} /></Field>}
@@ -229,7 +227,7 @@ function EditForm({ p, today, tls, pending, error, onSubmit }: { p: PersonRow; t
       );
     }}>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Level"><select value={level} onChange={(e) => setLevel(e.target.value)} className={input}><option value="">None</option>{LEVELS.map((l) => <option key={l}>{l}</option>)}</select></Field>
+        <Field label="Level"><Select aria-label="Level" size="sm" value={level} onChange={setLevel} options={[{ value: "", label: "None" }, ...LEVELS.map((l) => ({ value: l, label: l }))]} /></Field>
         <Field label="Joined (training start)"><input type="date" value={joined} onChange={(e) => setJoined(e.target.value)} className={input} /></Field>
       </div>
       {p.team === "ir" && <Field label="Reports to"><TlSelect tls={tls} value={tlId} onChange={setTlId} /></Field>}

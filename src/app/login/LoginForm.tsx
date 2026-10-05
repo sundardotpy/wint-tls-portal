@@ -3,18 +3,16 @@
 import { useActionState } from "react";
 import { login, type LoginState } from "./actions";
 import { buttonClass } from "@/core/ui/Button";
+import { Select } from "@/core/ui/Select";
 
 export function LoginForm({ names }: { names: string[] }) {
   const [state, action, pending] = useActionState<LoginState, FormData>(login, {});
   return (
     <form action={action} className="flex flex-col gap-4">
-      <label className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2">
         <span className="text-xs font-semibold text-ink-2">Who are you?</span>
-        <select name="name" required defaultValue={state.name ?? ""} key={state.name ?? "none"} className="min-h-12 rounded-[14px] border border-line bg-surface px-3.5 text-base md:text-sm">
-          <option value="" disabled>Pick your name</option>
-          {names.map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
-      </label>
+        <Select name="name" required defaultValue={state.name ?? ""} key={state.name ?? "none"} placeholder="Pick your name" aria-label="Who are you?" options={names.map((n) => ({ value: n, label: n }))} />
+      </div>
       <label className="flex flex-col gap-2">
         <span className="text-xs font-semibold text-ink-2">Access key</span>
         <input name="key" type="password" required autoComplete="current-password" placeholder="Enter the team key"

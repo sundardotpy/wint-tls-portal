@@ -5,7 +5,7 @@ import { getUserKey } from "@/core/ai-keys";
 import { requireSession } from "@/core/auth";
 import { toQuery } from "@/modules/leave-analytics/filters";
 import { loadTl } from "@/modules/leave-analytics/tl-data";
-import { AiAnalysis } from "@/modules/leave-analytics/components/AiAnalysis";
+import { LazyAi } from "@/modules/leave-analytics/components/LazyAi";
 import { FilterBar } from "@/modules/leave-analytics/components/FilterBar";
 import { BalancesView, CalendarView, QualityFooter, SameDayView, SlackView, SnapshotView } from "@/modules/leave-analytics/components/Tl";
 
@@ -53,7 +53,7 @@ export default async function LeaveAnalyticsPage({ searchParams }: { searchParam
       <nav aria-label="Analytics views" className="no-scrollbar -mx-5 mb-5 flex gap-2 overflow-x-auto px-5 md:mx-0 md:px-0">
         {VIEWS.map((v) => (
           <Link key={v.key} href={`/leave-analytics?${toQuery(f, a.bounds, { view: v.key })}`} aria-current={v.key === view ? "page" : undefined}
-            className={cn("shrink-0 rounded-full px-4 py-2 text-sm transition-colors", v.key === view ? "bg-ink font-semibold text-surface" : "border border-line bg-surface font-medium text-ink-2 hover:bg-sunken")}>
+            className={cn("shrink-0 rounded-full px-4 py-2 text-sm transition-all duration-150 active:scale-[0.97]", v.key === view ? "bg-ink font-semibold text-surface" : "border border-line bg-surface font-medium text-ink-2 hover:bg-sunken")}>
             {v.label}
           </Link>
         ))}
@@ -61,12 +61,14 @@ export default async function LeaveAnalyticsPage({ searchParams }: { searchParam
 
       <FilterBar view={view} filters={f} today={a.today} bounds={a.bounds} teams={a.options.teams} people={a.options.people} hidePeriod={view === "balances"} />
 
+      <div key={view} className="rise">
       {view === "snapshot" && <SnapshotView s={a.snapshot} scope={a.scopeLabel} />}
       {view === "calendar" && <CalendarView grid={a.grid} dates={a.periodDates} coverage={a.coverage} ahead={a.coverageAhead} upcoming={a.upcoming} holidays={a.holidays} today={a.today} />}
       {view === "sameday" && <SameDayView d={a.sameDay} />}
       {view === "balances" && <BalancesView b={a.balances} />}
       {view === "late" && <SlackView s={a.slack} />}
-      {view === "ai" && <AiAnalysis hasKey={hasKey} today={a.today} sends={SENDS} scopeLabel={scopeLabel} scope={{ from: f.from, to: f.to, team: f.team, person: f.person ? String(f.person) : "" }} />}
+      {view === "ai" && <LazyAi hasKey={hasKey} today={a.today} sends={SENDS} scopeLabel={scopeLabel} scope={{ from: f.from, to: f.to, team: f.team, person: f.person ? String(f.person) : "" }} />}
+      </div>
       {view !== "ai" && <QualityFooter q={a.quality} />}
     </div>
   );

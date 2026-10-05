@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/core/db";
 import { requireSession } from "@/core/auth";
 import { TopNav } from "@/core/shell/TopNav";
-import { SettingsDialog } from "@/core/shell/SettingsDialog";
+import { LazySettings } from "@/core/shell/LazySettings";
 import { listUserKeys } from "@/core/ai-keys";
 import { MobileTabBar } from "@/core/shell/MobileTabBar";
 import { SlotNotifier } from "@/core/shell/SlotNotifier";
@@ -22,7 +22,7 @@ export default async function PortalLayout({ children }: { children: React.React
     <div className="min-h-dvh">
       <SlotNotifier slots={slots} now={{ today, minute: nowMinutesIST() }} user={session.name} />
       <TopNav user={session.name} avatarUrl={avatarUrl} />
-      <SettingsDialog user={session.name} keys={keys} />
+      <LazySettings user={session.name} keys={keys} />
       <main className="mx-auto min-w-0 max-w-[1440px] pb-28 md:pb-10">{children}</main>
       <MobileTabBar />
     </div>

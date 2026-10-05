@@ -1,7 +1,7 @@
 "use client";
 
 import { Settings } from "lucide-react";
-import { openSettings } from "./SettingsDialog";
+import { openSettings } from "./settings-events";
 
 /** Opens the settings dialog. The avatar menu does this on desktop; this is the mobile way in. */
 export function SettingsButton({ className }: { className?: string }) {

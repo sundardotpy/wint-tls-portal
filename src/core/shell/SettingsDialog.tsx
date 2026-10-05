@@ -6,13 +6,9 @@ import { Bell, ExternalLink, HelpCircle, KeyRound, Plus, SlidersHorizontal, Tras
 import { cn } from "../ui/cn";
 import { logout } from "@/app/login/actions";
 import { removeAiKey, saveAiKey } from "../ai-keys-actions";
+import { Select } from "../ui/Select";
 import { useNotify } from "./SlotNotifier";
-
-export type Section = "account" | "prefs" | "keys";
-export type SettingsKey = { provider: string; last4: string; updatedAt: string };
-export const OPEN_SETTINGS = "wtl:settings";
-export const openSettings = (section: Section = "account", addKey = false) =>
-  window.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: { section, addKey } }));
+import { OPEN_SETTINGS, type Section, type SettingsKey } from "./settings-events";
 
 const PROVIDERS = [{ id: "ollama", label: "Ollama", kind: "LLM" }];
 const NAV: { id: Section; label: string; icon: typeof UserRound; group: string }[] = [
@@ -22,10 +18,10 @@ const NAV: { id: Section; label: string; icon: typeof UserRound; group: string }
 ];
 
 /** Settings in a dialog. Opened from the avatar menu, or from anywhere with openSettings(). */
-export function SettingsDialog({ user, keys }: { user: string; keys: SettingsKey[] }) {
-  const [open, setOpen] = useState(false);
-  const [section, setSection] = useState<Section>("account");
-  const [adding, setAdding] = useState(false);
+export function SettingsDialog({ user, keys, initial }: { user: string; keys: SettingsKey[]; initial?: { section: Section; addKey: boolean } }) {
+  const [open, setOpen] = useState(Boolean(initial));
+  const [section, setSection] = useState<Section>(initial?.section ?? "account");
+  const [adding, setAdding] = useState(Boolean(initial?.addKey));
   const [provider, setProvider] = useState("ollama");
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -125,9 +121,7 @@ export function SettingsDialog({ user, keys }: { user: string; keys: SettingsKey
                 {adding && (
                   <div className="flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-4 md:rounded-[22px] md:p-5">
                     <div><p className="font-semibold">Add API Key</p><p className="text-[13px] text-ink-2">Select a provider and enter your API key.</p></div>
-                    <select value={provider} onChange={(e) => setProvider(e.target.value)} className="min-h-12 rounded-[14px] border border-line bg-surface px-3.5 text-base md:text-sm">
-                      {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.label} · {p.kind}</option>)}
-                    </select>
+                    <Select aria-label="Provider" value={provider} onChange={setProvider} options={PROVIDERS.map((p) => ({ value: p.id, label: `${p.label} · ${p.kind}` }))} />
                     <input type="password" autoComplete="off" autoFocus value={value} onChange={(e) => setValue(e.target.value)} placeholder="Paste your Ollama API key"
                       className="min-h-12 rounded-[14px] border border-line bg-surface px-3.5 text-base md:text-sm" />
                     <p className="text-[12px] text-ink-3">It is stored encrypted and only used for your own analyses.</p>

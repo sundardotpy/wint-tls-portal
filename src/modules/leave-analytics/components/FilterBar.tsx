@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { shortDate } from "@/core/dates";
 import { cn } from "@/core/ui/cn";
+import { Select } from "@/core/ui/Select";
 import { ALL, LEVELS, REQUEST_STATUSES, REQUEST_TYPES, SHIFTS, STATUSES, presets, toQuery, type Filters } from "../filters";
 
 type Props = {
@@ -58,10 +59,10 @@ function Form({ view, filters, today, bounds, teams, people, hidePeriod }: Props
           <label className="flex min-w-0 flex-col gap-1"><span className={label}>To</span><input type="date" name="to" defaultValue={filters.to} min={bounds.first} max={bounds.last} className={field} /></label>
         </>
       )}
-      <label className="flex min-w-0 flex-col gap-1"><span className={label}>Team</span>
-        <select name="team" defaultValue={filters.team} className={field}><option value={ALL}>Everyone</option>{teams.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
-      <label className="flex min-w-0 flex-col gap-1"><span className={label}>Person</span>
-        <select name="person" defaultValue={filters.person ? String(filters.person) : ""} className={field}><option value="">Everyone</option>{shown.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+      <div className="flex min-w-0 flex-col gap-1"><span className={label}>Team</span>
+        <Select name="team" size="sm" aria-label="Team" defaultValue={filters.team} options={[{ value: ALL, label: "Everyone" }, ...teams.map((t) => ({ value: t, label: t }))]} /></div>
+      <div className="flex min-w-0 flex-col gap-1"><span className={label}>Person</span>
+        <Select name="person" size="sm" aria-label="Person" defaultValue={filters.person ? String(filters.person) : ""} options={[{ value: "", label: "Everyone" }, ...shown.map((p) => ({ value: String(p.id), label: p.name }))]} /></div>
       <details className="group/more col-span-2 w-full">
         <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium text-ink-2 [&::-webkit-details-marker]:hidden">
           <ChevronDown className="size-4 transition-transform group-open/more:rotate-180" />More filters
@@ -87,7 +88,7 @@ function Form({ view, filters, today, bounds, teams, people, hidePeriod }: Props
 
 function Pick({ name, label, value, options }: { name: string; label: string; value: string; options: [string, string][] }) {
   return (
-    <label className="flex min-w-0 flex-col gap-1"><span className="text-[11px] font-semibold text-ink-2">{label}</span>
-      <select name={name} defaultValue={value} className={field}>{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
+    <div className="flex min-w-0 flex-col gap-1"><span className="text-[11px] font-semibold text-ink-2">{label}</span>
+      <Select name={name} size="sm" aria-label={label} defaultValue={value} options={options.map(([v, t]) => ({ value: v, label: t }))} /></div>
   );
 }

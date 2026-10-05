@@ -11,7 +11,7 @@ import { Logo } from "../ui/Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { NotifyButton } from "./SlotNotifier";
 import { logout } from "@/app/login/actions";
-import { openSettings } from "./SettingsDialog";
+import { openSettings } from "./settings-events";
 
 /** Desktop navigation: wordmark, a pill of live modules, and the signed-in user. Mobile uses MobileTabBar. */
 export function TopNav({ user, avatarUrl }: { user: string; avatarUrl?: string | null }) {

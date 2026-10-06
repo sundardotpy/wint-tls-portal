@@ -9,6 +9,7 @@ import { LevelTag, Tag } from "@/core/ui/Tag";
 import { cn } from "@/core/ui/cn";
 import { addPerson, disablePerson, editPerson, enablePerson, type ActionResult } from "../actions";
 import { Select } from "@/core/ui/Select";
+import { SlideTrack } from "@/core/ui/SlideTrack";
 import { DEPARTMENTS, LEVELS, TEAM_NAME, type PersonRow } from "../types";
 import { disableBlocker } from "../validate";
 
@@ -78,12 +79,12 @@ export function PeopleView({ people, today }: { people: PersonRow[]; today: stri
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="flex gap-1 rounded-full bg-sunken p-1" role="tablist">
+        <SlideTrack active={tab} pill="rounded-full" className="flex gap-1 rounded-full bg-sunken p-1" role="tablist">
           {([["active", `Active · ${active.length}`], ["inactive", `Inactive · ${inactive.length}`]] as const).map(([k, l]) => (
-            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-              className={cn("rounded-full px-4 py-1.5 text-sm transition-colors", tab === k ? "bg-surface font-semibold shadow-[0_2px_8px_rgba(27,26,23,0.10)]" : "font-medium text-ink-2")}>{l}</button>
+            <button key={k} data-key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+              className={cn("relative z-10 rounded-full px-4 py-1.5 text-sm transition-colors active:scale-[0.98]", tab === k ? "font-semibold" : "font-medium text-ink-2 hover:text-ink")}>{l}</button>
           ))}
-        </div>
+        </SlideTrack>
         <label className="relative block w-full sm:ml-auto sm:w-72">
           <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name" aria-label="Search by name"

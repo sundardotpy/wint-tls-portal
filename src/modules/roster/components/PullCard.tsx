@@ -5,6 +5,7 @@ import { CHANNEL_LABEL } from "@/core/channels";
 import { Avatar } from "@/core/ui/Avatar";
 import { Tag, type TagKind } from "@/core/ui/Tag";
 import { cn } from "@/core/ui/cn";
+import { SlideTrack } from "@/core/ui/SlideTrack";
 import { PULL_CHANNELS, type PullChannel, type PullItem, type PullReason, type Pulls } from "../pulls";
 import type { Staffing } from "../types";
 
@@ -51,14 +52,14 @@ export function PullCard({ pulls, staffing, yesterdayLabel, hasYesterday, onOpen
           <h2 className="text-sm font-semibold">Pull emails &amp; chats</h2>
           <p className="text-[11px] text-ink-3">Worked it on {yesterdayLabel}, off it today</p>
         </div>
-        <div role="tablist" aria-label="Queue" className="ml-auto flex gap-0.5 rounded-[10px] bg-sunken p-[3px]">
+        <SlideTrack active={tab} role="tablist" aria-label="Queue" className="ml-auto flex gap-0.5 rounded-[10px] bg-sunken p-[3px]">
           {PULL_CHANNELS.map((c) => (
-            <button key={c} role="tab" aria-selected={tab === c} onClick={() => setTab(c)}
-              className={cn("min-h-8 rounded-lg px-3 text-xs font-semibold transition-colors", tab === c ? "bg-surface text-ink shadow-sm" : "text-ink-2 hover:text-ink")}>
+            <button key={c} data-key={c} role="tab" aria-selected={tab === c} onClick={() => setTab(c)}
+              className={cn("relative z-10 min-h-8 rounded-lg px-3 text-xs font-semibold transition-colors active:scale-[0.98]", tab === c ? "text-ink" : "text-ink-2 hover:text-ink")}>
               {CHANNEL_LABEL[c].replace(" (BOT)", "")} <span className={cn("ml-1 rounded-full px-1.5 py-px text-[10px]", pulls[c].length ? "bg-extra-bg text-extra" : "bg-canvas text-ink-3")}>{pulls[c].length}</span>
             </button>
           ))}
-        </div>
+        </SlideTrack>
       </div>
       {cov && <p className="mb-2.5 text-[11px] font-medium text-ink-3">{CHANNEL_LABEL[tab].replace(" (BOT)", "")} today: {cov.text}</p>}
       {!hasYesterday ? (

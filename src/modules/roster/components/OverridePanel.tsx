@@ -8,6 +8,7 @@ import { shortDate } from "@/core/dates";
 import { Tag } from "@/core/ui/Tag";
 import { Button } from "@/core/ui/Button";
 import { cn } from "@/core/ui/cn";
+import { SlideTrack } from "@/core/ui/SlideTrack";
 import { saveOverride } from "../actions";
 import type { RosterRow } from "../types";
 
@@ -15,14 +16,14 @@ const EDITABLE_STATUSES: Status[] = ["working", "half_day", "extra_day", "leave"
 
 function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { v: T; l: string }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex gap-0.5 rounded-[10px] bg-sunken p-[3px]">
+    <SlideTrack active={value} role="radiogroup" aria-label={label} className="flex gap-0.5 rounded-[10px] bg-sunken p-[3px]">
       {options.map((o) => (
-        <button key={o.v} type="button" role="radio" aria-checked={value === o.v} onClick={() => onChange(o.v)}
-          className={cn("min-h-9 flex-1 rounded-lg px-2 text-[13px]", value === o.v ? "bg-surface font-semibold shadow-sm" : "font-medium text-ink-2")}>
+        <button key={o.v} data-key={o.v} type="button" role="radio" aria-checked={value === o.v} onClick={() => onChange(o.v)}
+          className={cn("relative z-10 min-h-9 flex-1 rounded-lg px-2 text-[13px] transition-colors active:scale-[0.98]", value === o.v ? "font-semibold" : "font-medium text-ink-2 hover:text-ink")}>
           {o.l}
         </button>
       ))}
-    </div>
+    </SlideTrack>
   );
 }
 
@@ -151,7 +152,7 @@ export function OverridePanel({ row, onClose }: { row: RosterRow | null; onClose
                     <span className="block text-xs text-ink-3">Shows a Late tag on the board</span>
                   </span>
                   <input type="checkbox" checked={late} onChange={(e) => setLate(e.target.checked)} className="peer sr-only" />
-                  <span className="relative h-6 w-10 rounded-full bg-line-strong transition-colors peer-checked:bg-brand-600 peer-focus-visible:outline-2 peer-focus-visible:outline-brand-600 after:absolute after:left-[3px] after:top-[3px] after:size-[18px] after:rounded-full after:bg-surface after:transition-transform peer-checked:after:translate-x-4" />
+                  <span className="relative h-6 w-10 rounded-full bg-line-strong transition-colors duration-200 peer-checked:bg-brand-600 peer-focus-visible:outline-2 peer-focus-visible:outline-brand-600 after:absolute after:left-[3px] after:top-[3px] after:size-[18px] after:rounded-full after:bg-surface after:shadow-sm after:transition-transform after:duration-300 after:ease-[cubic-bezier(0.3,1.2,0.4,1)] peer-checked:after:translate-x-4 motion-reduce:after:transition-none" />
                 </label>
 
                 <label className="flex flex-col gap-2">

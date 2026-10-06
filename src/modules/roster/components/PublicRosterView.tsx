@@ -8,6 +8,7 @@ import { ThemeToggle } from "@/core/shell/ThemeToggle";
 import { Logo } from "@/core/ui/Logo";
 import { Tag } from "@/core/ui/Tag";
 import { cn } from "@/core/ui/cn";
+import { SlideTrack } from "@/core/ui/SlideTrack";
 import { PublicNav } from "./PublicNav";
 import { Board } from "./Board";
 import { RosterStats } from "./RosterStats";
@@ -90,14 +91,14 @@ export function PublicRosterView({ base, date, today, view, rows, weekRows, mond
         ) : !week && <RosterStats rows={rows} />}
 
         <div className="flex flex-wrap items-center gap-2 md:gap-3">
-          <div className="flex gap-0.5 rounded-[10px] bg-sunken p-[3px]" role="tablist" aria-label="View">
+          <SlideTrack active={view} className="flex gap-0.5 rounded-[10px] bg-sunken p-[3px]" role="tablist" aria-label="View">
             {([["board", "Board", LayoutGrid], ["table", "Table", List], ["week", "Week", CalendarDays]] as const).map(([v, l, Icon]) => (
-              <Link key={v} href={href(date, v)} role="tab" aria-selected={view === v}
-                className={cn("flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-[13px]", view === v ? "bg-surface font-semibold shadow-sm" : "font-medium text-ink-2")}>
+              <Link key={v} data-key={v} href={href(date, v)} role="tab" aria-selected={view === v}
+                className={cn("relative z-10 flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] transition-colors active:scale-[0.98]", view === v ? "font-semibold" : "font-medium text-ink-2 hover:text-ink")}>
                 <Icon className={cn("size-4", view === v ? "text-brand-600" : "text-ink-3")} />{l}
               </Link>
             ))}
-          </div>
+          </SlideTrack>
           <div className="no-scrollbar -mx-4 order-last flex w-[calc(100%+2rem)] gap-2 overflow-x-auto px-4 md:order-none md:mx-0 md:w-auto md:px-0">
             {FILTERS.map((f) => (
               <button key={f.k} onClick={() => setFilter(f.k)} aria-pressed={filter === f.k}

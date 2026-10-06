@@ -131,3 +131,14 @@ describe("lintRisk: a lookup must really be a lookup", () => {
   });
   it("leaves change queries alone", () => expect(lintRisk("update t set a = 1", "update")).toEqual([]));
 });
+
+describe("a fixed dot after a quoted value", () => {
+  it("is allowed inside the quotes and kept in the output", () => {
+    const r = render("select 1 where m = '{{phone}}.';", [phone], { phone: "9876543210" });
+    expect(r).toEqual({ ok: true, sql: "select 1 where m = '9876543210.';" });
+  });
+  it("still rejects an unquoted value", () => {
+    expect(render("select 1 where m = {{phone}}.;", [phone], { phone: "9876543210" }).ok).toBe(false);
+    expect(render("select 1 where m = '{{phone}}.x;", [phone], { phone: "9876543210" }).ok).toBe(false);
+  });
+});

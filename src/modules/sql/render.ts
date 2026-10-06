@@ -62,7 +62,8 @@ export function lintTemplate(sql: string, defs: ParamDef[], opt: { allowUnused?:
     if (!used.includes(d.key)) { if (!opt.allowUnused) problems.push(`parameter ${d.key} is not used in the SQL`); continue; }
     if (d.kind === "text" || d.kind === "phone") {
       // every occurrence of a text or phone placeholder must be wrapped in single quotes
-      const bare = new RegExp(`(^|[^'])\\{\\{\\s*${d.key}\\s*\\}\\}|\\{\\{\\s*${d.key}\\s*\\}\\}([^']|$)`);
+      // a fixed "." may follow the value inside the quotes ('{{phone}}.'), for numbers that are stored with a trailing dot
+      const bare = new RegExp(`(^|[^'])\\{\\{\\s*${d.key}\\s*\\}\\}|\\{\\{\\s*${d.key}\\s*\\}\\}(?!\\.*')`);
       if (bare.test(sql)) problems.push(`{{${d.key}}} is a ${d.kind} value, so it must sit inside single quotes: '{{${d.key}}}'`);
     }
   }

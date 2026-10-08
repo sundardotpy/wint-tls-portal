@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowLeft, ArrowUpRight, ExternalLink, Hash, Mail, Phone
 import { getCase } from "@/modules/cases/queries";
 import { fmtWhen, readable } from "@/modules/cases/format";
 import { AutoRefresh } from "@/modules/cases/components/AutoRefresh";
-import { AddThreadModal, CasePriority, HandledButton, StatusButton, SummaryPanel, TicketLinkForm } from "@/modules/cases/components/CaseForms";
+import { AddThreadModal, CasePriority, HandledButton, RenameForm, StatusButton, SummaryPanel, TicketLinkForm } from "@/modules/cases/components/CaseForms";
 
 export default async function CasePage({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
@@ -53,6 +53,10 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
               </li>
             ))}
           </ul>
+          <details className="text-[13px] text-ink-2">
+            <summary className="cursor-pointer select-none font-semibold">Rename case</summary>
+            <div className="pt-2"><RenameForm caseId={c.id} title={c.title} /></div>
+          </details>
           <details className="text-[13px] text-ink-2">
             <summary className="cursor-pointer select-none font-semibold">{c.ticketUrl ? "Change Robylon ticket link" : "Add Robylon ticket link"}</summary>
             <div className="pt-2"><TicketLinkForm caseId={c.id} url={c.ticketUrl} /></div>

@@ -60,3 +60,32 @@ describe("toCsv", () => {
     expect(toCsv([["a,b", 'say "hi"', "x\ny", 3]])).toBe('﻿"a,b","say ""hi""","x\ny","3"');
   });
 });
+
+describe("cleanTitle", () => {
+  it("takes the tagged title, the last one when thinking mentions the tag", async () => {
+    const { cleanTitle } = await import("./title");
+    expect(cleanTitle("<title>KYC rejected after PAN name mismatch</title>")).toBe("KYC rejected after PAN name mismatch");
+    expect(cleanTitle("I should wrap it in <title> tags.\n<title>Bond sale blocked on app</title>")).toBe("Bond sale blocked on app");
+    expect(cleanTitle("\n\nTDS mismatch in Form 26AS")).toBe("TDS mismatch in Form 26AS");
+  });
+  it("rejects thinking and sentences", async () => {
+    const { cleanTitle } = await import("./title");
+    expect(cleanTitle("The user wants a short title for this case.\nLet me read the messages first.")).toBeNull();
+    expect(cleanTitle("Okay, so the customer cannot sell bonds. I need to write a title.")).toBeNull();
+    expect(cleanTitle("<title>Let me think about the title</title>")).toBeNull();
+    expect(cleanTitle("x".repeat(90))).toBeNull();
+    expect(cleanTitle("")).toBeNull();
+  });
+  it("rejects a title that has nothing to do with the case", async () => {
+    const { cleanTitle } = await import("./title");
+    const src = "Customer cannot sell bonds bought on an external platform";
+    expect(cleanTitle("User Safety: safe", src)).toBeNull();
+    expect(cleanTitle("<title>External bonds not sellable on app</title>", src)).toBe("External bonds not sellable on app");
+    expect(cleanTitle("Weather report for Mumbai", src)).toBeNull();
+  });
+  it("falls back to the first line of the first message", async () => {
+    const { fallbackTitle } = await import("./title");
+    expect(fallbackTitle("\n*Raised by:* Asha\nCustomer stuck")).toBe("Raised by: Asha");
+    expect(fallbackTitle("")).toBe("Untitled case");
+  });
+});

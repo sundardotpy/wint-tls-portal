@@ -48,6 +48,15 @@ export async function setTicketUrl(caseId: number, url: string): Promise<Res> {
   return { ok: true, message: url.trim() ? "Saved." : "Removed." };
 }
 
+export async function renameCase(caseId: number, title: string): Promise<Res> {
+  await requireSession();
+  const t = title.replace(/\s+/g, " ").trim().slice(0, 120);
+  if (t.length < 3) return { ok: false, error: "The title needs at least 3 characters." };
+  await pool.query("update cases set title = $2 where id = $1", [caseId, t]);
+  revalidatePath(`/cases/${caseId}`); revalidatePath("/cases");
+  return { ok: true, message: "Renamed." };
+}
+
 export async function setPriority(caseId: number, priority: Priority): Promise<Res> {
   await requireSession();
   const p = Prio.safeParse(priority);

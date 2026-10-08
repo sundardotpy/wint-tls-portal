@@ -3,6 +3,7 @@ import { pool } from "@/core/db";
 import { cachedName, channelName, fetchThread, parseThreadLink, permalink, plainText, postToTlChannel, userName, type SlackMsg } from "./slack";
 import { findContacts } from "./contacts";
 import { nameCase } from "./summarize";
+import { fallbackTitle } from "./title";
 
 export type Priority = "low" | "medium" | "high" | "urgent";
 
@@ -41,7 +42,7 @@ export async function addThread(link: string, by: string, opts: { caseId: number
   const contacts = findContacts(texts);
   const channel = await channelName(p.channel);
   const startedTs = t.messages[0]?.ts ?? p.threadTs;
-  const title = opts.caseId === null ? (await nameCase(texts.map((x) => plainText(x, cachedName)))) ?? (plainText(texts[0] ?? "", cachedName).slice(0, 80) || "Untitled case") : "";
+  const title = opts.caseId === null ? (await nameCase(texts.map((x) => plainText(x, cachedName)))) ?? fallbackTitle(plainText(texts[0] ?? "", cachedName)) : "";
 
   const c = await pool.connect();
   try {

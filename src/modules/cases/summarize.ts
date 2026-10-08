@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { pool } from "@/core/db";
 import { mask, unmask } from "./mask";
+import { cleanTitle } from "./title";
 
 const Out = z.object({ happened: z.string().min(1), pending: z.array(z.string()) });
 
@@ -51,30 +52,32 @@ export async function summarizeCase(caseId: number, key: string, by: string): Pr
   return { ok: true };
 }
 
-/** A short case title from the first messages, via OpenRouter's free-models router. Null on any failure (the caller falls back to the first message). */
+/** A short case title from the first messages, via OpenRouter's free-models router. Null when two tries give nothing usable (the caller falls back to the first line of the first message). */
 export async function nameCase(texts: string[]): Promise<string | null> {
   const key = process.env.OPENROUTER_API_KEY;
   if (!key || !texts.length) return null;
   const map = new Map<string, string>();
   const body = texts.slice(0, 12).map((t) => mask(t.replace(/<[^>]+>/g, " "), map).text.slice(0, 500)).join("\n");
-  try {
-    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}`, "X-Title": "Wint TL Portal" },
-      body: JSON.stringify({
-        model: process.env.OPENROUTER_MODEL || "openrouter/free", temperature: 0.2, max_tokens: 400,
-        messages: [
-          { role: "system", content: "Write a title of at most 8 words for this escalated customer-support case, naming the issue (for example: KYC rejected after PAN name mismatch). No names, numbers, PAN, emails or placeholders. Reply with the title only." },
-          { role: "user", content: body },
-        ],
-      }),
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (!res.ok) return null;
-    const out = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-    const t = (out.choices?.[0]?.message?.content ?? "").trim().split("\n")[0].replace(/\[[A-Z]+_\d+\]/g, "").replace(/^["'*#\s]+|["'*.\s]+$/g, "").slice(0, 80);
-    return t.length >= 3 ? t : null;
-  } catch {
-    return null;
+  for (let attempt = 0; attempt < 2; attempt++) { // the router may pick a different model the second time
+    try {
+      const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}`, "X-Title": "Wint TL Portal" },
+        body: JSON.stringify({
+          model: process.env.OPENROUTER_MODEL || "openrouter/free", temperature: 0.2, max_tokens: 500,
+          reasoning: { exclude: true }, // keep a model's thinking out of the answer
+          messages: [
+            { role: "system", content: "You name escalated customer-support cases. Write a title of at most 8 words naming the issue, for example: KYC rejected after PAN name mismatch. No names, numbers, PAN, emails or placeholders. Answer with the title inside <title></title> tags and nothing else, no explanation." },
+            { role: "user", content: body },
+          ],
+        }),
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (!res.ok) continue;
+      const out = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+      const t = cleanTitle(out.choices?.[0]?.message?.content, body);
+      if (t) return t;
+    } catch { /* try again */ }
   }
+  return null;
 }

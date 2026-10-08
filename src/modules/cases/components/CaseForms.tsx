@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCheck, Loader2, Play, Plus, X } from "lucide-react";
 import { cn } from "@/core/ui/cn";
-import { addSupportingThread, createCase, markHandled, runSummary, setCaseStatus, setPriority, setTicketUrl } from "../actions";
+import { addSupportingThread, createCase, markHandled, renameCase, runSummary, setCaseStatus, setPriority, setTicketUrl } from "../actions";
 import { fmtWhen } from "../format";
 import { Modal } from "./Modal";
 
@@ -95,6 +95,21 @@ export function AddThreadModal({ caseId }: { caseId: number }) {
         <div className="flex justify-end"><button className={primary} disabled={pending}>{pending && <Loader2 className="size-4 animate-spin" />}Add thread</button></div>
       </form>
     </Modal>
+  );
+}
+
+export function RenameForm({ caseId, title }: { caseId: number; title: string }) {
+  const router = useRouter();
+  const [v, setV] = useState(title);
+  const { pending, msg, run } = useRun();
+  return (
+    <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); run(() => renameCase(caseId, v), () => router.refresh()); }}>
+      <div className="flex gap-2">
+        <input className={input} value={v} onChange={(e) => setV(e.target.value)} aria-label="Case title" maxLength={120} />
+        <button className={ghost} disabled={pending || v.trim() === title || v.trim().length < 3}>Save</button>
+      </div>
+      <Msg m={msg} />
+    </form>
   );
 }
 

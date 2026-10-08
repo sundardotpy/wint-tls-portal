@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Bell, KeyRound, LogOut, Settings } from "lucide-react";
-import { MODULES } from "@/modules/registry";
+import { navModules } from "@/modules/registry";
 import { cn } from "../ui/cn";
 import { Avatar } from "../ui/Avatar";
 import { Logo } from "../ui/Logo";
@@ -15,14 +15,14 @@ import { openSettings } from "./settings-events";
 import { MODULE_ICON } from "./icons";
 
 /** Desktop navigation: wordmark, a pill of live modules, and the signed-in user. Mobile uses MobileTabBar. */
-export function TopNav({ user, avatarUrl }: { user: string; avatarUrl?: string | null }) {
+export function TopNav({ user, avatarUrl, hidden }: { user: string; avatarUrl?: string | null; hidden: string[] }) {
   return (
     <header className="hidden items-center gap-6 px-8 pb-2 pt-5 md:flex">
       <div className="flex items-center gap-2.5">
         <Logo className="h-8 shrink-0" />
         <span className="display text-[24px]">CX TL Portal</span>
       </div>
-      <ModulePill />
+      <ModulePill hidden={hidden} />
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-1 rounded-full bg-sunken p-1">
           <ThemeToggle bare />
@@ -35,9 +35,9 @@ export function TopNav({ user, avatarUrl }: { user: string; avatarUrl?: string |
 }
 
 /** The module tabs. One white pill slides to the tab you pick, moving as soon as you click rather than when the page arrives. */
-function ModulePill() {
+function ModulePill({ hidden }: { hidden: string[] }) {
   const path = usePathname();
-  const live = MODULES.filter((m) => m.enabled);
+  const live = navModules(hidden);
   const current = live.find((m) => path.startsWith(m.href))?.key ?? null;
   const [target, setTarget] = useState<string | null>(null); // the tab just clicked, until the route catches up
   const [box, setBox] = useState<{ x: number; w: number } | null>(null);

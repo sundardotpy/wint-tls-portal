@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { MODULES } from "@/modules/registry";
+import { navModules } from "@/modules/registry";
 import { MODULE_ICON } from "./icons";
 import { cn } from "../ui/cn";
 
 /** Phone tab bar. The tinted capsule behind the icon slides to the tab you tap, starting at the tap rather than when the page arrives. */
-export function MobileTabBar() {
+export function MobileTabBar({ hidden }: { hidden: string[] }) {
   const path = usePathname();
-  const tabs = MODULES.filter((m) => m.enabled && !m.desktopOnly);
+  const tabs = navModules(hidden).filter((m) => !m.desktopOnly);
   const current = tabs.find((m) => path.startsWith(m.href))?.key ?? null;
   const [target, setTarget] = useState<string | null>(null);
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);

@@ -8,7 +8,7 @@ import { NOTIFY_LEAD_MIN, slotsDueSoon, type SlotLite } from "../onslot";
 import { useClock, type Clock } from "../useClock";
 
 const PREF = "wtl-notify";
-const enabled = () => {
+export const enabled = () => {
   try { return typeof Notification !== "undefined" && Notification.permission === "granted" && localStorage.getItem(PREF) !== "off"; } catch { return false; }
 };
 
@@ -81,7 +81,7 @@ export function useNotify() {
 export function NotifyButton({ className }: { className?: string }) {
   const { state, toggle } = useNotify();
   if (state === "unsupported") return null;
-  const label = state === "on" ? "Slot alerts are on. Click to turn off" : state === "blocked" ? "Notifications are blocked in your browser settings" : "Alert me 2 minutes before a slot starts";
+  const label = state === "on" ? "Browser alerts are on. Click to turn off" : state === "blocked" ? "Notifications are blocked in your browser settings" : "Browser alerts for slots and case replies";
   return (
     <button onClick={toggle} aria-label={label} title={label} aria-pressed={state === "on"} disabled={state === "blocked"}
       className={className ?? "flex size-9 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-surface hover:text-ink disabled:opacity-40"}>

@@ -1,7 +1,7 @@
 import { dayParts, shortDate } from "@/core/dates";
 import { Tag } from "@/core/ui/Tag";
 import { WEEKDAYS, type AttendanceStats, type LateStats } from "../model";
-import { Bar, Card, Empty, Stat } from "./ui";
+import { Bar, Card, Empty, Stat, StatGroup } from "./ui";
 
 export function Late({ stats, attendance }: { stats: LateStats; attendance?: AttendanceStats }) {
   if (!stats.weeks.length) return <Empty>No roster rows in this period.</Empty>;
@@ -10,12 +10,12 @@ export function Late({ stats, attendance }: { stats: LateStats; attendance?: Att
   const topPerson = stats.people[0];
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap gap-3">
+      <StatGroup>
         <Stat value={stats.total} label="Late days marked" tone="leave" />
         <Stat value={`${stats.rate}%`} label="Of days worked" />
         <Stat value={stats.trend === null ? "n/a" : `${stats.trend > 0 ? "+" : ""}${stats.trend}%`} label="Last 4 weeks vs the 4 before" />
         {topPerson && <Stat value={topPerson.lates} label={`Most lates · ${topPerson.name}`} />}
-      </div>
+      </StatGroup>
 
       <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
         <Card title="Lates per week" hint="Days marked late (L or EL in the roster sheet), by week starting Monday.">

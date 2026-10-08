@@ -1,6 +1,6 @@
 import { Avatar } from "@/core/ui/Avatar";
 import type { PodStats } from "../model";
-import { Bar, Card, Empty, Stat } from "./ui";
+import { Bar, Card, Empty, Stat, StatGroup } from "./ui";
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
@@ -11,11 +11,11 @@ export function Teams({ pods }: { pods: PodStats[] }) {
   const heaviest = [...pods].filter((p) => p.pod !== "TLs").sort((a, b) => b.leaveRate - a.leaveRate)[0];
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap gap-3">
+      <StatGroup>
         <Stat value={fmt(total)} label="Leave days, all teams" tone="leave" />
         <Stat value={pods.filter((p) => p.pod !== "TLs" && p.pod !== "Unassigned").length} label="TL teams" />
         {heaviest && <Stat value={`${heaviest.leaveRate}%`} label={`Highest leave rate · ${heaviest.pod}'s team`} />}
-      </div>
+      </StatGroup>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {pods.map((p) => (
           <Card key={p.pod}>

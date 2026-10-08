@@ -12,6 +12,7 @@ Migrations are plain SQL with dbmate markers (`-- migrate:up` / `-- migrate:down
 | slots | `tl_slots` (reads `roster_day` to find TLs on duty) |
 | tools | `tool_collections`, `tools` |
 | sql | `sql_templates` (templates with `{{placeholders}}`; the portal only builds SQL, it never runs it against the Wint database) |
+| cases | `cases` (priority, customer mobile and email found in the thread, saved last summary, `acked_at` for the Action needed flag), `case_threads` (Slack thread plus channel name), `case_messages` (every reply, with the alert log), `case_vips` (Slack user ids whose replies alert) |
 
 Adding a module (Team Management, Leave Analytics, SQL Repo, API Repo, 1:1s):
 - Prefix new tables with the module name (`sqlrepo_queries`, `oneonone_notes`), except where the name is already unambiguous.

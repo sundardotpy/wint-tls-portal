@@ -1,3 +1,4 @@
+import { Children, cloneElement, type ReactElement } from "react";
 import { cn } from "@/core/ui/cn";
 
 /** Heat colours for leave: the portal's leave red mixed into the page surface. Level 0 is a quiet day. */
@@ -25,11 +26,32 @@ export function Card({ title, hint, children, className }: { title?: string; hin
   );
 }
 
-export function Stat({ value, label, tone }: { value: string | number; label: string; tone?: "leave" | "brand" }) {
+/** One headline figure. `lead` is the one to read first: big number, bold label. The others are quieter. */
+export function Stat({ value, label, tone, lead }: { value: string | number; label: string; tone?: "leave" | "brand"; lead?: boolean }) {
+  const toneCls = tone === "leave" ? "text-leave" : tone === "brand" ? "text-brand-600" : "";
+  return lead ? (
+    <div className="flex flex-col justify-between rounded-[24px] border border-line bg-surface p-5 md:p-6">
+      <p className="text-[14px] font-semibold">{label}</p>
+      <p className={cn("display mt-3 text-[64px] leading-[0.9] md:text-[76px]", toneCls)}>{value}</p>
+    </div>
+  ) : (
+    <div className="rounded-[16px] border border-line bg-surface px-4 py-3">
+      <p className={cn("text-[22px] font-light leading-7", toneCls)}>{value}</p>
+      <p className="text-[12px] leading-4 text-ink-2">{label}</p>
+    </div>
+  );
+}
+
+/** A row of Stats with one in front: the one marked `lead` (or the first) is large on the left, the rest sit in a quiet grid beside it. */
+export function StatGroup({ children }: { children: React.ReactNode }) {
+  const all = Children.toArray(children) as ReactElement<{ lead?: boolean }>[];
+  const i = Math.max(0, all.findIndex((c) => c.props?.lead));
+  const first = all[i];
+  if (!first) return null;
   return (
-    <div className="flex-1 rounded-[18px] border border-line bg-surface px-4 py-3">
-      <p className={cn("text-[28px] font-light leading-9", tone === "leave" && "text-leave", tone === "brand" && "text-brand-600")}>{value}</p>
-      <p className="text-[12px] text-ink-2">{label}</p>
+    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.9fr)]">
+      {cloneElement(first, { lead: true })}
+      <div className="grid content-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))]">{all.filter((_, j) => j !== i)}</div>
     </div>
   );
 }

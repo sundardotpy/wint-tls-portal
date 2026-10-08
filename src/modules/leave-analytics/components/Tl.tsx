@@ -2,7 +2,7 @@ import { shortDate } from "@/core/dates";
 import { cn } from "@/core/ui/cn";
 import { Tag, type TagKind } from "@/core/ui/Tag";
 import type { BalanceView, Compliance, SameDay, CoverageDay, GridCell, GridPerson, Quality, SlackStats, Snapshot, UpcomingLeave } from "../tl";
-import { Bar, Card, Empty, Stat } from "./ui";
+import { Bar, Card, Empty, Stat, StatGroup } from "./ui";
 
 const num = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 const range = (a: string, b: string) => (a === b ? shortDate(a) : `${shortDate(a)} – ${shortDate(b)}`);
@@ -14,16 +14,16 @@ const th = "pb-2 text-[11px] font-semibold text-ink-3";
 export function SnapshotView({ s, scope }: { s: Snapshot; scope: string }) {
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <StatGroup>
         <Stat value={s.headcount} label="Active people" />
-        <Stat value={`${s.leaveRate}%`} label={`Leave rate · ${num(s.leaveDays)} of ${s.scheduledDays} scheduled days`} tone="leave" />
+        <Stat lead value={`${s.leaveRate}%`} label={`Leave rate · ${num(s.leaveDays)} of ${s.scheduledDays} scheduled days`} tone="leave" />
         <Stat value={s.pending} label="Requests waiting for approval" tone={s.pending ? "leave" : undefined} />
         <Stat value={`${s.sameDayRate}%`} label={`Raised on or after the day (${s.sameDay} of ${s.requests})`} />
         <Stat value={s.halfDays} label={`Half days · ${s.firstHalf} first half, ${s.secondHalf} second half`} />
         <Stat value={s.weekOffDays} label="Week-off days (not leave)" />
         <Stat value={s.extraDays} label={`Extra days on the roster · ${s.extraRequests} requests`} />
         <Stat value={s.lowBalance + s.negativeBalance} label={`Low or negative balance (${s.negativeBalance} at zero or below)`} tone={s.negativeBalance ? "leave" : undefined} />
-      </div>
+      </StatGroup>
       {(s.sabbaticalDays > 0 || s.maternityDays > 0) && (
         <p className="rounded-[14px] bg-sunken px-4 py-3 text-[13px] text-ink-2">Away for longer, counted apart from leave: {s.sabbaticalDays} sabbatical days, {s.maternityDays} maternity days.</p>
       )}
@@ -173,12 +173,12 @@ export function SameDayView({ d }: { d: SameDay }) {
   const peak = Math.max(1, ...d.byWeekday.map((w) => w.sameDay));
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <StatGroup>
         <Stat value={`${d.rate}%`} label={`Same-day: raised on or after the first leave day (${d.sameDay} of ${d.total})`} tone={d.rate > 25 ? "leave" : undefined} />
         <Stat value={d.avgNoticeDays === null ? "–" : `${d.avgNoticeDays} d`} label="Average notice" />
         <Stat value={d.backdated} label="Backdated requests" />
         <Stat value={d.monthEnd.total ? `${d.monthEnd.rate}%` : "–"} label={`Same-day in the last 3 days of a month (${d.monthEnd.sameDay} of ${d.monthEnd.total})`} />
-      </div>
+      </StatGroup>
       <div className="grid gap-5 lg:grid-cols-2">
         <Card title="By weekday" hint="Weekday of the leave day. Bars show same-day requests.">
           <ul className="flex flex-col gap-2 text-[13px]">
@@ -206,12 +206,12 @@ export function BalancesView({ b }: { b: BalanceView }) {
   const label = { negative: "Below zero", zero: "Zero left", low: `Under ${b.lowBelow} days` };
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <StatGroup>
         <Stat value={b.exceptions.filter((e) => e.kind === "negative").length} label="Below zero" tone="leave" />
         <Stat value={b.exceptions.filter((e) => e.kind === "zero").length} label="Exactly zero" />
         <Stat value={b.exceptions.filter((e) => e.kind === "low").length} label={`Under ${b.lowBelow} days left`} />
         <Stat value={b.missing.length} label="Active people with no balance on file" />
-      </div>
+      </StatGroup>
       <Card title="Balance exceptions" hint={`As of ${b.asOf ? shortDate(b.asOf) : "the last sheet update"}. Net days: negative means leave taken. There is no year-end estimate because the accrual rule is not in the data.`}>
         {b.exceptions.length ? (
           <Table head={["Person", "Left now", "Entitlement", "Carried forward", "Status"]}>
@@ -241,12 +241,12 @@ export function BalancesView({ b }: { b: BalanceView }) {
 export function SlackView({ s }: { s: SlackStats }) {
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <StatGroup>
         <Stat value={s.lateLogins} label="Late logins announced in Slack" tone="leave" />
         <Stat value={s.earlyLogoffs} label="Early logoffs announced" />
         <Stat value={s.totalMins} label={`Minutes off in total · ${s.avgMinsPerEvent ?? "–"} per event`} />
         <Stat value={`${s.rate}%`} label="Events per scheduled day" />
-      </div>
+      </StatGroup>
       <p className="rounded-[14px] bg-sunken px-4 py-3 text-[12px] leading-5 text-ink-2">This is from Slack announcements. The roster's own late mark is a different source and is not mixed in here; see the data notes below. {s.blankMins > 0 && `${s.blankMins} announcements gave no time, so they add to counts but not to minutes.`}</p>
       <div className="grid gap-5 lg:grid-cols-2">
         <Card title="Most late or early" hint="Active people only.">

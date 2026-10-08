@@ -39,7 +39,7 @@ describe.skipIf(!process.env.SQL_SANDBOX)("templates against mock tables", () =>
       insert into master_pan_details (userid, pan_name) values (101, 'Old PAN A'), (102, 'Old PAN B'), (103, 'Old PAN C');
       insert into ops_kyc_request_tracker (userid, status, rejection_reason) values (101, 'REJECTED', 'PAN name mismatch'), (101, 'APPROVED', null), (102, 'REJECTED', 'Blurry selfie');
       insert into user_esigned_documents (userid, document_type, created_at, vendor_webhook_response) values (101, 'DDPI_FORM', now() - interval '2 days', '{"payload":{"document":{"signing_parties":[{"pki_signature_details":{"name":"Older Name"}}]}}}'), (101, 'DDPI_FORM', now(), '{"payload":{"document":{"signing_parties":[{"pki_signature_details":{"name":"Aditi Rao"}}]}}}');
-      insert into usertable values (101, '9876543210.'), (102, '9123456780'), (103, '9000000003');
+      insert into usertable values (101, '9876543210'), (102, '9123456780'), (103, '9000000003');
       insert into master_address_details (userid, address_proof_name) values (101, 'Old A'), (102, 'Old B'), (103, 'Old C');
       insert into referralsignupmapping (userid, reward_scheme) values (101, 'STANDARD'), (102, 'STANDARD');
       insert into referral_interest_rewards (referral_signup_mapping_id)
@@ -80,9 +80,18 @@ describe.skipIf(!process.env.SQL_SANDBOX)("templates against mock tables", () =>
   it("fix_esign_name: the check finds one user, and the update changes only that user", async () => {
     const q = build("fix_esign_name", { user_esign_name: "Aditi D'Souza", user_phone_number: "98765 43210" });
     const chk = await db.query(q.check!);
-    expect(chk.rows).toEqual([{ userid: 101, usermobilenumber: "9876543210.", current_name: "Old A", esign_name: "Aditi Rao" }]);
+    expect(chk.rows).toEqual([{ userid: 101, usermobilenumber: "9876543210", current_name: "Old A", esign_name: "Aditi Rao" }]);
     const upd = await db.query(q.main);
     expect(upd.rowCount).toBe(1);
+    expect(await names()).toEqual({ 101: "Aditi D'Souza", 102: "Old B", 103: "Old C" });
+  });
+
+  it("ddpi_esign_name: the check lists only that user's DDPI e-signs, and the update changes only that user", async () => {
+    const q = build("ddpi_esign_name", { user_esign_name: "Aditi D'Souza", user_phone_number: "98765 43210" });
+    const chk = await db.query(q.check!);
+    expect(chk.rows.length).toBe(2); // two DDPI forms signed by user 101
+    expect(new Set(chk.rows.map((r) => r.userid))).toEqual(new Set([101]));
+    expect(await db.query(q.main).then((r) => r.rowCount)).toBe(1);
     expect(await names()).toEqual({ 101: "Aditi D'Souza", 102: "Old B", 103: "Old C" });
   });
 

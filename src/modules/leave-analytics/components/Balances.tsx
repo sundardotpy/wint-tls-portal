@@ -1,7 +1,7 @@
 import { dayParts } from "@/core/dates";
 import { Tag } from "@/core/ui/Tag";
 import type { BalanceStat, BalanceStatus, TenureBand } from "../model";
-import { Bar, Card, Empty, Stat } from "./ui";
+import { Bar, Card, Empty, Stat, StatGroup } from "./ui";
 
 const num = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 const STATUS: Record<BalanceStatus, { label: string; kind: "leave" | "extra" | "neutral" | "edited" }> = {
@@ -18,12 +18,12 @@ export function Balances({ stats, tenure, asOf }: { stats: BalanceStat[]; tenure
   const mismatches = stats.filter((s) => s.mismatch);
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap gap-3">
+      <StatGroup>
         <Stat value={count("overdrawn")} label="Over their yearly leave" tone="leave" />
         <Stat value={count("on_pace_to_run_out")} label="On pace to run out by December" />
         <Stat value={count("low")} label="Under 5 days left" />
         <Stat value={stats.length} label="People tracked" />
-      </div>
+      </StatGroup>
 
       <Card title="Leave left this year" hint={`From the leave sheet's tracker, as of ${p.day} ${p.month} ${p.year}. Least left first. “Pace” is each person's average monthly leave carried to December.`}>
         <div className="overflow-x-auto">

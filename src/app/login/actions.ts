@@ -1,8 +1,9 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { timingSafeEqual } from "node:crypto";
+import { HIDDEN_TABS_COOKIE } from "@/modules/registry";
 import { createSession, destroySession, recordFailure, tooManyAttempts } from "@/core/auth";
 
 export type LoginState = { error?: string; name?: string };
@@ -32,5 +33,6 @@ export async function login(_: LoginState, form: FormData): Promise<LoginState> 
 
 export async function logout() {
   await destroySession();
+  (await cookies()).delete(HIDDEN_TABS_COOKIE); // every tab comes back after signing out
   redirect("/login");
 }

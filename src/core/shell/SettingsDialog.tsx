@@ -2,7 +2,11 @@
 
 import { useEffect, useState, useTransition } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Bell, ExternalLink, HelpCircle, KeyRound, Plus, SlidersHorizontal, Trash2, UserRound, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Bell, ExternalLink, HelpCircle, KeyRound, PanelTop, Plus, Star, SlidersHorizontal, Trash2, UserRound, X } from "lucide-react";
+import { HIDDEN_TABS_COOKIE, MODULES, parseHidden } from "@/modules/registry";
+import { MODULE_ICON } from "./icons";
+import { addVip, listVips, removeVip, type Vip } from "@/modules/cases/actions";
 import { cn } from "../ui/cn";
 import { logout } from "@/app/login/actions";
 import { removeAiKey, saveAiKey } from "../ai-keys-actions";
@@ -14,6 +18,8 @@ const PROVIDERS = [{ id: "ollama", label: "Ollama", kind: "LLM" }];
 const NAV: { id: Section; label: string; icon: typeof UserRound; group: string }[] = [
   { id: "account", label: "Manage Account", icon: UserRound, group: "Account" },
   { id: "prefs", label: "Preferences", icon: SlidersHorizontal, group: "Workflow" },
+  { id: "tabs", label: "Tabs", icon: PanelTop, group: "Workflow" },
+  { id: "vips", label: "VIPs", icon: Star, group: "Workflow" },
   { id: "keys", label: "API Keys (BYOK)", icon: KeyRound, group: "Connections" },
 ];
 
@@ -28,6 +34,25 @@ export function SettingsDialog({ user, keys, initial }: { user: string; keys: Se
   const [pending, start] = useTransition();
   const [help, setHelp] = useState(false);
   const notify = useNotify();
+  const router = useRouter();
+  const [vips, setVips] = useState<Vip[] | null>(null);
+  const [vipId, setVipId] = useState("");
+  const [vipError, setVipError] = useState<string | null>(null);
+  useEffect(() => { if (open && section === "vips" && vips === null) listVips().then(setVips).catch(() => setVips([])); }, [open, section, vips]);
+  const saveVip = () => start(async () => {
+    setVipError(null);
+    const r = await addVip(vipId);
+    if (!r.ok) { setVipError(r.error); return; }
+    setVipId(""); setVips(await listVips());
+  });
+  const dropVip = (id: string) => start(async () => { await removeVip(id); setVips(await listVips()); });
+  const [hidden, setHidden] = useState<string[]>(() => parseHidden(document.cookie.split("; ").find((c) => c.startsWith(HIDDEN_TABS_COOKIE + "="))?.slice(HIDDEN_TABS_COOKIE.length + 1)));
+  const toggleTab = (key: string) => {
+    const next = hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key];
+    setHidden(next);
+    document.cookie = `${HIDDEN_TABS_COOKIE}=${next.join(",")}; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax`;
+    router.refresh(); // the server draws the nav from this cookie
+  };
 
   useEffect(() => {
     const on = (e: Event) => {
@@ -104,6 +129,48 @@ export function SettingsDialog({ user, keys, initial }: { user: string; keys: Se
                     <span className={cn("absolute left-0.5 top-0.5 size-6 rounded-full bg-surface shadow transition-transform", notify.state === "on" ? "translate-x-5" : "translate-x-0")} />
                   </button>
                 </div>
+              </>
+            )}
+
+            {section === "tabs" && (
+              <>
+                <header className="md:pr-12"><h2 className="text-[20px] font-semibold tracking-tight md:text-[26px]"><span className="hidden text-ink-3 md:inline">Workflow / </span>Tabs</h2><p className="mt-1 text-[13px] text-ink-2">Choose what shows in the nav and the mobile bar. Roster and TL Slots always stay on, and everything comes back when you sign out.</p></header>
+                <div className="rounded-[20px] border border-line bg-surface px-4 md:rounded-[22px] md:px-5">
+                  {MODULES.filter((m) => m.enabled && !m.pinned).map((m, i) => {
+                    const Icon = MODULE_ICON[m.icon];
+                    const on = !hidden.includes(m.key);
+                    return (
+                      <div key={m.key} className={cn("flex items-center gap-4 py-3.5", i > 0 && "border-t border-line")}>
+                        <Icon className="size-[20px] shrink-0 text-ink-2" />
+                        <p className="mr-auto min-w-0 truncate font-medium">{m.label}</p>
+                        <button type="button" role="switch" aria-checked={on} aria-label={`Show ${m.label}`} onClick={() => toggleTab(m.key)}
+                          className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", on ? "bg-brand-600" : "bg-line")}>
+                          <span className={cn("absolute left-0.5 top-0.5 size-6 rounded-full bg-surface shadow transition-transform", on ? "translate-x-5" : "translate-x-0")} />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+
+            {section === "vips" && (
+              <>
+                <header className="md:pr-12"><h2 className="text-[20px] font-semibold tracking-tight md:text-[26px]"><span className="hidden text-ink-3 md:inline">Workflow / </span>VIPs</h2><p className="mt-1 text-[13px] text-ink-2">Replies from these people in a tracked case thread alert the TL channel and everyone&apos;s browser, and flag the case as Action needed. With no VIPs, every reply alerts. This list is shared by all TLs.</p></header>
+                <form className="flex flex-col gap-2 md:flex-row" onSubmit={(e) => { e.preventDefault(); saveVip(); }}>
+                  <input value={vipId} onChange={(e) => setVipId(e.target.value)} placeholder="Slack member ID, e.g. U09HZTDQZBP" aria-label="Slack member ID" autoComplete="off"
+                    className="min-h-12 min-w-0 flex-1 rounded-[14px] border border-line bg-surface px-3.5 text-base md:text-sm" />
+                  <button disabled={pending || !vipId.trim()} className="flex items-center justify-center gap-2 rounded-[14px] bg-ink px-4 py-2.5 text-[14px] font-semibold text-surface disabled:opacity-40"><Plus className="size-4" />Add VIP</button>
+                </form>
+                {vipError && <p role="alert" className="rounded-[12px] bg-leave-bg px-3 py-2 text-[13px] text-leave">{vipError}</p>}
+                {vips !== null && vips.length === 0 && <p className="text-[13px] text-ink-3">No VIPs yet, so every reply alerts.</p>}
+                {(vips ?? []).map((v) => (
+                  <div key={v.slackUserId} className="flex items-center gap-4 rounded-[20px] border border-line bg-surface p-4 md:rounded-[22px] md:p-5">
+                    <span className="flex size-10 items-center justify-center rounded-[12px] bg-sunken"><Star className="size-[18px]" strokeWidth={1.6} /></span>
+                    <div className="mr-auto min-w-0"><p className="truncate font-semibold">{v.name ?? "Name not found"}</p><p className="text-[13px] text-ink-2">{v.slackUserId} · added by {v.addedBy}</p></div>
+                    <button type="button" onClick={() => dropVip(v.slackUserId)} disabled={pending} aria-label={`Remove ${v.name ?? v.slackUserId}`} className="flex items-center gap-1.5 rounded-[12px] border border-line px-3 py-2 text-[13px] text-ink-2 hover:bg-sunken"><Trash2 className="size-4" />Remove</button>
+                  </div>
+                ))}
               </>
             )}
 

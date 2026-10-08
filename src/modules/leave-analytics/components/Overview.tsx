@@ -9,9 +9,9 @@ const monthName = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice
 
 function Kpi({ label, value, sub, dark, flag }: { label: string; value: string; sub: string; dark?: boolean; flag?: boolean }) {
   return (
-    <div className={cn("rounded-[24px] border p-5", dark ? "border-transparent bg-ink text-surface" : "border-line bg-surface")}>
-      <p className={cn("text-[13px]", dark ? "opacity-70" : "text-ink-2")}>{label}</p>
-      <p className={cn("display mt-2 text-[44px] leading-none", flag && !dark && "text-leave")}>{value}</p>
+    <div className={cn("flex flex-col justify-between rounded-[24px] border p-5", dark ? "col-span-2 border-transparent bg-ink p-6 text-surface md:col-span-1" : "border-line bg-surface")}>
+      <p className={cn(dark ? "text-[15px] font-semibold" : "text-[13px] text-ink-2")}>{label}</p>
+      <p className={cn("display mt-2 leading-none", dark ? "mt-4 text-[84px]" : "text-[34px]", flag && !dark && "text-leave")}>{value}</p>
       <p className={cn("mt-2 text-[12px]", dark ? "opacity-70" : "text-ink-2")}>{sub}</p>
     </div>
   );
@@ -45,7 +45,7 @@ export function Overview({ o }: { o: O }) {
   const maxPeak = Math.max(1, ...o.peakDays.map((p) => p.leave));
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-[1.7fr_1fr_1fr_1fr] md:gap-4">
         <Kpi dark label="Leave days taken" value={fmt(k.leaveDays)} sub={`${k.leaveRate}% of scheduled days · ${k.headcount} people on the floor`} />
         <Kpi label="Leave requests" value={String(k.requests)} sub={`${k.sameDay} raised on the day (${k.sameDayShare}%)`} />
         <Kpi label="Late logins" value={`${k.lateRate}%`} sub="of days worked, from the roster" />

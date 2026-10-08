@@ -13,6 +13,8 @@
 const SHEET_NAME = 'Roster CX Team';
 const LAST_COLUMN = 15; // A to O: this month and last month side by side
 const WHITE = '#ffffff';
+const POLL_MINUTES = 10;       // the timed sync (setup). With setupOnChange() it is only a safety net, once an hour.
+const DEBOUNCE_MS = 20 * 1000;  // after a sync, further edits wait this long so a burst of typing becomes one sync
 
 /** Adds a "Roster sync" menu to the spreadsheet. */
 function onOpen() {
@@ -22,15 +24,65 @@ function onOpen() {
     .addToUi();
 }
 
-/** Run once: checks the properties and sets the sync to run every 10 minutes. */
+/** Run once: checks the properties and sets the sync to run every POLL_MINUTES minutes. */
 function setup() {
+  checkProperties_();
+  ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'syncNow'; }).forEach(ScriptApp.deleteTrigger);
+  ScriptApp.newTrigger('syncNow').timeBased().everyMinutes(POLL_MINUTES).create(); // allowed: 1, 5, 10, 15, 30
+  syncNow();
+}
+
+function checkProperties_() {
   const p = PropertiesService.getScriptProperties();
   if (!p.getProperty('ROSTER_SYNC_URL') || !p.getProperty('SYNC_TOKEN')) {
     throw new Error('Add ROSTER_SYNC_URL and SYNC_TOKEN under Project settings > Script properties first.');
   }
-  ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'syncNow'; }).forEach(ScriptApp.deleteTrigger);
-  ScriptApp.newTrigger('syncNow').timeBased().everyMinutes(10).create();
+}
+
+/**
+ * Run once instead of setup(): syncs the moment the roster spreadsheet changes (an edit or a colour change), plus once an hour as
+ * a safety net. The trigger is put on the PARENT roster when PARENT_SPREADSHEET_ID is set, because edits there do not fire
+ * triggers in a copy that uses IMPORTRANGE. You need edit access to that spreadsheet.
+ */
+function setupOnChange() {
+  checkProperties_();
+  const parentId = PropertiesService.getScriptProperties().getProperty('PARENT_SPREADSHEET_ID');
+  const target = parentId ? SpreadsheetApp.openById(parentId) : SpreadsheetApp.getActive();
+  ScriptApp.getProjectTriggers()
+    .filter(function (t) { return ['onSheetChange', 'syncNow'].indexOf(t.getHandlerFunction()) !== -1; })
+    .forEach(ScriptApp.deleteTrigger);
+  try {
+    ScriptApp.newTrigger('onSheetChange').forSpreadsheet(target).onChange().create();
+  } catch (e) {
+    throw new Error('Could not add the change trigger on "' + target.getName() + '" (you need edit access to it). Use setup() instead, with POLL_MINUTES = 1. ' + e.message);
+  }
+  ScriptApp.newTrigger('syncNow').timeBased().everyHours(1).create();
   syncNow();
+}
+
+/** Called by the change trigger. A burst of edits is synced once: the first at once, the rest in one run shortly after. */
+function onSheetChange() {
+  const props = PropertiesService.getScriptProperties();
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return; // a sync is already running; it will read the latest sheet
+  try {
+    const wait = Number(props.getProperty('LAST_RUN') || 0) + DEBOUNCE_MS - Date.now();
+    if (wait > 0) { schedulePending_(wait + 3000); return; }
+    props.setProperty('LAST_RUN', String(Date.now()));
+  } finally {
+    lock.releaseLock();
+  }
+  sync_(false);
+}
+
+function schedulePending_(ms) {
+  if (ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'runPending_'; })) return; // one is already waiting
+  ScriptApp.newTrigger('runPending_').timeBased().after(ms).create();
+}
+
+function runPending_() {
+  ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'runPending_'; }).forEach(ScriptApp.deleteTrigger);
+  sync_(false);
 }
 
 function syncNow() { sync_(false); }
@@ -54,6 +106,7 @@ function mirrorFormatting_(parentRange) {
 
 function sync_(force) {
   const props = PropertiesService.getScriptProperties();
+  props.setProperty('LAST_RUN', String(Date.now()));
   const url = props.getProperty('ROSTER_SYNC_URL');
   const token = props.getProperty('SYNC_TOKEN');
   const parentId = props.getProperty('PARENT_SPREADSHEET_ID');

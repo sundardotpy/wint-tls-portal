@@ -97,10 +97,10 @@ Add the person to `people`, or add the spelling to their `aliases` (a migration,
 
 # Option B: Google Apps Script (no Claude routine, no connector)
 
-A script inside the roster spreadsheet sends columns **A to O** of "Roster CX Team" (text and background colour of every cell with text) to `POST /api/roster-sync/sheet`. The portal finds the weeks, reads the cells with the same rules as above, and writes the days. The script runs every 10 minutes and sends nothing when the sheet has not changed.
+A script inside the roster spreadsheet sends columns **A to O** of "Roster CX Team" (text and background colour of every cell with text) to `POST /api/roster-sync/sheet`. The portal finds the weeks, reads the cells with the same rules as above, and writes the days. The script runs on timed triggers (below) and sends nothing when the sheet has not changed.
 
 ```
-Apps Script (every 10 min)  ──POST cells + token──▶  /api/roster-sync/sheet  ──▶  Neon
+Apps Script (hourly, daily 9:45)  ──POST cells + token──▶  /api/roster-sync/sheet  ──▶  Neon
 ```
 
 **Why A to O:** the sheet keeps a month in each column group of 7 day columns (this month in A to G, last month in I to O, blank H). Weeks are stacked down the page, each with a row of dates, a row of weekday names, then one row per person up to the headcount row. The server looks for those date rows, so a longer sheet or a new week needs no change. A new month inserted at the left pushes last month right; the script still reads A to O.
@@ -110,12 +110,16 @@ Apps Script (every 10 min)  ──POST cells + token──▶  /api/roster-sync/
 2. In the roster spreadsheet: Extensions > Apps Script > paste [roster-sheet-sync.gs](roster-sheet-sync.gs).
 3. Project settings > Script properties: `ROSTER_SYNC_URL` = `https://wint-tls-portal.vercel.app/api/roster-sync/sheet`, `SYNC_TOKEN` = the Vercel value.
    **Script in a copy that uses IMPORTRANGE?** IMPORTRANGE brings the text but not the cell colours, and the colours are what mark leave, half days and extra days. Add `PARENT_SPREADSHEET_ID` (the id in the real roster's link, between `/d/` and `/edit`); the script then reads text and colours straight from that spreadsheet (the imported text is not used) and also paints the parent's cell colours, font colours and bold onto the copy, so the copy looks like the real roster. The account that runs the script needs at least view access to the real roster.
-4. Run `setup()` once and accept the permissions (spreadsheet access, external requests). It starts the 10 minute trigger and syncs once. A "Roster sync" menu appears in the sheet (Sync now, Force sync).
+4. Run `setup()` once and accept the permissions (spreadsheet access, external requests). It creates the triggers below and syncs once. A "Roster sync" menu appears in the sheet.
 
-## Sync the moment the sheet changes
-Run `setupOnChange()` once instead of `setup()`. It adds an *on change* trigger (any edit, and colour changes) and an hourly safety net. A burst of edits is debounced: the first change syncs at once, the rest become one sync about 20 seconds later; a sync with nothing new sends nothing.
-- **The trigger is put on the parent roster** (`PARENT_SPREADSHEET_ID`), not on the IMPORTRANGE copy: edits in the parent do not fire triggers in a copy, because the copy only recalculates. That needs **edit access to the parent**. Without it, use `setup()` with `POLL_MINUTES = 1` (near real time, but a run every minute; consumer accounts have a 90 minutes a day trigger runtime, Workspace accounts 6 hours).
-- Changes to other tabs also fire it; the script reads the roster tab, sees nothing changed and sends nothing.
+## Triggers (created by `setup()`)
+| When | What |
+|---|---|
+| every 30 minutes | `mirrorNow`: copies the parent's cell colours, font colours and bold onto the copy, so it looks like the roster |
+| every hour | `syncNow`: sends the roster to the portal; nothing is sent when the sheet has not changed since the last good send |
+| every day at 9:45 (IST) | `dailySync`: sends the roster and, with `DAILY_FORCE = true`, replaces the days in the app with the sheet, dropping TL changes made in the app. Set it to `false` to send only what changed. Google runs a daily trigger within about 15 minutes of the minute asked for. |
+
+A trigger in the IMPORTRANGE copy does not fire when the parent is edited (the copy only recalculates), so changes reach the portal at the next hourly run, or at once with the menu **Roster sync > Send to portal now**.
 
 ## Rules
 - Only days from 2 days ago to 14 days ahead (IST) are written; a day with fewer than 20 matched people is left alone, like the webhook above.

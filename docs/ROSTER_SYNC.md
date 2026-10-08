@@ -109,7 +109,7 @@ Apps Script (every 10 min)  ──POST cells + token──▶  /api/roster-sync/
 1. Vercel env var `SYNC_TOKEN` (already used by the endpoint above) and migration 24 on Neon (`roster_day_hash`).
 2. In the roster spreadsheet: Extensions > Apps Script > paste [roster-sheet-sync.gs](roster-sheet-sync.gs).
 3. Project settings > Script properties: `ROSTER_SYNC_URL` = `https://wint-tls-portal.vercel.app/api/roster-sync/sheet`, `SYNC_TOKEN` = the Vercel value.
-   **Script in a copy that uses IMPORTRANGE?** IMPORTRANGE brings the text but not the cell colours, and the colours are what mark leave, half days and extra days. Add `PARENT_SPREADSHEET_ID` (the id in the real roster's link, between `/d/` and `/edit`); the script then reads text and colours straight from that spreadsheet, and the imported copy is not used. The account that runs the script needs at least view access to the real roster.
+   **Script in a copy that uses IMPORTRANGE?** IMPORTRANGE brings the text but not the cell colours, and the colours are what mark leave, half days and extra days. Add `PARENT_SPREADSHEET_ID` (the id in the real roster's link, between `/d/` and `/edit`); the script then reads text and colours straight from that spreadsheet (the imported text is not used) and also paints the parent's cell colours, font colours and bold onto the copy, so the copy looks like the real roster. The account that runs the script needs at least view access to the real roster.
 4. Run `setup()` once and accept the permissions (spreadsheet access, external requests). It starts the 10 minute trigger and syncs once. A "Roster sync" menu appears in the sheet (Sync now, Force sync).
 
 ## Rules

@@ -7,7 +7,8 @@
  *   SYNC_TOKEN              the same value as SYNC_TOKEN in Vercel
  *   PARENT_SPREADSHEET_ID   only when this script lives in a copy that pulls the roster with IMPORTRANGE: the id of the real
  *                           roster spreadsheet (the part between /d/ and /edit in its link). IMPORTRANGE copies text but not
- *                           colours, so the text and colours are read straight from that spreadsheet instead.
+ *                           colours, so the text and colours are read straight from that spreadsheet instead, and the
+ *                           parent's cell colours and bold are copied onto this copy so it looks like the roster.
  */
 const SHEET_NAME = 'Roster CX Team';
 const LAST_COLUMN = 15; // A to O: this month and last month side by side
@@ -34,6 +35,22 @@ function setup() {
 
 function syncNow() { sync_(false); }
 function forceSync() { sync_(true); }
+
+/** IMPORTRANGE brings the text only. This copies the parent's cell colours, font colours and bold onto this spreadsheet's tab. */
+function mirrorFormatting_(parentRange) {
+  try {
+    const mine = SpreadsheetApp.getActive().getSheetByName(SHEET_NAME);
+    if (!mine) return;
+    const rows = Math.min(parentRange.getNumRows(), mine.getMaxRows());
+    const target = mine.getRange(1, 1, rows, LAST_COLUMN);
+    const cut = function (grid) { return grid.slice(0, rows); };
+    target.setBackgrounds(cut(parentRange.getBackgrounds()));
+    target.setFontColors(cut(parentRange.getFontColors()));
+    target.setFontWeights(cut(parentRange.getFontWeights()));
+  } catch (e) {
+    Logger.log('Could not copy the formatting: ' + e.message); // the sync itself still goes ahead
+  }
+}
 
 function sync_(force) {
   const props = PropertiesService.getScriptProperties();
@@ -62,6 +79,9 @@ function sync_(force) {
       cells.push(colours[r][c] === WHITE ? [r, c, t] : [r, c, t, colours[r][c]]);
     }
   }
+
+  // In a copy that uses IMPORTRANGE, paint the parent's colours onto the copy so it looks like the roster.
+  if (parentId) mirrorFormatting_(range);
 
   // Nothing changed since the last good sync: do not call the portal.
   const digest = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(cells)));

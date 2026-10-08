@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import { pool } from "@/core/db";
 import { cachedName, channelName, fetchThread, parseThreadLink, permalink, plainText, postToTlChannel, userName, type SlackMsg } from "./slack";
 import { findContacts } from "./contacts";
@@ -42,7 +43,8 @@ export async function addThread(link: string, by: string, opts: { caseId: number
   const contacts = findContacts(texts);
   const channel = await channelName(p.channel);
   const startedTs = t.messages[0]?.ts ?? p.threadTs;
-  const title = opts.caseId === null ? (await nameCase(texts.map((x) => plainText(x, cachedName)))) ?? fallbackTitle(plainText(texts[0] ?? "", cachedName)) : "";
+  const readable = texts.map((x) => plainText(x, cachedName));
+  const title = opts.caseId === null ? fallbackTitle(readable[0] ?? "") : ""; // the case is listed at once with this; the AI name replaces it a moment later
 
   const c = await pool.connect();
   try {
@@ -62,6 +64,14 @@ export async function addThread(link: string, by: string, opts: { caseId: number
     if (!th.rowCount) { await c.query("rollback"); return { ok: false, error: "That thread is already tracked in a case." }; }
     for (const m of t.messages) await insertMsg(c, th.rows[0].id, m, m.user ? authors.get(m.user) ?? m.user : "Bot", false);
     await c.query("commit");
+    if (opts.caseId === null) {
+      const id = caseId!;
+      // Lazy naming: after the response is sent, ask the AI and swap the title in, unless someone renamed the case meanwhile.
+      after(async () => {
+        const name = await nameCase(readable);
+        if (name) await pool.query("update cases set title = $3 where id = $1 and title = $2", [id, title, name]);
+      });
+    }
     return { ok: true, caseId: caseId! };
   } catch (e) {
     await c.query("rollback").catch(() => {});

@@ -8,7 +8,7 @@ Migrations are plain SQL with dbmate markers (`-- migrate:up` / `-- migrate:down
 | Module | Tables and views |
 |---|---|
 | shared | `people`, `channel_rules`, enums for teams and levels |
-| roster | `roster_entries`, `roster_assignments`, views `roster_day`, `channel_staffing`, `roster_rule_violations` |
+| roster | `roster_entries`, `roster_assignments`, views `roster_day`, `channel_staffing`, `roster_rule_violations`, `roster_sync_runs` (sync history), `roster_day_hash` (what the sheet said per day at the last Apps Script sync, so unchanged days are skipped and TL overrides survive) |
 | slots | `tl_slots` (reads `roster_day` to find TLs on duty) |
 | tools | `tool_collections`, `tools` |
 | sql | `sql_templates` (templates with `{{placeholders}}`; the portal only builds SQL, it never runs it against the Wint database) |

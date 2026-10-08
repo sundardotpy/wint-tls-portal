@@ -94,3 +94,27 @@ The routine needs a way to make an HTTP POST (for example the shell `curl`). If 
 
 ## If a name is unknown
 Add the person to `people`, or add the spelling to their `aliases` (a migration, like `20261001000005_more_aliases.sql`).
+
+# Option B: Google Apps Script (no Claude routine, no connector)
+
+A script inside the roster spreadsheet sends columns **A to O** of "Roster CX Team" (text and background colour of every cell with text) to `POST /api/roster-sync/sheet`. The portal finds the weeks, reads the cells with the same rules as above, and writes the days. The script runs every 10 minutes and sends nothing when the sheet has not changed.
+
+```
+Apps Script (every 10 min)  ──POST cells + token──▶  /api/roster-sync/sheet  ──▶  Neon
+```
+
+**Why A to O:** the sheet keeps a month in each column group of 7 day columns (this month in A to G, last month in I to O, blank H). Weeks are stacked down the page, each with a row of dates, a row of weekday names, then one row per person up to the headcount row. The server looks for those date rows, so a longer sheet or a new week needs no change. A new month inserted at the left pushes last month right; the script still reads A to O.
+
+## Setup
+1. Vercel env var `SYNC_TOKEN` (already used by the endpoint above) and migration 24 on Neon (`roster_day_hash`).
+2. In the roster spreadsheet: Extensions > Apps Script > paste [roster-sheet-sync.gs](roster-sheet-sync.gs).
+3. Project settings > Script properties: `ROSTER_SYNC_URL` = `https://wint-tls-portal.vercel.app/api/roster-sync/sheet`, `SYNC_TOKEN` = the Vercel value.
+4. Run `setup()` once and accept the permissions (spreadsheet access, external requests). It starts the 10 minute trigger and syncs once. A "Roster sync" menu appears in the sheet (Sync now, Force sync).
+
+## Rules
+- Only days from 2 days ago to 14 days ahead (IST) are written; a day with fewer than 20 matched people is left alone, like the webhook above.
+- **A day whose sheet content has not changed since the last sync is skipped**, so a TL's override in the app lasts until someone edits that day in the sheet. Force sync replaces every day in the window with the sheet.
+- A day with unknown names is written, but not remembered as synced, so it is tried again after an alias is added.
+- A cell with `-` means not on the roster that day. The name of a row is its first filled cell (`Harsh (ORM)`), matched to people by name and aliases.
+- `dryRun: true` reports what would change and writes nothing. The reply lists `synced`, `unchanged`, `skipped` and, per day, `changedNames` and `unknown`.
+- The Claude routine above still works; run only one of them.

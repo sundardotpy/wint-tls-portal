@@ -1,9 +1,9 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { pool } from "@/core/db";
 import { todayIST } from "@/core/dates";
 import { applyPayload, logRun } from "@/modules/roster/sync/apply";
 import { Payload } from "@/modules/roster/sync/payload";
+import { authorised } from "@/modules/roster/sync/token";
 
 // Webhook for the roster sync. The Claude routine reads the Google Sheet and POSTs the day's rows here.
 // Auth: "Authorization: Bearer <SYNC_TOKEN>". Format and rules: docs/ROSTER_SYNC.md.
@@ -11,12 +11,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_BYTES = 300_000;
-
-function authorised(req: Request, token: string) {
-  const got = Buffer.from((req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, ""));
-  const want = Buffer.from(token);
-  return got.length === want.length && timingSafeEqual(got, want);
-}
 
 export async function POST(req: Request) {
   const token = process.env.SYNC_TOKEN;

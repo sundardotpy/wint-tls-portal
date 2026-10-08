@@ -1,4 +1,6 @@
 "use client";
+// The AI tab: what gets sent, the Run button, and the forecast and advice that come back (or the prompt to add an Ollama
+// key).
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";

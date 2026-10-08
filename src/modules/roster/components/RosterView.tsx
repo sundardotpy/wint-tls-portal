@@ -1,4 +1,5 @@
 "use client";
+// The editable roster: view switch, filters, search and the override panel.
 
 import Link from "next/link";
 import { useMemo, useState } from "react";

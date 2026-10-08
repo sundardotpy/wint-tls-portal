@@ -1,3 +1,4 @@
+// Reads the people list.
 import "server-only";
 import { sql } from "drizzle-orm";
 import { db } from "@/core/db";

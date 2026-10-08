@@ -1,3 +1,5 @@
+// Route /cases/[id]: one escalated case. Banner when a VIP replied (Mark handled), Robylon ticket and Slack thread
+// links, priority, the saved summary with its Run button, the threads, and the message log with each alert's status.
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, ArrowLeft, ArrowUpRight, ExternalLink, Hash, Mail, Phone, Timer } from "lucide-react";

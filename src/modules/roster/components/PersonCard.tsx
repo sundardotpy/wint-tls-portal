@@ -1,3 +1,4 @@
+// One person's card on the board.
 import { Avatar } from "@/core/ui/Avatar";
 import { LevelTag, Tag } from "@/core/ui/Tag";
 import { cn } from "@/core/ui/cn";

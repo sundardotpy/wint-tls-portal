@@ -1,4 +1,6 @@
 "use server";
+// Server action behind Run analysis: loads the full data, builds the payload and asks Ollama with the signed-in user's
+// own key.
 
 import { z } from "zod";
 import { requireSession } from "@/core/auth";

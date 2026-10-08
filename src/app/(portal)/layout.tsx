@@ -1,3 +1,5 @@
+// Shell for every signed-in page. Requires a session, then loads the avatar, the user's saved AI keys, today's published
+// slots and the hidden-tabs cookie, and mounts the nav bars, settings and the slot and case notifiers.
 import { cookies } from "next/headers";
 import { sql } from "drizzle-orm";
 import { db } from "@/core/db";

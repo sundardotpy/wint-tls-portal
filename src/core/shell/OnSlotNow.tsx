@@ -1,4 +1,5 @@
 "use client";
+// Who is on query slot right now (pill or banner), kept current in the browser from today's published slots.
 
 import { fmtMinutes } from "../dates";
 import { pickOnSlot, type SlotLite } from "../onslot";

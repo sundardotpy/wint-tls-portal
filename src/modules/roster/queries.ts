@@ -1,3 +1,4 @@
+// Reads the roster for a day or a range, channel staffing and rule violations.
 import "server-only";
 import { sql } from "drizzle-orm";
 import { db } from "@/core/db";

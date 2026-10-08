@@ -1,3 +1,4 @@
+// Header bar for the pages that draw their own: logo, date controls, notifications, settings and theme.
 import Link from "next/link";
 import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
 import { addDays, longDate, shortDate, todayIST } from "../dates";

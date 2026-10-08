@@ -1,3 +1,4 @@
+// People vocabulary: teams, levels, departments and the row shape.
 export const TEAMS = ["ir", "tl", "quality", "operations", "lnd", "leadership"] as const;
 export type PersonTeam = (typeof TEAMS)[number];
 

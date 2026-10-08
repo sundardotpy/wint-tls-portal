@@ -1,4 +1,5 @@
 "use client";
+// Small centred dialog used by the case forms.
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";

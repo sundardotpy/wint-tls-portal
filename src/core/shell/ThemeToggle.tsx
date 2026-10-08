@@ -1,4 +1,5 @@
 "use client";
+// Light and dark theme switch.
 
 import { Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";

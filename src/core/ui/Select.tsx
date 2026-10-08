@@ -1,4 +1,5 @@
 "use client";
+// Styled dropdown select used in place of the native one.
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown, Search } from "lucide-react";

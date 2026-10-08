@@ -1,3 +1,4 @@
+// Round avatar: the person's Slack photo, or their initials.
 import { cn } from "./cn";
 
 export const initials = (n: string) =>

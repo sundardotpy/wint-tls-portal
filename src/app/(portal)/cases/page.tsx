@@ -1,3 +1,5 @@
+// Route /cases (nav: Escalated): four analytics cards, the searchable list (CasesBoard), Export, the Track case dialog
+// and a notification test. Refreshes itself every 15 seconds.
 import { AlertTriangle, CheckCircle2, Timer, TrendingUp } from "lucide-react";
 import { getStats, listCases } from "@/modules/cases/queries";
 import { AutoRefresh } from "@/modules/cases/components/AutoRefresh";

@@ -1,3 +1,5 @@
+// AI for cases. summarizeCase sends the whole thread, masked, to Ollama with the caller's own key and saves the latest
+// summary; nameCase asks OpenRouter's free router for a short title.
 import "server-only";
 import { z } from "zod";
 import { pool } from "@/core/db";

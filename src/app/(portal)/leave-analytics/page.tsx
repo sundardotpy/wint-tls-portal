@@ -1,3 +1,5 @@
+// Route /leave-analytics: reads the filters and the selected view from the URL, loads the data (loadAnalytics, loadTl)
+// and renders the matching analytics view.
 import Link from "next/link";
 import { dayParts, shortDate } from "@/core/dates";
 import { cn } from "@/core/ui/cn";

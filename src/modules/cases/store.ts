@@ -1,3 +1,6 @@
+// Writes for cases and Slack replies: addThread (pulls the whole thread, finds contact details, lists the case at once
+// and names it afterwards), storeLiveReply (a reply from the Events webhook, with VIP check) and sendAlert (the TL
+// channel post and its log).
 import "server-only";
 import { after } from "next/server";
 import { pool } from "@/core/db";

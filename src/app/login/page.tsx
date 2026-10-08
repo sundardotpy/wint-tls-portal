@@ -1,3 +1,4 @@
+// Route /login: the sign-in page.
 import { redirect } from "next/navigation";
 import { sql } from "drizzle-orm";
 import { db } from "@/core/db";

@@ -1,3 +1,4 @@
+// Loads and computes everything the analytics page shows for the chosen filters (loadAnalytics).
 import { addDays, mondayOf, todayIST } from "@/core/dates";
 import { getActiveHeadcount, getAttendanceEvents, getBalances, getDayRows, getHolidays, getJoined, getPeopleOptions, getRequests } from "./queries";
 import { attendanceStats, balanceStats, forecastWeek, lateStats, patterns, podStats, tenureBands, weekdayAverages } from "./model";

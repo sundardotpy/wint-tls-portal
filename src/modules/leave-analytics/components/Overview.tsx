@@ -1,3 +1,4 @@
+// Overview tab: headline numbers, leave by month, weekday pattern, level and peak days.
 import { dayParts, shortDate } from "@/core/dates";
 import { cn } from "@/core/ui/cn";
 import type { Overview as O } from "../overview";

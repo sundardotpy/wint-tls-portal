@@ -1,3 +1,4 @@
+// Skeleton shown while the Leave analytics page loads.
 export default function Loading() {
   return (
     <div className="px-5 pb-10 md:px-8" aria-busy="true" aria-label="Loading leave analytics">

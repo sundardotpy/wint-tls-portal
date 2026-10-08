@@ -1,3 +1,4 @@
+// Which tool collections the public page may show.
 import type { Tool, ToolCollection } from "./types";
 
 // Tools the view-only link must not show: they hold credentials or give access to data the associates should not see.

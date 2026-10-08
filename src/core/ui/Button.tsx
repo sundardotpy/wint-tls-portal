@@ -1,3 +1,4 @@
+// Button, and buttonClass for links that should look like one.
 import { cn } from "./cn";
 
 type Variant = "primary" | "secondary" | "ghost";

@@ -1,4 +1,6 @@
 "use server";
+// Server actions for sign in and sign out. Checks the shared ACCESS_KEY (rate limited per client), starts the session
+// cookie, and on sign out clears the session and the hidden-tabs cookie.
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";

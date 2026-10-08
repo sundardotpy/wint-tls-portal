@@ -1,3 +1,4 @@
+// Bearer token check shared by the roster sync endpoints.
 import { timingSafeEqual } from "node:crypto";
 
 /** "Authorization: Bearer <token>" matches the expected token, compared in constant time. */

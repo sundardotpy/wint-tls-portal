@@ -1,3 +1,4 @@
+// SQL readers for analytics: day rows, people options, holidays, leave requests, balances and headcount.
 import "server-only";
 import { sql } from "drizzle-orm";
 import { db } from "@/core/db";

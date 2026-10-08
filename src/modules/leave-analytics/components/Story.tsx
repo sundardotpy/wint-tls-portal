@@ -1,3 +1,4 @@
+// Plain-language insight cards, and the ReadMe on how to read the numbers.
 import { cn } from "@/core/ui/cn";
 import type { Insight } from "../insights";
 

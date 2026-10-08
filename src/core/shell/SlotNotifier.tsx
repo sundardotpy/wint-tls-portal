@@ -1,4 +1,6 @@
 "use client";
+// Browser alerts. SlotNotifier warns before a query slot starts; useNotify and NotifyButton are the shared bell that
+// turns browser alerts on for both slots and case replies.
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";

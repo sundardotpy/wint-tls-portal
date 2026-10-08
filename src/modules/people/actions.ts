@@ -1,4 +1,5 @@
 "use server";
+// Server actions to add, edit, turn off and turn on a person, each written to people_log.
 
 import { revalidatePath } from "next/cache";
 import type { z } from "zod";

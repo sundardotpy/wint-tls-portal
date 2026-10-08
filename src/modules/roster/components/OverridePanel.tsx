@@ -1,4 +1,5 @@
 "use client";
+// Side panel to change one person's day (status, shift, half, channels, note).
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { Check, X } from "lucide-react";

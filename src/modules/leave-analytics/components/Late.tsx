@@ -1,3 +1,4 @@
+// Late tab: late days per week and weekday, who is marked late, and late logins and early logoffs announced in Slack.
 import { dayParts, shortDate } from "@/core/dates";
 import { Tag } from "@/core/ui/Tag";
 import { WEEKDAYS, type AttendanceStats, type LateStats } from "../model";

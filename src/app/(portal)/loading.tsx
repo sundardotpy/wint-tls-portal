@@ -1,3 +1,4 @@
+// Skeleton shown while any portal page loads.
 export default function Loading() {
   return (
     <div className="px-5 pb-10 pt-5 md:px-8" aria-busy="true" aria-label="Loading">

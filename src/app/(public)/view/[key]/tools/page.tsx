@@ -1,3 +1,4 @@
+// Public read-only Tools page under the same /view/<key> link.
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ThemeToggle } from "@/core/shell/ThemeToggle";

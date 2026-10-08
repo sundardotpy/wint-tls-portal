@@ -1,4 +1,6 @@
 "use client";
+// The cases list: search (every word may be a regex), Hide closed, and a card per case with its flags, channels,
+// customer contact, pending time and buttons to the Robylon ticket and the Slack thread.
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";

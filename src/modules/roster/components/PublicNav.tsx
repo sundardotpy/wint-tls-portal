@@ -1,3 +1,4 @@
+// Navigation for the public read-only pages.
 import Link from "next/link";
 import { CalendarDays, Wrench } from "lucide-react";
 import { cn } from "@/core/ui/cn";

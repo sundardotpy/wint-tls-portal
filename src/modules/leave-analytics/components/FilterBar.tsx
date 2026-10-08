@@ -1,3 +1,4 @@
+// Period, team and person filters. They live in the URL, so a view can be shared.
 import Link from "next/link";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { shortDate } from "@/core/dates";

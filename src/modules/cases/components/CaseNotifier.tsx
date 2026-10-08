@@ -1,4 +1,6 @@
 "use client";
+// Polls /api/cases/feed every 30 seconds and shows a browser notification for each new VIP reply. Uses the same bell as
+// slot alerts.
 
 import { useEffect } from "react";
 import { enabled } from "@/core/shell/SlotNotifier";

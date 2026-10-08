@@ -1,3 +1,5 @@
+// Balances tab: how many people are over, low or on pace to run out of leave, the table of balances, and leave by time
+// on CX.
 import { dayParts } from "@/core/dates";
 import { Tag } from "@/core/ui/Tag";
 import type { BalanceStat, BalanceStatus, TenureBand } from "../model";

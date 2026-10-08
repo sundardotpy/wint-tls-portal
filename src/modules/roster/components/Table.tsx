@@ -1,4 +1,5 @@
 "use client";
+// Table view of the roster. Read-only when no click handler is given.
 
 import { MoreHorizontal } from "lucide-react";
 import { CHANNEL_SHORT, STATUS_LABEL, isWorking } from "@/core/channels";

@@ -1,3 +1,4 @@
+// Route /sql: the SQL repo. Loads the query templates and renders the builder.
 import { requireSession } from "@/core/auth";
 import { getTemplates } from "@/modules/sql/queries";
 import { SqlBuilder } from "@/modules/sql/components/SqlBuilder";

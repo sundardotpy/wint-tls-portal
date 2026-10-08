@@ -1,3 +1,4 @@
+// Counts shown above the roster.
 import { isWorking } from "@/core/channels";
 import type { RosterRow } from "../types";
 

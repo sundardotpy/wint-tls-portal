@@ -1,3 +1,4 @@
+// Shapes of roster rows, staffing and rule violations.
 import type { Channel, Half, Shift, Status, Team } from "@/core/channels";
 
 export type RosterRow = {

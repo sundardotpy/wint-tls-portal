@@ -1,4 +1,6 @@
 "use server";
+// Server actions behind Settings > API Keys: check a pasted Ollama key with the service, then save it (encrypted) or
+// remove it.
 
 import { revalidatePath } from "next/cache";
 import { requireSession } from "./auth";

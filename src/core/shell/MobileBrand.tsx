@@ -1,4 +1,5 @@
 "use client";
+// Phone header (logo, title, notifications, settings, theme) for the pages that do not draw their own.
 
 import { usePathname } from "next/navigation";
 import { Logo } from "../ui/Logo";

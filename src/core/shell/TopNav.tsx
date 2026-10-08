@@ -1,4 +1,6 @@
 "use client";
+// Desktop navigation: wordmark, the pill of live modules (minus the ones hidden in Settings > Tabs) and the signed-in
+// user menu.
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";

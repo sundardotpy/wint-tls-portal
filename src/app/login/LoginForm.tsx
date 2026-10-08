@@ -1,4 +1,5 @@
 "use client";
+// The sign-in form: pick your name, enter the team key, and see the error the login action returns.
 
 import { useActionState } from "react";
 import { login, type LoginState } from "./actions";

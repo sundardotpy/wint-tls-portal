@@ -1,3 +1,4 @@
+// Route /tools: links to the sheets, dashboards and portals the team uses, in collections.
 import { getToolCollections } from "@/modules/tools/queries";
 import { ToolsView } from "@/modules/tools/components/ToolsView";
 

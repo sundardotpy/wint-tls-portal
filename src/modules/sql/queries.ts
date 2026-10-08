@@ -1,3 +1,4 @@
+// Loads the query templates and flags any template that fails its checks.
 import "server-only";
 import { sql } from "drizzle-orm";
 import { z } from "zod";

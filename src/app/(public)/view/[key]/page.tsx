@@ -1,3 +1,4 @@
+// Public read-only roster for associates, at /view/<ROSTER_VIEW_KEY>. A wrong key, or no key set, is a 404.
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { addDays, isISODate, mondayOf, todayIST } from "@/core/dates";

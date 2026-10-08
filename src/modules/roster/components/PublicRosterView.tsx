@@ -1,4 +1,5 @@
 "use client";
+// The roster as associates see it at /view/<key>: board, table and week with filters and search, no editing.
 
 import Link from "next/link";
 import { useMemo, useState } from "react";

@@ -1,3 +1,4 @@
+// Builds the rows for the cases export and downloads them as CSV (BOM, quoted) or xlsx (loaded only on click).
 import { todayIST } from "@/core/dates";
 import { fmtWhen } from "./format";
 import type { CaseRow } from "./queries";

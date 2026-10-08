@@ -1,3 +1,4 @@
+// Opens the settings dialog from anywhere with openSettings(section). Also the section names and the saved-key type.
 export type Section = "account" | "prefs" | "tabs" | "vips" | "keys";
 export type SettingsKey = { provider: string; last4: string; updatedAt: string };
 export const OPEN_SETTINGS = "wtl:settings";

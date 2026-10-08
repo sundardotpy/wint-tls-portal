@@ -1,4 +1,6 @@
 "use client";
+// "Pull emails and chats" card: people who worked the email or chat queue yesterday but are off it today, with the reason, and
+// the queue's current coverage. Clicking a person opens their day.
 
 import { useState } from "react";
 import { CHANNEL_LABEL } from "@/core/channels";

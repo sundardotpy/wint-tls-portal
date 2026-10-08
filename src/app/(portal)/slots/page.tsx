@@ -1,3 +1,4 @@
+// Route /slots: TL query slots for a day. Which TLs are on duty, the order being arranged, and the published slots.
 import { isISODate, longDate, nowMinutesIST, todayIST } from "@/core/dates";
 import { TopBar } from "@/core/shell/TopBar";
 import { getDutyTLs, getPublished } from "@/modules/slots/queries";

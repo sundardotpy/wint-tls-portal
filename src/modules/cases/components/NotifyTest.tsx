@@ -1,4 +1,5 @@
 "use client";
+// Turns browser alerts on and shows a test notification, to tell a browser problem from a feed problem.
 
 import { useState } from "react";
 import { BellRing } from "lucide-react";

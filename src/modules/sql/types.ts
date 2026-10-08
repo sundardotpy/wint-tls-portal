@@ -1,3 +1,4 @@
+// Shapes of SQL templates, parameters and risk levels.
 export type ParamKind = "text" | "phone" | "int" | "digits";
 export type Risk = "read" | "update" | "delete";
 

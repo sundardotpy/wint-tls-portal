@@ -1,4 +1,5 @@
 "use client";
+// Loads the AI tab only when it is opened.
 
 import dynamic from "next/dynamic";
 

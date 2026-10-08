@@ -1,3 +1,4 @@
+// Maps each module's icon name in the registry to its icon.
 import { BarChart3, Clock, Code2, Database, Link2, MessageSquare, UserCog, Users } from "lucide-react";
 import type { ModuleIcon } from "@/modules/registry";
 

@@ -1,4 +1,6 @@
 "use client";
+// The settings dialog: Account, Preferences (slot alerts), Tabs (hide nav items), VIPs (Slack ids whose case replies
+// alert) and API Keys (your own Ollama key).
 
 import { useEffect, useState, useTransition } from "react";
 import * as Dialog from "@radix-ui/react-dialog";

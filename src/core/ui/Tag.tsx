@@ -1,3 +1,4 @@
+// Small coloured label chips for statuses, levels and risks.
 import { cn } from "./cn";
 
 export type TagKind =

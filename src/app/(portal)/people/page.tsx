@@ -1,3 +1,4 @@
+// Route /people (Current CX): the people on the CX floor, with add, edit and turn off.
 import { todayIST } from "@/core/dates";
 import { getPeople } from "@/modules/people/queries";
 import { PeopleView } from "@/modules/people/components/PeopleView";

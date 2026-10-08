@@ -1,4 +1,5 @@
 "use client";
+// The slot planner: drag TLs into order and see the day's timeline, then publish.
 
 import { useMemo, useState, useTransition } from "react";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";

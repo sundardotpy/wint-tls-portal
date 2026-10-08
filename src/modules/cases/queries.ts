@@ -1,3 +1,5 @@
+// Reads for the cases pages: the list, the four analytics numbers, and one case with its threads, saved summary and
+// message log. NEEDS_ACTION is the one definition of the Action needed flag.
 import "server-only";
 import { pool } from "@/core/db";
 import { span } from "./format";

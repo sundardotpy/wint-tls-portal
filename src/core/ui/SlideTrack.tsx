@@ -1,4 +1,5 @@
 "use client";
+// A pill that slides behind the active item of a segmented control.
 
 import { useEffect, useRef, useState } from "react";
 import { cn } from "./cn";

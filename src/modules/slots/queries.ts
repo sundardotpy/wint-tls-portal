@@ -1,3 +1,4 @@
+// Reads which TLs are on duty and the published slots for a day.
 import "server-only";
 import { sql } from "drizzle-orm";
 import { db } from "@/core/db";

@@ -1,3 +1,5 @@
+// Shared pieces for the analytics views: Card, Stat and StatGroup (one lead figure beside quieter ones), Empty, Bar and
+// the leave heat colours.
 import { Children, cloneElement, type ReactElement } from "react";
 import { cn } from "@/core/ui/cn";
 

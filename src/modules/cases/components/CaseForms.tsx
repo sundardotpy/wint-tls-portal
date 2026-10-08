@@ -1,4 +1,6 @@
 "use client";
+// Client forms for cases: the Track case dialog, add thread, priority picker, rename, Robylon link, the summary panel
+// with Run summary now, Mark handled and Close.
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";

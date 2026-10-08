@@ -1,4 +1,5 @@
 "use client";
+// Board view: people grouped by channel with who is available.
 
 import { useState } from "react";
 import { AlertTriangle } from "lucide-react";

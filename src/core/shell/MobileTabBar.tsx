@@ -1,4 +1,6 @@
 "use client";
+// Phone tab bar for the live modules, minus the ones hidden in Settings > Tabs. A tinted capsule slides to the tapped
+// tab.
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";

@@ -1,3 +1,4 @@
+// The Wint logo mark.
 import Image from "next/image";
 import { cn } from "./cn";
 

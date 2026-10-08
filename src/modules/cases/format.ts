@@ -1,3 +1,4 @@
+// Display helpers for cases: IST time, how long something has been pending, and Slack text made readable.
 const dt = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
 export const fmtWhen = (iso: string) => dt.format(new Date(iso));
 /** "3d 4h", "5h 20m", "12m": how long something has been going on. */

@@ -1,4 +1,5 @@
 "use client";
+// Tools page: searchable collections of sheets, docs, drives and websites.
 
 import { useMemo, useState } from "react";
 import { ArrowUpRight, BookOpen, Folder, Globe, Link2Off, Search } from "lucide-react";

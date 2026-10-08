@@ -1,4 +1,5 @@
 "use client";
+// Export button: downloads every case as Excel or CSV.
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Download, FileSpreadsheet, FileText, Loader2 } from "lucide-react";

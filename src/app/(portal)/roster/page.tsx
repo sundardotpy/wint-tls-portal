@@ -1,3 +1,5 @@
+// Route /roster: the roster for a date in board, table or week view, with staffing, rule violations and the override
+// panel.
 import { requireSession } from "@/core/auth";
 import { addDays, isISODate, longDate, mondayOf, nowMinutesIST, shortDate, todayIST } from "@/core/dates";
 import { TopBar } from "@/core/shell/TopBar";

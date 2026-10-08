@@ -1,3 +1,4 @@
+// The TL views: snapshot, calendar, same-day requests, balances, Slack attendance and a data-quality footer.
 import { shortDate } from "@/core/dates";
 import { cn } from "@/core/ui/cn";
 import { Tag, type TagKind } from "@/core/ui/Tag";

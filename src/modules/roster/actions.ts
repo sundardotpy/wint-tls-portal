@@ -1,4 +1,5 @@
 "use server";
+// Server action that saves a TL's override of one person's day, after the rules check.
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";

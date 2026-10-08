@@ -1,4 +1,5 @@
 "use client";
+// Week view: one row per person, one cell per day.
 
 import { CHANNEL_SHORT, type Status } from "@/core/channels";
 import { addDays, dayParts } from "@/core/dates";

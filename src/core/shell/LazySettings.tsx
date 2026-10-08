@@ -1,4 +1,5 @@
 "use client";
+// Loads the settings dialog only when someone first opens it (event from openSettings), on the section they asked for.
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";

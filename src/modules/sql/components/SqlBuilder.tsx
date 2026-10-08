@@ -1,4 +1,6 @@
 "use client";
+// The SQL repo screen: numbered list, search, parameter form, check step, and the copy buttons. Changes are grouped as
+// queries to run with Shashank.
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import * as Dialog from "@radix-ui/react-dialog";

@@ -1,4 +1,5 @@
 "use client";
+// Button that opens the settings dialog.
 
 import { Settings } from "lucide-react";
 import { openSettings } from "./settings-events";

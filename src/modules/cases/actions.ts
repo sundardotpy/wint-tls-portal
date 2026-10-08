@@ -1,4 +1,6 @@
 "use server";
+// Server actions for escalated cases: create a case from Slack links, add a thread, rename, set priority and Robylon
+// link, mark handled, close or reopen, run a summary, and manage the VIP list.
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";

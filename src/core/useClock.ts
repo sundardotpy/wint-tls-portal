@@ -1,4 +1,6 @@
 "use client";
+// Live IST clock for client components. The server renders with the time it knew; the browser then ticks each minute and
+// again when the tab comes back.
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";

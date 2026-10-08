@@ -1,4 +1,5 @@
 "use server";
+// Server action that publishes the slot order for a day, after checking half-day TLs sit inside their half.
 
 import { revalidatePath } from "next/cache";
 import { sql } from "drizzle-orm";

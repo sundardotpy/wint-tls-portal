@@ -1,3 +1,4 @@
+// Loads and computes the data for the TL views (loadTl).
 import { addDays, todayIST } from "@/core/dates";
 import { getAttendanceEvents, getBalances, getDayRows, getHolidays, getPeopleOptions, getRequests } from "./queries";
 import { ALL, defaultPeriod, parseFilters, type Filters } from "./filters";

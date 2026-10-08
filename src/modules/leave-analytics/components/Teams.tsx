@@ -1,3 +1,4 @@
+// Teams tab: leave days and leave rate per TL's team.
 import { Avatar } from "@/core/ui/Avatar";
 import type { PodStats } from "../model";
 import { Bar, Card, Empty, Stat, StatGroup } from "./ui";

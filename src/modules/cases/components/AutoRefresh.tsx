@@ -1,4 +1,5 @@
 "use client";
+// Re-reads the page's data every few seconds while the tab is visible, so new replies show without a refresh.
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";

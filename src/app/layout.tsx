@@ -1,3 +1,4 @@
+// Root layout: fonts, global styles, page metadata and viewport.
 import type { Metadata, Viewport } from "next";
 // Self-hosted, no Google Fonts call at build time.
 import "@fontsource-variable/geist";

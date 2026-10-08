@@ -3,8 +3,11 @@
  * Install: open the roster spreadsheet > Extensions > Apps Script > paste this file > run setup() once (see docs/ROSTER_SYNC.md).
  *
  * Script properties (Project settings > Script properties):
- *   ROSTER_SYNC_URL  https://wint-tls-portal.vercel.app/api/roster-sync/sheet
- *   SYNC_TOKEN       the same value as SYNC_TOKEN in Vercel
+ *   ROSTER_SYNC_URL         https://wint-tls-portal.vercel.app/api/roster-sync/sheet
+ *   SYNC_TOKEN              the same value as SYNC_TOKEN in Vercel
+ *   PARENT_SPREADSHEET_ID   only when this script lives in a copy that pulls the roster with IMPORTRANGE: the id of the real
+ *                           roster spreadsheet (the part between /d/ and /edit in its link). IMPORTRANGE copies text but not
+ *                           colours, so the text and colours are read straight from that spreadsheet instead.
  */
 const SHEET_NAME = 'Roster CX Team';
 const LAST_COLUMN = 15; // A to O: this month and last month side by side
@@ -36,9 +39,17 @@ function sync_(force) {
   const props = PropertiesService.getScriptProperties();
   const url = props.getProperty('ROSTER_SYNC_URL');
   const token = props.getProperty('SYNC_TOKEN');
-  const sheet = SpreadsheetApp.getActive().getSheetByName(SHEET_NAME);
-  if (!sheet) throw new Error('No tab called "' + SHEET_NAME + '".');
+  const parentId = props.getProperty('PARENT_SPREADSHEET_ID');
+  let book;
+  try {
+    book = parentId ? SpreadsheetApp.openById(parentId) : SpreadsheetApp.getActive();
+  } catch (e) {
+    throw new Error('Cannot open the roster spreadsheet ' + parentId + '. The account running this script needs at least view access to it. ' + e.message);
+  }
+  const sheet = book.getSheetByName(SHEET_NAME);
+  if (!sheet) throw new Error('No tab called "' + SHEET_NAME + '" in ' + book.getName() + '.');
 
+  // Text and colours come from the same spreadsheet, so they always belong together.
   // Only cells with text are sent: [row, column, text] plus the background colour when it is not white (leave, half day...).
   const range = sheet.getRange(1, 1, sheet.getLastRow(), LAST_COLUMN);
   const texts = range.getDisplayValues();

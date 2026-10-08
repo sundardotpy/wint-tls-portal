@@ -35,7 +35,7 @@ function setup() {
     throw new Error('Add ROSTER_SYNC_URL and SYNC_TOKEN under Project settings > Script properties first.');
   }
   const ours = ['mirrorNow', 'syncNow', 'dailySync', 'onSheetChange', 'runPending_'];
-  ScriptApp.getProjectTriggers().filter(function (t) { return ours.indexOf(t.getHandlerFunction()) !== -1; }).forEach(ScriptApp.deleteTrigger);
+  ScriptApp.getProjectTriggers().filter(function (t) { return ours.indexOf(t.getHandlerFunction()) !== -1; }).forEach(function (t) { ScriptApp.deleteTrigger(t); }); // not forEach(ScriptApp.deleteTrigger): forEach also passes the index
   ScriptApp.newTrigger('mirrorNow').timeBased().everyMinutes(30).create();
   ScriptApp.newTrigger('syncNow').timeBased().everyHours(1).create();
   // Google runs a daily trigger within about 15 minutes of the minute asked for.

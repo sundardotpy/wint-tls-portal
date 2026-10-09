@@ -49,7 +49,7 @@ export async function summarizeCase(caseId: number, key: string, by: string): Pr
   if (!msgs.rowCount) return { ok: false, error: "This case has no messages yet." };
   const map = new Map<string, string>();
   const m = (s: string) => mask(s, map).text;
-  const threads = await pool.query("select id from case_threads where case_id = $1 order by id", [caseId]);
+  const threads = await pool.query("select id from case_threads where case_id = $1 order by is_main desc, id", [caseId]);
   const label = (id: number) => (threads.rows[0]?.id === id ? "main" : `sub ${threads.rows.findIndex((t) => t.id === id)}`);
   const names = await resolveNames(msgs.rows.flatMap((x) => mentionIds(String(x.body))));
   const tag = (x: { thread_id: number }) => (threads.rowCount! > 1 ? `[${label(x.thread_id)}] ` : "");

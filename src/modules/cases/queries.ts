@@ -24,7 +24,7 @@ export async function listCases(): Promise<CaseRow[]> {
             ${NEEDS_ACTION} as needs_action,
             (select count(*)::int from case_messages m join case_threads t on t.id = m.thread_id where t.case_id = c.id) as messages,
             (select max(m.posted_at) from case_messages m join case_threads t on t.id = m.thread_id where t.case_id = c.id) as last_at,
-            (select coalesce(json_agg(json_build_object('id', t.id, 'channelId', t.channel_id, 'channelName', t.channel_name, 'threadTs', t.thread_ts, 'addedBy', t.added_by, 'origin', t.slack_origin) order by t.id), '[]'::json) from case_threads t where t.case_id = c.id) as threads,
+            (select coalesce(json_agg(json_build_object('id', t.id, 'channelId', t.channel_id, 'channelName', t.channel_name, 'threadTs', t.thread_ts, 'addedBy', t.added_by, 'origin', t.slack_origin) order by t.is_main desc, t.id), '[]'::json) from case_threads t where t.case_id = c.id) as threads,
             (select left(string_agg(m.body, ' '), 20000) from case_messages m join case_threads t on t.id = m.thread_id where t.case_id = c.id) as blob
        from cases c
       order by (c.status = 'open') desc, needs_action desc, array_position(array['urgent','high','medium','low'], c.priority), last_at desc nulls last, c.id desc`);
@@ -78,7 +78,7 @@ export async function getCase(id: number): Promise<CaseDetail | null> {
               f.author as first_author, f.body as first_body, f.posted_at as first_at
          from case_threads t
          left join lateral (select author, body, posted_at from case_messages m where m.thread_id = t.id order by m.posted_at limit 1) f on true
-        where t.case_id = $1 order by t.id`, [id]),
+        where t.case_id = $1 order by t.is_main desc, t.id`, [id]),
     pool.query(
       `select m.id, m.thread_id, m.ts, m.author, m.body, m.posted_at, m.live, m.alert_status, m.alert_error
          from case_messages m join case_threads t on t.id = m.thread_id where t.case_id = $1 order by m.posted_at desc limit 1500`, [id]),

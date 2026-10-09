@@ -59,6 +59,28 @@ export async function renameCase(caseId: number, title: string): Promise<Res> {
   return { ok: true, message: "Renamed." };
 }
 
+/** Makes one thread of the case the main one; the previous main thread becomes a sub thread. */
+export async function makeMainThread(caseId: number, threadId: number): Promise<Res> {
+  await requireSession();
+  const c = await pool.connect();
+  try {
+    await c.query("begin");
+    const t = await c.query("select 1 from case_threads where id = $1 and case_id = $2", [threadId, caseId]);
+    if (!t.rowCount) { await c.query("rollback"); return { ok: false, error: "That thread is not part of this case." }; }
+    await c.query("update case_threads set is_main = false where case_id = $1 and is_main", [caseId]);
+    await c.query("update case_threads set is_main = true where id = $1", [threadId]);
+    await c.query("commit");
+  } catch (e) {
+    await c.query("rollback").catch(() => {});
+    console.error("makeMainThread failed", e);
+    return { ok: false, error: "Could not change the main thread." };
+  } finally {
+    c.release();
+  }
+  revalidatePath(`/cases/${caseId}`); revalidatePath("/cases");
+  return { ok: true };
+}
+
 export async function setPriority(caseId: number, priority: Priority): Promise<Res> {
   await requireSession();
   const p = Prio.safeParse(priority);

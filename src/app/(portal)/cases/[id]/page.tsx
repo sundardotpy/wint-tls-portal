@@ -7,7 +7,7 @@ import { getCase } from "@/modules/cases/queries";
 import { fmtWhen, slackLink } from "@/modules/cases/format";
 import { MessageLog } from "@/modules/cases/components/MessageLog";
 import { AutoRefresh } from "@/modules/cases/components/AutoRefresh";
-import { AddThreadModal, CasePriority, HandledButton, RenameForm, StatusButton, SummaryPanel, TicketLinkForm } from "@/modules/cases/components/CaseForms";
+import { AddThreadModal, CasePriority, HandledButton, MakeMainButton, RenameForm, StatusButton, SummaryPanel, TicketLinkForm } from "@/modules/cases/components/CaseForms";
 
 export default async function CasePage({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
@@ -48,7 +48,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
         <section className="space-y-3">
           <h2 className="text-sm font-semibold">Threads ({c.threads.length})</h2>
           <ul className="grid gap-3 md:grid-cols-2">
-            {c.threads.map((t) => (
+            {c.threads.map((t, i) => (
               <li key={t.id} className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="rounded-full bg-ink px-2.5 py-1 font-semibold text-surface">{t.label}</span>
@@ -56,7 +56,10 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
                   <span className="text-ink-3">{t.messages} message{t.messages === 1 ? "" : "s"} · added by {t.addedBy}</span>
                 </div>
                 {t.firstText && <p className="line-clamp-3 text-[13px] text-ink-2"><span className="font-semibold text-ink">{t.firstAuthor}</span>{t.firstAt ? ` · ${fmtWhen(t.firstAt)}` : ""}: {t.firstText}</p>}
-                <a href={slackLink(t)} target="_blank" rel="noopener noreferrer" className="mt-auto inline-flex h-10 w-fit items-center gap-2 rounded-xl border border-line-strong bg-canvas px-4 text-sm font-semibold hover:bg-sunken"><ExternalLink className="size-4" />Open in Slack</a>
+                <div className="mt-auto flex flex-wrap items-start gap-2">
+                  <a href={slackLink(t)} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 w-fit items-center gap-2 rounded-xl border border-line-strong bg-canvas px-4 text-sm font-semibold hover:bg-sunken"><ExternalLink className="size-4" />Open in Slack</a>
+                  {i > 0 && <MakeMainButton caseId={c.id} threadId={t.id} />}
+                </div>
               </li>
             ))}
           </ul>

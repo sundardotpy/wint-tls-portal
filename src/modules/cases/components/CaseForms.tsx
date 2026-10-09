@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCheck, Loader2, Play, Plus, X } from "lucide-react";
 import { cn } from "@/core/ui/cn";
-import { addSupportingThread, createCase, markHandled, renameCase, runSummary, setCaseStatus, setPriority, setTicketUrl } from "../actions";
+import { addSupportingThread, createCase, markHandled, makeMainThread, renameCase, runSummary, setCaseStatus, setPriority, setTicketUrl } from "../actions";
 import { fmtWhen } from "../format";
 import { Modal } from "./Modal";
 
@@ -97,6 +97,19 @@ export function AddThreadModal({ caseId }: { caseId: number }) {
         <div className="flex justify-end"><button className={primary} disabled={pending}>{pending && <Loader2 className="size-4 animate-spin" />}Add thread</button></div>
       </form>
     </Modal>
+  );
+}
+
+export function MakeMainButton({ caseId, threadId }: { caseId: number; threadId: number }) {
+  const router = useRouter();
+  const { pending, msg, run } = useRun();
+  return (
+    <span className="inline-flex flex-col gap-1">
+      <button className={ghost} disabled={pending} onClick={() => run(() => makeMainThread(caseId, threadId), () => router.refresh())} title="Make this the main thread; the current main thread becomes a sub thread">
+        {pending && <Loader2 className="size-4 animate-spin" />}Make main thread
+      </button>
+      <Msg m={msg} />
+    </span>
   );
 }
 

@@ -6,13 +6,12 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowUpRight, Eye, EyeOff, ExternalLink, Hash, Mail, Phone, Search, Timer } from "lucide-react";
 import { cn } from "@/core/ui/cn";
-import { fmtWhen } from "../format";
+import { fmtWhen, slackLink } from "../format";
 import { makeMatcher } from "../search";
 import type { CaseRow } from "../queries";
 import { PRIORITIES, PRIORITY_CLASS } from "./CaseForms";
 
 const chip = "rounded-full px-2.5 py-1 text-[11px] font-semibold";
-const slackLink = (t: { channelId: string; threadTs: string }) => `https://slack.com/app_redirect?channel=${t.channelId}&message_ts=${t.threadTs}`;
 
 export function CasesBoard({ cases }: { cases: CaseRow[] }) {
   const [q, setQ] = useState("");
@@ -57,7 +56,7 @@ export function CasesBoard({ cases }: { cases: CaseRow[] }) {
               {c.ticketUrl && (
                 <a href={c.ticketUrl} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-600 px-3 text-[13px] font-semibold text-on-brand hover:opacity-90"><ExternalLink className="size-4" />Open Robylon ticket</a>
               )}
-              <a href={slackLink(c.threads[0])} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line px-3 text-[13px] font-semibold text-ink-2 hover:bg-sunken"><ArrowUpRight className="size-4" />Open Slack thread</a>
+              <a href={slackLink(c.threads[0])} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line px-3 text-[13px] font-semibold text-ink-2 hover:bg-sunken"><ArrowUpRight className="size-4" />Open in Slack</a>
             </div>
           </li>
         ))}

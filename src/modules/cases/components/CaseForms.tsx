@@ -131,7 +131,7 @@ export function TicketLinkForm({ caseId, url }: { caseId: number; url: string | 
 }
 
 /** The latest saved summary, always shown, with the Run button and a quiet hint when new messages have arrived since. */
-export function SummaryPanel({ caseId, summary }: { caseId: number; summary: { happened: string; pending: string[]; at: string; by: string | null; newMessages: number } | null }) {
+export function SummaryPanel({ caseId, summary }: { caseId: number; summary: { happened: string; rootCause: string | null; pending: string[]; unanswered: string[]; at: string; by: string | null; newMessages: number } | null }) {
   const router = useRouter();
   const { pending, msg, run } = useRun();
   const n = summary?.newMessages ?? 0;
@@ -144,6 +144,16 @@ export function SummaryPanel({ caseId, summary }: { caseId: number; summary: { h
       {summary ? (
         <>
           <p className="text-sm leading-relaxed">{summary.happened}</p>
+          <div>
+            <p className="text-xs font-semibold text-ink-3">Root cause</p>
+            <p className="text-sm">{summary.rootCause ?? <span className="text-ink-3">Not identified yet</span>}</p>
+          </div>
+          {summary.unanswered.length > 0 && (
+            <div className="rounded-xl border border-late bg-late-bg p-3 text-late">
+              <p className="text-xs font-semibold">Asked but not answered ({summary.unanswered.length})</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-[13px]">{summary.unanswered.map((q, i) => <li key={i}>{q}</li>)}</ul>
+            </div>
+          )}
           {summary.pending.length > 0 && (
             <div>
               <p className="text-xs font-semibold text-extra">Pending</p>

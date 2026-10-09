@@ -2,9 +2,10 @@
 // links, priority, the saved summary with its Run button, the threads, and the message log with each alert's status.
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, ArrowLeft, ArrowUpRight, ExternalLink, Hash, Mail, Phone, Timer } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ExternalLink, Hash, Mail, Phone, Timer } from "lucide-react";
 import { getCase } from "@/modules/cases/queries";
-import { fmtWhen, readable } from "@/modules/cases/format";
+import { fmtWhen, slackLink } from "@/modules/cases/format";
+import { MessageLog } from "@/modules/cases/components/MessageLog";
 import { AutoRefresh } from "@/modules/cases/components/AutoRefresh";
 import { AddThreadModal, CasePriority, HandledButton, RenameForm, StatusButton, SummaryPanel, TicketLinkForm } from "@/modules/cases/components/CaseForms";
 
@@ -45,13 +46,17 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
         <SummaryPanel caseId={c.id} summary={c.summary} />
 
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold">Threads</h2>
-          <ul className="space-y-1.5">
+          <h2 className="text-sm font-semibold">Threads ({c.threads.length})</h2>
+          <ul className="grid gap-3 md:grid-cols-2">
             {c.threads.map((t) => (
-              <li key={t.id}>
-                <a href={`https://slack.com/app_redirect?channel=${t.channelId}&message_ts=${t.threadTs}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[13px] text-brand-600 hover:underline">
-                  <Hash className="size-3.5" />{t.channelName ?? t.channelId} · added by {t.addedBy}<ArrowUpRight className="size-3.5" />
-                </a>
+              <li key={t.id} className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="rounded-full bg-ink px-2.5 py-1 font-semibold text-surface">{t.label}</span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-ink-2"><Hash className="size-3.5" />{t.channelName ?? t.channelId}</span>
+                  <span className="text-ink-3">{t.messages} message{t.messages === 1 ? "" : "s"} · added by {t.addedBy}</span>
+                </div>
+                {t.firstText && <p className="line-clamp-3 text-[13px] text-ink-2"><span className="font-semibold text-ink">{t.firstAuthor}</span>{t.firstAt ? ` · ${fmtWhen(t.firstAt)}` : ""}: {t.firstText}</p>}
+                <a href={slackLink(t)} target="_blank" rel="noopener noreferrer" className="mt-auto inline-flex h-10 w-fit items-center gap-2 rounded-xl border border-line-strong bg-canvas px-4 text-sm font-semibold hover:bg-sunken"><ExternalLink className="size-4" />Open in Slack</a>
               </li>
             ))}
           </ul>
@@ -65,24 +70,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
           </details>
         </section>
 
-        <section className="space-y-3 pb-6">
-          <h2 className="text-sm font-semibold">Message log</h2>
-          <ul className="divide-y divide-line rounded-2xl border border-line bg-surface">
-            {c.messages.map((m) => (
-              <li key={m.id} className="space-y-1 p-3">
-                <div className="flex flex-wrap items-center gap-x-2 text-xs text-ink-3">
-                  <span className="font-semibold text-ink">{m.author}</span><span>{fmtWhen(m.postedAt)}</span>
-                  {!m.live ? <span>earlier in thread</span>
-                    : m.alertStatus === "sent" ? <span>alert sent to TL channel</span>
-                    : m.alertStatus === "skipped" ? <span>no alert (not a VIP)</span>
-                    : m.alertStatus === "failed" ? <span className="font-semibold text-leave">alert failed: {m.alertError}</span>
-                    : <span>alert pending</span>}
-                </div>
-                <p className="whitespace-pre-wrap break-words text-sm">{readable(m.body)}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <MessageLog messages={c.messages} threads={c.threads} people={c.people} />
       </div>
     </>
   );

@@ -27,7 +27,7 @@
 
 | Name | Value |
 |---|---|
-| `SLACK_BOT_TOKEN` | Bot User OAuth Token (`xoxb-…`). Scopes: `channels:history`, `groups:history`, `channels:read`, `groups:read`, `chat:write`, `users:read`. Sensitive. |
+| `SLACK_BOT_TOKEN` | Bot User OAuth Token (`xoxb-…`). Scopes: `channels:history`, `groups:history`, `channels:read`, `groups:read`, `chat:write`, `users:read`, `usergroups:read` (names of @user-groups in messages). Sensitive. |
 | `SLACK_SIGNING_SECRET` | Slack app > Basic Information > Signing Secret. Sensitive. |
 | `SLACK_TL_CHANNEL_ID` | Id of the TL-only channel. The only channel the bot posts to; it never posts in the escalation channels. |
 | `PORTAL_BASE_URL` | The deployment's own URL, for links in the alerts, for example `https://wint-tls-portal-git-feature-escalated-cases.vercel.app`. |

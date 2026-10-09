@@ -63,7 +63,7 @@ export async function addThread(link: string, by: string, opts: { caseId: number
         `update cases set customer_mobile = coalesce(customer_mobile, $2), customer_email = coalesce(customer_email, $3), started_at = least(started_at, to_timestamp($4::double precision)) where id = $1`,
         [caseId, contacts.mobile, contacts.email, startedTs]);
     }
-    const th = await c.query("insert into case_threads (case_id, channel_id, channel_name, thread_ts, added_by) values ($1, $2, $3, $4, $5) on conflict (channel_id, thread_ts) do nothing returning id", [caseId, p.channel, channel, p.threadTs, by]);
+    const th = await c.query("insert into case_threads (case_id, channel_id, channel_name, thread_ts, added_by, slack_origin) values ($1, $2, $3, $4, $5, $6) on conflict (channel_id, thread_ts) do nothing returning id", [caseId, p.channel, channel, p.threadTs, by, p.origin]);
     if (!th.rowCount) { await c.query("rollback"); return { ok: false, error: "That thread is already tracked in a case." }; }
     for (const m of t.messages) await insertMsg(c, th.rows[0].id, m, m.user ? authors.get(m.user) ?? m.user : "Bot", false);
     await c.query("commit");

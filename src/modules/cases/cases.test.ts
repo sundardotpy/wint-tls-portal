@@ -18,8 +18,8 @@ describe("mask", () => {
 
 describe("slack", () => {
   it("parses links to the first message and to a reply", () => {
-    expect(parseThreadLink("https://wint.slack.com/archives/C0123ABCD/p1712345678901234")).toEqual({ channel: "C0123ABCD", threadTs: "1712345678.901234" });
-    expect(parseThreadLink("https://wint.slack.com/archives/C0123ABCD/p1712345999000100?thread_ts=1712345678.901234&cid=C0123ABCD")).toEqual({ channel: "C0123ABCD", threadTs: "1712345678.901234" });
+    expect(parseThreadLink("https://wint.slack.com/archives/C0123ABCD/p1712345678901234")).toEqual({ channel: "C0123ABCD", threadTs: "1712345678.901234", origin: "https://wint.slack.com" });
+    expect(parseThreadLink("https://wint.slack.com/archives/C0123ABCD/p1712345999000100?thread_ts=1712345678.901234&cid=C0123ABCD")).toEqual({ channel: "C0123ABCD", threadTs: "1712345678.901234", origin: "https://wint.slack.com" });
     expect(parseThreadLink("https://evil.com/archives/C0123ABCD/p1712345678901234")).toBeNull();
     expect(parseThreadLink("nope")).toBeNull();
   });
@@ -87,5 +87,23 @@ describe("cleanTitle", () => {
     const { fallbackTitle } = await import("./title");
     expect(fallbackTitle("\n*Raised by:* Asha\nCustomer stuck")).toBe("Raised by: Asha");
     expect(fallbackTitle("")).toBe("Untitled case");
+  });
+});
+
+describe("displayText and slackLink", () => {
+  it("turns mentions into names and unwraps links", async () => {
+    const { displayText, mentionIds } = await import("./format");
+    const raw = "<@U1ABC> <@U2DEF|fallback> ping <!subteam^S05UP0R3KJ5> and <!subteam^S9|@ops-team> <!channel> see <#C1|ops> <mailto:a@b.com|a@b.com> <https://x.y|doc> &amp; more";
+    expect(displayText(raw, { U1ABC: "Asha", S05UP0R3KJ5: "tl-group" })).toBe("@Asha @fallback ping @tl-group and @ops-team @channel see #ops a@b.com doc & more");
+    expect(displayText("<@UZZZ>", {})).toBe("@someone");
+    expect(displayText("<!subteam^S1>", {})).toBe("@group");
+    expect(mentionIds(raw)).toEqual(["U1ABC", "U2DEF", "S05UP0R3KJ5", "S9"]);
+  });
+  it("builds Slack links to a thread and to a reply", async () => {
+    const { slackLink } = await import("./format");
+    const t = { channelId: "C1", threadTs: "1712345678.901234", origin: "https://w.slack.com" };
+    expect(slackLink(t)).toBe("https://w.slack.com/archives/C1/p1712345678901234");
+    expect(slackLink(t, "1712345999.000100")).toBe("https://w.slack.com/archives/C1/p1712345999000100?thread_ts=1712345678.901234&cid=C1");
+    expect(slackLink({ ...t, origin: null })).toContain("slack.com/app_redirect?channel=C1");
   });
 });

@@ -12,12 +12,12 @@ export function verifySlack(body: string, timestamp: string | null, signature: s
 }
 
 /** Slack message link -> channel and the thread it belongs to. A link to a reply carries ?thread_ts=; a link to the first message does not. */
-export function parseThreadLink(link: string): { channel: string; threadTs: string } | null {
+export function parseThreadLink(link: string): { channel: string; threadTs: string; origin: string } | null {
   try {
     const u = new URL(link.trim());
     const m = u.pathname.match(/\/archives\/([A-Z0-9]+)\/p(\d{10})(\d{6})$/);
     if (!m || !/\.slack\.com$/.test(u.hostname)) return null;
-    return { channel: m[1], threadTs: u.searchParams.get("thread_ts") ?? `${m[2]}.${m[3]}` };
+    return { channel: m[1], threadTs: u.searchParams.get("thread_ts") ?? `${m[2]}.${m[3]}`, origin: u.origin };
   } catch {
     return null;
   }
@@ -85,6 +85,14 @@ export const cachedName = (id: string) => names.get(id) ?? "someone";
 export async function channelName(channel: string): Promise<string | null> {
   const r = await getCall("conversations.info", { channel });
   return r.ok ? ((r.channel as { name?: string }).name ?? null) : null;
+}
+
+/** User groups (@handle) by id. Needs the usergroups:read scope; without it the map is empty and a group shows as "@group". */
+export async function groupHandles(): Promise<Map<string, string>> {
+  const r = await getCall("usergroups.list", {});
+  const out = new Map<string, string>();
+  for (const g of (r.usergroups as { id: string; handle?: string; name?: string }[]) ?? []) out.set(g.id, g.handle || g.name || "group");
+  return out;
 }
 
 export async function permalink(channel: string, ts: string): Promise<string | null> {

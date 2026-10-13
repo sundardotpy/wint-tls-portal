@@ -8,6 +8,7 @@ import { TopNav } from "@/core/shell/TopNav";
 import { MobileBrand } from "@/core/shell/MobileBrand";
 import { LazySettings } from "@/core/shell/LazySettings";
 import { listUserKeys } from "@/core/ai-keys";
+import { connectionInfo } from "@/modules/robylon/connection";
 import { MobileTabBar } from "@/core/shell/MobileTabBar";
 import { SlotNotifier } from "@/core/shell/SlotNotifier";
 import { CaseNotifier } from "@/modules/cases/components/CaseNotifier";
@@ -22,6 +23,7 @@ export default async function PortalLayout({ children }: { children: React.React
   const r = await db.execute(sql`select avatar_url as "avatarUrl" from people where name = ${session.name}`);
   const avatarUrl = (r.rows[0]?.avatarUrl as string | undefined) ?? null;
   const keys = await listUserKeys(session.name);
+  const robylon = await connectionInfo(session.name);
   const hidden = parseHidden((await cookies()).get(HIDDEN_TABS_COOKIE)?.value);
   const today = todayIST();
   const slots = (await getPublished(today)).map((s) => ({ name: s.name, avatarUrl: s.avatarUrl, start: s.start, end: s.end }));
@@ -30,7 +32,7 @@ export default async function PortalLayout({ children }: { children: React.React
       <SlotNotifier slots={slots} now={{ today, minute: nowMinutesIST() }} user={session.name} />
       <CaseNotifier />
       <TopNav user={session.name} avatarUrl={avatarUrl} hidden={hidden} />
-      <LazySettings user={session.name} keys={keys} />
+      <LazySettings user={session.name} keys={keys} robylon={robylon} />
       <MobileBrand />
       <main className="mx-auto min-w-0 max-w-[1440px] pb-28 md:pb-10">{children}</main>
       <MobileTabBar hidden={hidden} />

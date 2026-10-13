@@ -15,6 +15,7 @@ Internal portal for Wint Wealth's CX team leads. One place for the daily roster,
 | Current CX | `/people` | The people on the CX floor: add, edit, turn off. |
 | Analytics | `/leave-analytics` | Leave and late patterns, balances, TL views, and an AI write-up that uses your own Ollama key. |
 | Escalated | `/cases` | Escalated customer cases tracked from Slack threads. See below. |
+| Robylon | `/robylon` | Live Robylon tickets (chat and email, not closed) by status, owner and age. Pinned for everyone. Needs a one-time `node scripts/robylon-mcp.mjs login`. Code: `src/modules/robylon/`. |
 
 Roster and TL Slots are always on. Everyone can hide the other tabs in Settings > Tabs.
 
@@ -83,7 +84,7 @@ scripts/              seed_from_sheet.py, build_tools_migration.py, check_slack_
 src/app/              routes: (portal) pages, (public) read-only roster, login, api (roster-sync, slack, cases feed)
 src/core/             db, auth, dates (IST), channels, AI keys, app shell (nav, settings, notifiers), UI pieces
 src/modules/          one folder per module; registry.ts drives the nav
-  roster/ slots/ sql/ tools/ people/ leave-analytics/ cases/
+  roster/ slots/ sql/ tools/ people/ leave-analytics/ cases/ robylon/
 ```
 
 Every source file starts with a comment saying what it is. Read that first.

@@ -7,3 +7,4 @@ db/seed/*.xlsx
 icons-to-convert
 assets
 docs
+.robylon-token.json

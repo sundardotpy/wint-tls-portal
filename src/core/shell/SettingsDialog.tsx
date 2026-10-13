@@ -1,20 +1,21 @@
 "use client";
 // The settings dialog: Account, Preferences (slot alerts), Tabs (hide nav items), VIPs (Slack ids whose case replies
-// alert) and API Keys (your own Ollama key).
+// alert), API Keys (your own Ollama key) and Robylon (your own Robylon sign-in, used when you press Sync now).
 
 import { useEffect, useState, useTransition } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useRouter } from "next/navigation";
-import { Bell, ExternalLink, HelpCircle, KeyRound, PanelTop, Plus, Star, SlidersHorizontal, Trash2, UserRound, X } from "lucide-react";
+import { Bell, ExternalLink, HelpCircle, KeyRound, PanelTop, Plug, Plus, Star, SlidersHorizontal, Trash2, UserRound, X } from "lucide-react";
 import { HIDDEN_TABS_COOKIE, MODULES, parseHidden } from "@/modules/registry";
 import { MODULE_ICON } from "./icons";
 import { addVip, listVips, removeVip, type Vip } from "@/modules/cases/actions";
 import { cn } from "../ui/cn";
 import { logout } from "@/app/login/actions";
 import { removeAiKey, saveAiKey } from "../ai-keys-actions";
+import { disconnectRobylon } from "@/modules/robylon/actions";
 import { Select } from "../ui/Select";
 import { useNotify } from "./SlotNotifier";
-import { OPEN_SETTINGS, type Section, type SettingsKey } from "./settings-events";
+import { OPEN_SETTINGS, type RobylonConn, type Section, type SettingsKey } from "./settings-events";
 
 const PROVIDERS = [{ id: "ollama", label: "Ollama", kind: "LLM" }];
 const NAV: { id: Section; label: string; icon: typeof UserRound; group: string }[] = [
@@ -23,10 +24,11 @@ const NAV: { id: Section; label: string; icon: typeof UserRound; group: string }
   { id: "tabs", label: "Tabs", icon: PanelTop, group: "Workflow" },
   { id: "vips", label: "VIPs", icon: Star, group: "Workflow" },
   { id: "keys", label: "API Keys (BYOK)", icon: KeyRound, group: "Connections" },
+  { id: "robylon", label: "Robylon", icon: Plug, group: "Connections" },
 ];
 
 /** Settings in a dialog. Opened from the avatar menu, or from anywhere with openSettings(). */
-export function SettingsDialog({ user, keys, initial }: { user: string; keys: SettingsKey[]; initial?: { section: Section; addKey: boolean } }) {
+export function SettingsDialog({ user, keys, robylon, initial }: { user: string; keys: SettingsKey[]; robylon: RobylonConn; initial?: { section: Section; addKey: boolean } }) {
   const [open, setOpen] = useState(Boolean(initial));
   const [section, setSection] = useState<Section>(initial?.section ?? "account");
   const [adding, setAdding] = useState(Boolean(initial?.addKey));
@@ -215,6 +217,25 @@ export function SettingsDialog({ user, keys, initial }: { user: string; keys: Se
                     <button type="button" onClick={() => remove(k.provider)} disabled={pending} aria-label={`Remove ${k.provider} key`} className="flex items-center gap-1.5 rounded-[12px] border border-line px-3 py-2 text-[13px] text-ink-2 hover:bg-sunken"><Trash2 className="size-4" />Remove</button>
                   </div>
                 ))}
+              </>
+            )}
+
+            {section === "robylon" && (
+              <>
+                <header className="md:pr-12">
+                  <h2 className="text-[20px] font-semibold tracking-tight md:text-[26px]"><span className="hidden text-ink-3 md:inline">Connections / </span>Robylon</h2>
+                  <p className="mt-1 text-[13px] text-ink-2">Robylon has no API key, so each person signs in with their own Robylon account (Admin or Super-admin). When you press Sync now on the Robylon page, the portal pulls the tickets with your login, so nobody&apos;s account is used up by everyone else. The sign-in is stored encrypted and read-only.</p>
+                </header>
+                <div className="flex items-center gap-4 rounded-[20px] border border-line bg-surface p-4 md:rounded-[22px] md:p-5">
+                  <span className="flex size-10 items-center justify-center rounded-[12px] bg-sunken"><Plug className="size-[18px]" strokeWidth={1.6} /></span>
+                  <div className="mr-auto min-w-0">
+                    <p className="font-semibold">{robylon ? "Connected" : "Not connected"}</p>
+                    <p className="text-[13px] text-ink-2">{robylon ? `${user}'s Robylon login · connected ${new Date(robylon.connectedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}` : "Sign in to Robylon to sync tickets with your account."}</p>
+                  </div>
+                  <a href="/api/robylon/connect" className="rounded-[12px] bg-ink px-4 py-2 text-[13px] font-semibold text-surface">{robylon ? "Reconnect" : "Connect Robylon"}</a>
+                  {robylon && <button type="button" onClick={() => start(async () => { await disconnectRobylon(); router.refresh(); })} disabled={pending} className="flex items-center gap-1.5 rounded-[12px] border border-line px-3 py-2 text-[13px] text-ink-2 hover:bg-sunken"><Trash2 className="size-4" />Disconnect</button>}
+                </div>
+                <p className="text-[12px] text-ink-3">On the Robylon sign-in page, tick the workspace to include and press Connect. If the sign-in stops working, press Reconnect.</p>
               </>
             )}
           </section>

@@ -13,6 +13,7 @@ Migrations are plain SQL with dbmate markers (`-- migrate:up` / `-- migrate:down
 | tools | `tool_collections`, `tools` |
 | sql | `sql_templates` (templates with `{{placeholders}}`; the portal only builds SQL, it never runs it against the Wint database) |
 | cases | `cases` (priority, customer mobile and email found in the thread, saved last summary, `acked_at` for the Action needed flag), `case_threads` (Slack thread plus channel name), `case_messages` (every reply, with the alert log), `case_vips` (Slack user ids whose replies alert) |
+| robylon | `robylon_tickets` (open-ticket metadata copied from the Robylon MCP server, `is_open` false once it leaves the open set), `robylon_sync_runs` (one row per pull, with the error if it failed) |
 
 Adding a module (Team Management, Leave Analytics, SQL Repo, API Repo, 1:1s):
 - Prefix new tables with the module name (`sqlrepo_queries`, `oneonone_notes`), except where the name is already unambiguous.

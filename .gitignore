@@ -35,3 +35,6 @@ db/seed/local/
 AGENTS.md
 CLAUDE.md
 graphify-out/
+
+# Robylon MCP OAuth tokens (scripts/robylon-mcp.mjs login)
+.robylon-token.json

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { shortDate } from "@/core/dates";
-import { cn } from "@/core/ui/cn";
+import { NavSegmented } from "@/core/ui/Segmented";
 import { Select } from "@/core/ui/Select";
 import { ALL, LEVELS, REQUEST_STATUSES, REQUEST_TYPES, SHIFTS, STATUSES, presets, toQuery, type Filters } from "../filters";
 
@@ -49,11 +49,11 @@ function Form({ view, filters, today, bounds, teams, people, hidePeriod }: Props
         <>
           <div className="col-span-2 flex flex-col gap-1">
             <span className={label}>Period</span>
-            <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 md:flex-wrap md:overflow-visible">
-              {list.map((p) => (
-                <Link key={p.key} href={`/leave-analytics/leave?${toQuery({ ...filters, from: p.from, to: p.to }, bounds, { view })}`} aria-current={active === p.key ? "true" : undefined}
-                  className={cn("shrink-0 rounded-full px-3 py-2 text-[13px] transition-colors", active === p.key ? "bg-ink font-semibold text-surface" : "border border-line text-ink-2 hover:bg-sunken")}>{p.label}</Link>
-              ))}
+            <div className="no-scrollbar -mx-1 overflow-x-auto px-1">
+              <NavSegmented label="Period" value={active ?? "custom"}
+                items={[...list.map((p) => ({ value: p.key, label: p.label, href: `/leave-analytics/leave?${toQuery({ ...filters, from: p.from, to: p.to }, bounds, { view })}` })),
+                  // Dates typed by hand match no preset: show that, and keep the current page if it is tapped.
+                  ...(active ? [] : [{ value: "custom", label: "Custom", href: `/leave-analytics/leave?${toQuery(filters, bounds, { view })}` }])]} />
             </div>
           </div>
           <label className="flex min-w-0 flex-col gap-1"><span className={label}>From</span><input type="date" name="from" defaultValue={filters.from} min={bounds.first} max={bounds.last} className={field} /></label>

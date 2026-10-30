@@ -1,14 +1,12 @@
 // Route /leave-analytics/leave: reads the filters and the selected view from the URL, loads the data (loadAnalytics, loadTl)
 // and renders the matching analytics view.
-import Link from "next/link";
 import { dayParts, shortDate } from "@/core/dates";
-import { cn } from "@/core/ui/cn";
+import { NavSegmented } from "@/core/ui/Segmented";
 import { getUserKey } from "@/core/ai-keys";
 import { requireSession } from "@/core/auth";
 import { toQuery } from "@/modules/leave-analytics/filters";
 import { loadTl } from "@/modules/leave-analytics/tl-data";
 import { LazyAi } from "@/modules/leave-analytics/components/LazyAi";
-import { AnalyticsPicker } from "@/modules/leave-analytics/components/AnalyticsPicker";
 import { FilterBar } from "@/modules/leave-analytics/components/FilterBar";
 import { BalancesView, CalendarView, QualityFooter, SameDayView, SlackView, SnapshotView } from "@/modules/leave-analytics/components/Tl";
 
@@ -44,7 +42,6 @@ export default async function LeaveAnalyticsPage({ searchParams }: { searchParam
 
   return (
     <div className="px-5 pb-10 md:px-8">
-      <div className="pt-4 md:pt-5"><AnalyticsPicker current="leave" /></div>
       <header className="flex flex-wrap items-end gap-x-6 gap-y-2 pb-5">
         <div className="mr-auto">
           <h1 className="display text-[48px] md:text-[44px]">Leave analytics</h1>
@@ -54,14 +51,10 @@ export default async function LeaveAnalyticsPage({ searchParams }: { searchParam
         </div>
       </header>
 
-      <nav aria-label="Analytics views" className="no-scrollbar -mx-5 mb-5 flex gap-2 overflow-x-auto px-5 md:mx-0 md:px-0">
-        {VIEWS.map((v) => (
-          <Link key={v.key} href={`/leave-analytics/leave?${toQuery(f, a.bounds, { view: v.key })}`} aria-current={v.key === view ? "page" : undefined}
-            className={cn("shrink-0 rounded-full px-4 py-2 text-sm transition-all duration-150 active:scale-[0.97]", v.key === view ? "bg-ink font-semibold text-surface" : "border border-line bg-surface font-medium text-ink-2 hover:bg-sunken")}>
-            {v.label}
-          </Link>
-        ))}
-      </nav>
+      <div className="no-scrollbar -mx-5 mb-5 overflow-x-auto px-5 md:mx-0 md:px-0">
+        <NavSegmented label="Analytics views" value={view}
+          items={VIEWS.map((v) => ({ value: v.key, label: v.label, href: `/leave-analytics/leave?${toQuery(f, a.bounds, { view: v.key })}` }))} />
+      </div>
 
       <FilterBar view={view} filters={f} today={a.today} bounds={a.bounds} teams={a.options.teams} people={a.options.people} hidePeriod={view === "balances"} />
 

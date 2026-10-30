@@ -1,11 +1,10 @@
 "use client";
 // The editable roster: view switch, filters, search and the override panel.
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AlertTriangle, CalendarDays, LayoutGrid, List, Search } from "lucide-react";
-import { cn } from "@/core/ui/cn";
-import { SlideTrack } from "@/core/ui/SlideTrack";
+import JellyRadio from "@/core/ui/JellyRadio";
+import { NavSegmented } from "@/core/ui/Segmented";
 import { Board } from "./Board";
 import { Table } from "./Table";
 import { Week } from "./Week";
@@ -85,22 +84,13 @@ export function RosterView({ date, today, view, user, rows, prevRows, prevDate, 
       )}
 
       <div className="flex flex-wrap items-center gap-2 md:gap-3">
-        <SlideTrack active={view} className="flex gap-0.5 rounded-[10px] bg-sunken p-[3px]" role="tablist" aria-label="View">
-          {([["board", "Board", LayoutGrid], ["table", "Table", List], ["week", "Week", CalendarDays]] as const).map(([v, l, Icon]) => (
-            <Link key={v} data-key={v} href={href(v)} role="tab" aria-selected={view === v}
-              className={cn("relative z-10 flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] transition-colors active:scale-[0.98]", view === v ? "font-semibold" : "font-medium text-ink-2 hover:text-ink")}>
-              <Icon className={cn("size-4", view === v ? "text-brand-600" : "text-ink-3")} />{l}
-            </Link>
-          ))}
-        </SlideTrack>
-        <div className="no-scrollbar -mx-4 order-last flex w-[calc(100%+2rem)] gap-2 overflow-x-auto px-4 md:order-none md:mx-0 md:w-auto md:px-0">
-          {FILTERS.map((f) => (
-            <button key={f.k} onClick={() => setFilter(f.k)} aria-pressed={filter === f.k}
-              className={cn("min-h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium",
-                filter === f.k ? "bg-brand-600 text-on-brand" : "border border-line bg-surface text-ink-2")}>
-              {f.l}
-            </button>
-          ))}
+        <NavSegmented label="View" square value={view}
+          items={([["board", "Board", LayoutGrid], ["table", "Table", List], ["week", "Week", CalendarDays]] as const).map(([v, l, Icon]) => ({ value: v, label: l, icon: <Icon className="size-4" />, href: href(v) }))} />
+        {/* px-6 gives the swelling chips room inside the scroll box; the group's own negative margin keeps them lined up with the page. */}
+        <div className="no-scrollbar -mx-6 order-last w-[calc(100%+3rem)] overflow-x-auto px-6 md:order-none md:w-auto">
+          <JellyRadio ariaLabel="Filter the roster" className="jelly-radio--portal" items={FILTERS.map((f) => ({ value: f.k, label: f.l }))} value={filter} onChange={(v) => setFilter(v as Filter)}
+            chipColor="var(--bg-surface)" textColor="var(--text-2)" activeColor="var(--brand-600)" activeTextColor="var(--on-brand)"
+            size="md" gap={8} radius={18} swell={0.15} barge={6} shrink={0.05} jelly={1.3} bounce={0.2} stagger={22} stiffness={580} />
         </div>
         <label className="ml-auto flex min-h-10 w-full items-center gap-2 rounded-[10px] border border-line bg-surface px-3 sm:w-60">
           <Search className="size-4 text-ink-3" />

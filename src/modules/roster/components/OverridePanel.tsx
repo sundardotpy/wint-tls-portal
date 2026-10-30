@@ -9,23 +9,14 @@ import { shortDate } from "@/core/dates";
 import { Tag } from "@/core/ui/Tag";
 import { Button } from "@/core/ui/Button";
 import { cn } from "@/core/ui/cn";
-import { SlideTrack } from "@/core/ui/SlideTrack";
+import { Segmented } from "@/core/ui/Segmented";
 import { saveOverride } from "../actions";
 import type { RosterRow } from "../types";
 
 const EDITABLE_STATUSES: Status[] = ["working", "half_day", "extra_day", "leave", "week_off", "sabbatical", "maternity"];
 
-function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { v: T; l: string }[]; onChange: (v: T) => void; label: string }) {
-  return (
-    <SlideTrack active={value} role="radiogroup" aria-label={label} className="flex gap-0.5 rounded-[10px] bg-sunken p-[3px]">
-      {options.map((o) => (
-        <button key={o.v} data-key={o.v} type="button" role="radio" aria-checked={value === o.v} onClick={() => onChange(o.v)}
-          className={cn("relative z-10 min-h-9 flex-1 rounded-lg px-2 text-[13px] transition-colors active:scale-[0.98]", value === o.v ? "font-semibold" : "font-medium text-ink-2 hover:text-ink")}>
-          {o.l}
-        </button>
-      ))}
-    </SlideTrack>
-  );
+function Choice<T extends string>({ value, options, onChange, label }: { value: T; options: { v: T; l: string }[]; onChange: (v: T) => void; label: string }) {
+  return <Segmented fill square label={label} value={value} onChange={(v) => onChange(v as T)} items={options.map((o) => ({ value: o.v, label: o.l }))} />;
 }
 
 export function OverridePanel({ row, onClose }: { row: RosterRow | null; onClose: () => void }) {
@@ -111,7 +102,7 @@ export function OverridePanel({ row, onClose }: { row: RosterRow | null; onClose
                 {status === "half_day" && (
                   <div className="flex flex-col gap-2">
                     <span className="text-xs font-semibold text-ink-2">Available in</span>
-                    <Segmented label="Available half" value={half} onChange={setHalf}
+                    <Choice label="Available half" value={half} onChange={setHalf}
                       options={[{ v: "first_half", l: "1st half" }, { v: "second_half", l: "2nd half" }, { v: "full", l: "Not sure" }]} />
                   </div>
                 )}
@@ -143,7 +134,7 @@ export function OverridePanel({ row, onClose }: { row: RosterRow | null; onClose
 
                 <div className="flex flex-col gap-2">
                   <span className="text-xs font-semibold text-ink-2">Shift</span>
-                  <Segmented label="Shift" value={shift} onChange={setShift}
+                  <Choice label="Shift" value={shift} onChange={setShift}
                     options={[{ v: "standard", l: "10 AM to 7 PM" }, { v: "12_to_9", l: "12 PM to 9 PM" }]} />
                 </div>
 

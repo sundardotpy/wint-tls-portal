@@ -4,6 +4,7 @@
 import { useMemo, useState } from "react";
 import { ArrowUpRight, BookOpen, Folder, Globe, Link2Off, Search } from "lucide-react";
 import { cn } from "@/core/ui/cn";
+import { Segmented } from "@/core/ui/Segmented";
 import type { Tool, ToolCollection, ToolKind } from "../types";
 
 const KIND_LABEL: Record<ToolKind, string> = { website: "Website", sheet: "Google Sheet", doc: "Google Doc", drive: "Google Drive" };
@@ -74,18 +75,10 @@ export function ToolsView({ collections }: { collections: ToolCollection[] }) {
             />
           </label>
         </div>
-        <div role="tablist" aria-label="Collections" className="flex flex-wrap gap-2">
-          {[{ id: "all" as const, name: "All tools", n: total }, ...collections.map((c) => ({ id: c.id, name: c.name, n: c.tools.length }))].map((c) => (
-            <button
-              key={c.id} role="tab" aria-selected={active === c.id} onClick={() => setActive(c.id)}
-              className={cn(
-                "min-h-9 rounded-full border px-3.5 text-[13px] font-medium transition-colors",
-                active === c.id ? "border-brand-600 bg-brand-50 font-semibold text-brand-700" : "border-line bg-surface text-ink-2 hover:bg-sunken",
-              )}
-            >
-              {c.name} <span className="ml-1 text-[11px] text-ink-3">{c.n}</span>
-            </button>
-          ))}
+        <div className="no-scrollbar overflow-x-auto">
+          <Segmented label="Collections" value={String(active)} onChange={(v) => setActive(v === "all" ? "all" : Number(v))}
+            items={[{ id: "all" as const, name: "All tools", n: total }, ...collections.map((c) => ({ id: c.id, name: c.name, n: c.tools.length }))]
+              .map((c) => ({ value: String(c.id), label: <>{c.name}<span className="text-[11px] opacity-60">{c.n}</span></> }))} />
         </div>
       </section>
 

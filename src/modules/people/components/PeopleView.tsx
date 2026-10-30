@@ -10,7 +10,7 @@ import { LevelTag, Tag } from "@/core/ui/Tag";
 import { cn } from "@/core/ui/cn";
 import { addPerson, disablePerson, editPerson, enablePerson, setTrained, type ActionResult } from "../actions";
 import { Select } from "@/core/ui/Select";
-import { SlideTrack } from "@/core/ui/SlideTrack";
+import { Segmented } from "@/core/ui/Segmented";
 import { DEPARTMENTS, LEVELS, TEAM_NAME, TRAINED_TASKS, type PersonRow, type TrainedTask } from "../types";
 import { CHANNEL_SHORT } from "@/core/channels";
 import { disableBlocker } from "../validate";
@@ -82,12 +82,7 @@ export function PeopleView({ people, today }: { people: PersonRow[]; today: stri
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <SlideTrack active={mode} pill="rounded-full" className="flex gap-1 rounded-full bg-sunken p-1" role="tablist">
-          {([["team", "Team"], ["trained", "Tasks Trained"]] as const).map(([k, l]) => (
-            <button key={k} data-key={k} role="tab" aria-selected={mode === k} onClick={() => setMode(k)}
-              className={cn("relative z-10 rounded-full px-4 py-1.5 text-sm transition-colors active:scale-[0.98]", mode === k ? "font-semibold" : "font-medium text-ink-2 hover:text-ink")}>{l}</button>
-          ))}
-        </SlideTrack>
+        <Segmented label="Current CX view" value={mode} onChange={(v) => setMode(v as "team" | "trained")} items={[{ value: "team", label: "Team" }, { value: "trained", label: "Tasks Trained" }]} />
         {mode === "team" && (
           <Select aria-label="Show" size="sm" value={tab} onChange={(v) => setTab(v as "active" | "inactive")} className="w-44"
             options={[{ value: "active", label: `Active · ${active.length}` }, { value: "inactive", label: `Inactive · ${inactive.length}` }]} />

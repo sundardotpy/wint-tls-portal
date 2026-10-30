@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildDay } from "./apply";
-import { matchPerson, type PersonRef } from "./parse";
+import { matchPerson, parseCell, type PersonRef } from "./parse";
 import { dayHash, hexToFill, parseSheet, parseSheetDate, type SheetCell } from "./sheet";
 
 /** Turns rows of text (columns A to O) into the cells the Apps Script sends. "text@#ff0000" sets a background. */
@@ -99,6 +99,26 @@ describe("New Team table", () => {
   });
   it("is not read as people of the last week", () => {
     expect(withTable.days.some((d) => d.rows.some((r) => r.n === "New Team"))).toBe(false);
+  });
+});
+
+describe("November layout", () => {
+  const nov = parseSheet(toCells([
+    ["Week 1"], ["02/11/2026", "03/11/2026", "04/11/2026", "05/11/2026", "06/11/2026", "07/11/2026", "08/11/2026"],
+    ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], ["Harsh", "Harsh", "Harsh", "Harsh", "Harsh"], [],
+    ["Week 2"], ["09/11/2026", "10/11/2026", "11/11/2026", "12/11/2026", "13/11/2026", "14/11/2026", "15/11/2026"],
+    ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], ["Harsh", "Harsh", "Harsh", "Harsh", "Harsh"], [],
+    ["TLs 12-9 Sequence", "G-1"], ["Sundar", "Sahana - L2"],
+  ]));
+  it("does not read Week labels or the tables under the last week as people", () => {
+    for (const d of nov.days) expect(d.rows.map((r) => r.n)).toEqual(["Harsh"]);
+  });
+});
+
+describe("level tags", () => {
+  it("does not read L2 as late", () => {
+    expect(parseCell("Sahana - L2  (12-9)", undefined, "ir", "Sahana").isLate).toBe(false);
+    expect(parseCell("Priti - L", undefined, "ir", "Priti").isLate).toBe(true);
   });
 });
 

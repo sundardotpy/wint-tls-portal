@@ -53,7 +53,7 @@ export function parseCell(text: string | null | undefined, fill: Fill, team: Tea
   if (status !== "half_day") availability = "full"; // the database only allows a half on half days
 
   const rest = norm(t).startsWith(norm(spelling)) ? t.slice(spelling.replace(/\s+/g, " ").trim().length) : t;
-  const toks = rest.replace(/\(12-9\)|avl in (1st|2nd|first|second) half/gi, " ").match(/[A-Za-z]+/g) ?? [];
+  const toks = rest.replace(/\(12-9\)|\bL\d\b|avl in (1st|2nd|first|second) half/gi, " ").match(/[A-Za-z]+/g) ?? [];
   const isLate = toks.some((x) => x === "L" || x === "EL");
 
   const channels = new Set<Channel>();

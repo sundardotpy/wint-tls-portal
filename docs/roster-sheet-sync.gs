@@ -14,7 +14,7 @@
  *   every day 9:45    send the roster to the portal, replacing the days in the app with the sheet (DAILY_FORCE)
  */
 const SHEET_NAME = 'Roster CX Team';
-const LAST_COLUMN = 15;        // A to O: this month and last month side by side
+const LAST_COLUMN = 24;        // A to X: this month and last month side by side, with room for a month inserted at the left
 const WHITE = '#ffffff';
 const TIME_ZONE = 'Asia/Kolkata';
 const DAILY_FORCE = true;      // true: the 9:45 run overwrites TL changes made in the app for those days. false: it only sends what changed.

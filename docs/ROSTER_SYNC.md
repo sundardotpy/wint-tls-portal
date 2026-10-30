@@ -97,7 +97,7 @@ Add the person to `people`, or add the spelling to their `aliases` (a migration,
 
 # Option B: Google Apps Script (no Claude routine, no connector)
 
-A script inside the roster spreadsheet sends columns **A to O** of "Roster CX Team" (text and background colour of every cell with text) to `POST /api/roster-sync/sheet`. The portal finds the weeks, reads the cells with the same rules as above, and writes the days. The script runs on timed triggers (below) and sends nothing when the sheet has not changed.
+A script inside the roster spreadsheet sends columns **A to X** of "Roster CX Team" (text and background colour of every cell with text) to `POST /api/roster-sync/sheet`. The portal finds the weeks, reads the cells with the same rules as above, and writes the days. The script runs on timed triggers (below) and sends nothing when the sheet has not changed.
 
 ```
 Apps Script (hourly, daily 9:45)  ──POST cells + token──▶  /api/roster-sync/sheet  ──▶  Neon

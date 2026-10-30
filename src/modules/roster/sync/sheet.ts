@@ -15,6 +15,7 @@ export type SheetDay = { date: string; rows: RowInput[] };
 export type Pod = { tl: string; members: string[] };
 
 const DATE = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/;
+const END_OF_WEEK = /^(week \d+|tls 12-9 sequence|new team|calling team)$/i; // labels and side tables around the weeks, never people
 const MIN_RUN = 5; // a header is at least 5 date cells side by side (a week is 7)
 
 export function parseSheetDate(s: string): string | null {
@@ -83,6 +84,7 @@ export function parseSheet(cells: SheetCell[]): { days: SheetDay[]; pods: Pod[];
       if (!filled.length) continue;
       if (filled.length >= 3 && filled.every((x) => /^\d+$/.test(x.v))) break; // headcount row: the block ends here
       const name = filled.find((x) => x.v !== "-")?.v;
+      if (name && END_OF_WEEK.test(name)) break;
       if (!name) continue;
       b.cols.forEach((c, i) => {
         const cell = texts[i];

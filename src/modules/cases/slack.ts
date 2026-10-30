@@ -37,7 +37,8 @@ export function plainText(text: string, name: (id: string) => string): string {
 type SlackRes = { ok: boolean; error?: string; [k: string]: unknown };
 
 async function call(method: string, params: Record<string, string>, post = false): Promise<SlackRes> {
-  const token = process.env.SLACK_BOT_TOKEN;
+  const { getSetting } = await import("@/core/config"); // loaded here: the pure helpers above are also tested, where server-only modules cannot load
+  const token = await getSetting("SLACK_BOT_TOKEN");
   if (!token) return { ok: false, error: "SLACK_BOT_TOKEN is not set" };
   try {
     const res = await fetch(`https://slack.com/api/${method}`, post
@@ -102,7 +103,8 @@ export async function permalink(channel: string, ts: string): Promise<string | n
 
 /** The only place the bot writes to Slack. */
 export async function postToTlChannel(text: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  const channel = process.env.SLACK_TL_CHANNEL_ID;
+  const { getSetting } = await import("@/core/config");
+  const channel = await getSetting("SLACK_TL_CHANNEL_ID");
   if (!channel) return { ok: false, error: "SLACK_TL_CHANNEL_ID is not set" };
   const r = await call("chat.postMessage", { channel, text, unfurl_links: "false", unfurl_media: "false" } as Record<string, string>, true);
   return r.ok ? { ok: true } : { ok: false, error: r.error ?? "unknown_error" };

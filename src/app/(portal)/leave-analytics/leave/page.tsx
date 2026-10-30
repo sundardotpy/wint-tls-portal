@@ -2,7 +2,7 @@
 // and renders the matching analytics view.
 import { dayParts, shortDate } from "@/core/dates";
 import { NavSegmented } from "@/core/ui/Segmented";
-import { getUserKey } from "@/core/ai-keys";
+import { ollamaKeyFor } from "@/core/ollama-key";
 import { requireSession } from "@/core/auth";
 import { toQuery } from "@/modules/leave-analytics/filters";
 import { loadTl } from "@/modules/leave-analytics/tl-data";
@@ -36,7 +36,7 @@ export default async function LeaveAnalyticsPage({ searchParams }: { searchParam
   const view: View = VIEWS.some((v) => v.key === sp.view) ? (sp.view as View) : "snapshot";
   const session = await requireSession();
   const a = await loadTl(sp, session.name);
-  const hasKey = view === "ai" ? Boolean(await getUserKey(session.name, "ollama")) : false;
+  const hasKey = view === "ai" ? Boolean(await ollamaKeyFor(session.name)) : false;
   const f = a.filters;
   const scopeLabel = [`${shortDate(f.from)} to ${shortDate(f.to)}`, a.scopeLabel].join(" · ");
 

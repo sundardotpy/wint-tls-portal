@@ -62,10 +62,11 @@ export type AiResult = z.infer<typeof Out>;
 
 const stripFence = (s: string) => s.trim().replace(/^```(?:json)?\s*/i, "").replace(/```$/, "").trim();
 
-export async function askOllama(payload: ReturnType<typeof buildPayload>, key: string | undefined): Promise<{ ok: true; result: AiResult; model: string } | { ok: false; error: string }> {
+/** `cfg` carries the host and model from the admin page; without it the environment variables are used. */
+export async function askOllama(payload: ReturnType<typeof buildPayload>, key: string | undefined, cfg?: { host?: string; model?: string }): Promise<{ ok: true; result: AiResult; model: string } | { ok: false; error: string }> {
   if (!key) return { ok: false, error: "No API key. Add your Ollama key in Settings." };
-  const host = (process.env.OLLAMA_HOST || "https://ollama.com").replace(/\/$/, "");
-  const model = process.env.OLLAMA_MODEL || "gpt-oss:120b";
+  const host = (cfg?.host || process.env.OLLAMA_HOST || "https://ollama.com").replace(/\/$/, "");
+  const model = cfg?.model || process.env.OLLAMA_MODEL || "gpt-oss:120b";
   let res: Response;
   try {
     res = await fetch(`${host}/api/chat`, {

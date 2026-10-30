@@ -4,13 +4,14 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSession } from "./auth";
+import { getSetting } from "./config";
 import { deleteUserKey, isProvider, saveUserKey } from "./ai-keys";
 
 export type KeyResult = { ok: true } | { ok: false; error: string };
 
 /** Asks the provider whether the key is accepted. Only a clear "no" blocks saving; a network blip does not. */
 async function keyRejected(key: string): Promise<boolean> {
-  const host = (process.env.OLLAMA_HOST || "https://ollama.com").replace(/\/$/, "");
+  const host = ((await getSetting("OLLAMA_HOST")) || "https://ollama.com").replace(/\/$/, "");
   try {
     const r = await fetch(`${host}/api/me`, { method: "POST", headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(8000) });
     return r.status === 401 || r.status === 403;

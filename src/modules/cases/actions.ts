@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { pool } from "@/core/db";
 import { requireSession } from "@/core/auth";
-import { getUserKey } from "@/core/ai-keys";
+import { ollamaKeyFor } from "@/core/ollama-key";
 import { addThread, type Priority } from "./store";
 import { userName } from "./slack";
 import { summarizeCase } from "./summarize";
@@ -108,7 +108,7 @@ export async function setCaseStatus(caseId: number, status: "open" | "closed"): 
 /** Sends the whole thread to the AI with the signed-in person's own Ollama key and saves the answer as the case's latest summary. */
 export async function runSummary(caseId: number): Promise<Res> {
   const s = await requireSession();
-  const key = await getUserKey(s.name, "ollama");
+  const key = await ollamaKeyFor(s.name);
   if (!key) return { ok: false, error: "Add your Ollama key in Settings (top right) first." };
   const r = await summarizeCase(caseId, key, s.name);
   revalidatePath(`/cases/${caseId}`); revalidatePath("/cases");

@@ -5,7 +5,8 @@
 import { z } from "zod";
 import { requireSession } from "@/core/auth";
 import { askOllama, buildPayload, type AiResult } from "./ai";
-import { getUserKey } from "@/core/ai-keys";
+import { getSetting } from "@/core/config";
+import { ollamaKeyFor } from "@/core/ollama-key";
 import { loadAnalytics } from "./data";
 
 export type RunResult =
@@ -20,10 +21,10 @@ export async function runAnalysis(scope: z.input<typeof Scope>): Promise<RunResu
   const parsed = Scope.safeParse(scope);
   if (!parsed.success) return { ok: false, error: "Those filters are not valid." };
   // The analysis runs only on the signed-in person's own key.
-  const key = await getUserKey(session.name, "ollama");
+  const key = await ollamaKeyFor(session.name);
   if (!key) return { ok: false, needsKey: true, error: "Add your Ollama API key to run the analysis." };
   const a = await loadAnalytics(parsed.data, { full: true });
-  const out = await askOllama(buildPayload(a), key);
+  const out = await askOllama(buildPayload(a), key, { host: await getSetting("OLLAMA_HOST"), model: await getSetting("OLLAMA_MODEL") });
   if (!out.ok) return out;
   return {
     ok: true, result: out.result, model: out.model, ranAt: new Date().toISOString(),

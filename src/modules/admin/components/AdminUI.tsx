@@ -100,7 +100,7 @@ export function MessageEditor({ kind, title, initial, defaultText, custom, place
   };
   const shown = other ?? saved;
   return (
-    <form action={save} className="flex flex-col gap-3 border-t border-line pt-5 first:border-0 first:pt-0">
+    <form action={save} className="flex flex-col gap-3">
       <input type="hidden" name="kind" value={kind} />
       <div className="flex flex-wrap items-baseline gap-x-3">
         <span className="text-[14px] font-semibold">{title}</span>

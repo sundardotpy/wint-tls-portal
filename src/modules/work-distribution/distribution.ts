@@ -7,7 +7,7 @@ export type AgentDays = {
   days: Record<TrainedTask, number>; trained: TrainedTask[];
 };
 
-/** "none" never got it, "under" under half of the even split, "below" under 80%, "few" too few days to judge. */
+/** "none" worked but never got it, "under" under half of the even split, "below" under 80%, "few" too few days to judge. */
 export type Status = "none" | "under" | "below" | "on" | "ahead" | "few";
 export type TaskRow = { agent: AgentDays; days: number; expected: number; status: Status; /** Whole days to add to reach the even split; 0 when not behind. */ gap: number };
 export type TaskAnalysis = {
@@ -17,6 +17,10 @@ export type TaskAnalysis = {
   trainedCount: number;
   /** Task days per day worked, across trained associates. */
   rate: number;
+  /** Task days trained associates held: the turns there were to go round. */
+  turns: number;
+  /** Fewer turns than trained people, so someone going without says nothing yet. Widen the time frame. */
+  shortOfTurns: boolean;
   /** Most behind first. */
   rows: TaskRow[];
   behind: TaskRow[];
@@ -36,16 +40,19 @@ const eligible = (a: AgentDays, task: TrainedTask) => a.trained.includes(task) &
 export function analyse(agents: AgentDays[], task: TrainedTask): TaskAnalysis {
   const trained = agents.filter((a) => eligible(a, task));
   const worked = trained.reduce((s, a) => s + a.daysWorked, 0);
-  const rate = worked ? trained.reduce((s, a) => s + a.days[task], 0) / worked : 0;
+  const turns = trained.reduce((s, a) => s + a.days[task], 0);
+  const rate = worked ? turns / worked : 0;
+  // A one-a-day task (ORM) cannot reach everyone in a week, but once there are as many turns as people, everyone who worked should have had one.
+  const enoughTurns = turns >= trained.length;
   const rows = trained.map((agent): TaskRow => {
     const days = agent.days[task];
     const expected = rate * agent.daysWorked;
     const ratio = expected ? days / expected : 1;
-    const status: Status = expected < MIN_EXPECTED ? "few" : days === 0 ? "none" : ratio < UNDER ? "under" : ratio < BELOW ? "below" : ratio > AHEAD ? "ahead" : "on";
+    const status: Status = days === 0 && agent.daysWorked > 0 && (enoughTurns || expected >= MIN_EXPECTED) ? "none" : expected < MIN_EXPECTED ? "few" : ratio < UNDER ? "under" : ratio < BELOW ? "below" : ratio > AHEAD ? "ahead" : "on";
     return { agent, days, expected, status, gap: status === "none" || status === "under" || status === "below" ? Math.max(1, Math.round(expected - days)) : 0 };
   }).sort((a, b) => (a.expected ? a.days / a.expected : 9) - (b.expected ? b.days / b.expected : 9) || a.agent.name.localeCompare(b.agent.name));
   return {
-    task, rate, rows,
+    task, rate, turns, shortOfTurns: trained.length > 0 && !enoughTurns, rows,
     total: agents.reduce((s, a) => s + a.days[task], 0),
     trainedCount: trained.length,
     behind: rows.filter((r) => r.gap > 0),

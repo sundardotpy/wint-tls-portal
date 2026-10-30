@@ -64,6 +64,10 @@ export function TaskView({ agents, task }: { agents: AgentDays[]; task: TrainedT
         <Stat value={n1(a.rate * 10)} label="Days per 10 worked" />
       </StatGroup>
 
+      {a.shortOfTurns && (
+        <Empty>Only {a.turns} {label} day{a.turns === 1 ? "" : "s"} for {a.trainedCount} trained people, so not everyone can have had a turn yet. Try a longer time frame.</Empty>
+      )}
+
       {a.behind.length > 0 && (
         <Card title={`Give ${label} to these first`} hint="Days to add so each reaches an even split of the team's pace.">
           <ul className="flex flex-wrap gap-2">

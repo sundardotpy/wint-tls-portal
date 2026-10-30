@@ -101,12 +101,6 @@ function Side({ onDuty, off }: { onDuty: DutyTL[]; off: DutyTL[] }) {
           <li className="text-[11px] text-ink-3">Neha (Senior TL) is not part of the slot rotation.</li>
         </ul>
       </section>
-      <section className="rounded-[14px] border border-line bg-surface px-[18px] py-4">
-        <h2 className="mb-1.5 text-sm font-semibold">How the split works</h2>
-        <p className="text-xs leading-5 text-ink-2">
-          TLs on duty share 10 AM to 7 PM equally, to the minute. A half day TL takes a slot in their own half: first half TLs go first and finish by 2:30 PM, second half TLs go last and start at 2:30 PM. Swaps and covers are handled between TLs and are not tracked here.
-        </p>
-      </section>
     </aside>
   );
 }
@@ -194,12 +188,6 @@ export function SlotBoard({ date, today, onDuty, off, published, nowMinute }: {
         )}
       </section>
 
-      {draft && n > 0 && (
-        <p className="flex items-center gap-2.5 rounded-xl border border-brand-100 bg-brand-50 px-4 py-3 text-[13px] font-medium text-brand-700">
-          <GripVertical className="size-4 shrink-0" />
-          Drag names into the order agreed in the team meet (long press on mobile). Times update as you drop. Nothing is saved until you publish.
-        </p>
-      )}
       {!draft && mismatch && (
         <div className="flex flex-wrap items-center gap-2.5 rounded-xl bg-extra-bg px-4 py-2.5 text-[13px] font-medium text-extra">
           <AlertTriangle className="size-4 shrink-0" />

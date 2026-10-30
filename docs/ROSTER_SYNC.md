@@ -42,7 +42,7 @@ Claude routine (9:40)  ──POST JSON + token──▶  /api/roster-sync  ─�
 | `date` | `YYYY-MM-DD`. Accepted from 2 days ago to 14 days ahead (IST). |
 | `n` | The person's name as the sheet spells it on their row (`Sundarr`, `Priya Darshini`, `Pooja HB`). Matched against `people.name` and `people.aliases`. |
 | `t` | The cell text for that day, exactly as on the sheet. Empty string = week off. The tags in it (`- E`, `(BOT)`, `- L`, `(12-9)`, `avl in 2nd half`, `SWAP`) are read by the server. |
-| `c` | Cell colour, optional: `R` red (leave), `H` bright green (half day), `Y` yellow (extra day), `P` pink (sabbatical), `M` orange (maternity). Leave it out for white or light green. The sheet's own colour object also works, e.g. `{"red":1}`. |
+| `c` | Cell colour, optional: `R` red (leave), `H` bright green (half day), `Y` yellow (extra day), `P` pink (ignored: counts as a working day), `M` orange (maternity). Leave it out for white or light green. The sheet's own colour object also works, e.g. `{"red":1}`. |
 | `dryRun` | `true` reports what would change and writes nothing. |
 
 Response:
@@ -80,7 +80,7 @@ Sync today's roster from the Google Sheet to the CX TL Portal.
    (the headcount). Ignore everything below that row.
 3. For each of the two days build rows. For every person row: n = the name from the first non-empty cell in that
    person's row, t = the cell in today's column (empty string if blank), c = the cell's background colour:
-   R red, H bright green, Y yellow, P pink (#EAD1DC), M orange; omit c for white or light green.
+   R red, H bright green, Y yellow, M orange; omit c for white or light green.
    Keep t exactly as written. Do not interpret tags. Skip fully blank rows.
 4. POST it with curl:
    curl -s -X POST "$ROSTER_SYNC_URL" \

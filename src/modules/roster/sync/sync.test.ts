@@ -12,7 +12,7 @@ describe("statusFromFill", () => {
     expect(statusFromFill(RED)).toBe("leave");
     expect(statusFromFill(LIME)).toBe("half_day");
     expect(statusFromFill(YELLOW)).toBe("extra_day");
-    expect(statusFromFill(PINK)).toBe("sabbatical");
+    expect(statusFromFill(PINK)).toBe("working"); // sabbaticals are ignored for now
     expect(statusFromFill({ red: 1, green: 0.6 })).toBe("maternity");
     expect(statusFromFill(WHITE)).toBe("working");
     expect(statusFromFill(SAGE)).toBe("working");
@@ -47,9 +47,9 @@ describe("parseCell", () => {
   it("a half only survives on half days (database rule)", () => {
     expect(ir("Devansh avl in first half", YELLOW, "Devansh")).toMatchObject({ status: "extra_day", availability: "full" });
   });
-  it("leave and sabbatical carry no channels", () => {
+  it("leave carries no channels, and pink is a normal day", () => {
     expect(ir("Sai", RED, "Sai")).toMatchObject({ status: "leave", channels: [] });
-    expect(ir("Santosh Kumar Gandhe ", PINK, "Santosh Kumar Gandhe")).toMatchObject({ status: "sabbatical", channels: [] });
+    expect(ir("Santosh Kumar Gandhe ", PINK, "Santosh Kumar Gandhe")).toMatchObject({ status: "working" });
   });
   it("TL channel tags come from the brackets", () => {
     expect(parseCell("Sundarr (Calls)", WHITE, "tl", "Sundarr").channels).toEqual(["calls"]);
@@ -106,7 +106,7 @@ describe("payload", () => {
     expect(statusFromFill(toFill("R"))).toBe("leave");
     expect(statusFromFill(toFill("H"))).toBe("half_day");
     expect(statusFromFill(toFill("Y"))).toBe("extra_day");
-    expect(statusFromFill(toFill("P"))).toBe("sabbatical");
+    expect(statusFromFill(toFill("P"))).toBe("working");
     expect(statusFromFill(toFill("M"))).toBe("maternity");
     expect(statusFromFill(toFill("W"))).toBe("working");
     expect(statusFromFill(toFill(undefined))).toBe("working");

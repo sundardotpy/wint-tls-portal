@@ -28,7 +28,7 @@ export function statusFromFill(f: Fill): Status {
   if (near(r, 1) && near(g, 0) && near(b, 0)) return "leave";          // red
   if (near(r, 0) && near(g, 1) && near(b, 0)) return "half_day";       // bright green
   if (near(r, 1) && near(g, 1) && near(b, 0)) return "extra_day";      // yellow
-  if (near(r, 0.918, 0.02) && near(g, 0.82, 0.02) && near(b, 0.863, 0.02)) return "sabbatical"; // pink
+  // pink is no longer sabbatical: it counts as a normal working day for now (sabbaticals are ignored)
   if (near(r, 1) && near(g, 0.6, 0.05) && near(b, 0)) return "maternity"; // orange
   return "working";
 }

@@ -39,11 +39,11 @@ export function TopNav({ user, avatarUrl, hidden }: { user: string; avatarUrl?: 
 
 /** The portal's current palette as literal colours, because the goo is drawn in WebGL and cannot read CSS variables. Follows the theme switch. */
 function usePalette() {
-  const [p, setP] = useState({ theme: "light" as "light" | "dark", pill: "#fbfaf5", ink: "#1b1a17" });
+  const [p, setP] = useState({ theme: "light" as "light" | "dark", pill: "#fbfaf5", ink: "#1b1a17", edge: "#cfcbbb" });
   useEffect(() => {
     const read = () => {
       const root = document.documentElement, css = getComputedStyle(root);
-      setP({ theme: root.dataset.theme === "dark" ? "dark" : "light", pill: css.getPropertyValue("--bg-surface").trim() || "#fbfaf5", ink: css.getPropertyValue("--text").trim() || "#1b1a17" });
+      setP({ theme: root.dataset.theme === "dark" ? "dark" : "light", pill: css.getPropertyValue("--bg-surface").trim() || "#fbfaf5", ink: css.getPropertyValue("--text").trim() || "#1b1a17", edge: css.getPropertyValue("--border-strong").trim() || "#cfcbbb" });
     };
     read();
     const watch = new MutationObserver(read);
@@ -67,7 +67,7 @@ function ModulePill({ hidden }: { hidden: string[] }) {
   const here = live.findIndex((m) => path.startsWith(m.href));
   return (
     <GooeyNav
-      aria-label="Modules" className="mx-auto" style={FRAME} theme={palette.theme} color={palette.pill} activeTextColor={palette.ink}
+      aria-label="Modules" className="mx-auto" style={FRAME} theme={palette.theme} color={palette.pill} outlineColor={palette.edge} activeTextColor={palette.ink}
       size="md" frame particleCount={10} spread={36} animationTime={600} timeVariance={300} gooeyness={0.45} wobble={0.5} hoverEffect
       activeIndex={target ?? Math.max(0, here)}
       items={live.map((m) => { const Icon = MODULE_ICON[m.icon]; return { label: m.label, href: m.href, icon: <Icon /> }; })}

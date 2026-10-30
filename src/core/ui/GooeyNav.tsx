@@ -1,6 +1,6 @@
 // GooeyNav from React Bits (reactbits.dev, `shadcn add @react-bits/GooeyNav-JS-CSS`), vendored as is. A WebGL2 pill that breaks into
 // goo and flows to the tab you pick. Changed from the original: aria-label prop, and a click always goes to onChange (never a full
-// page load) unless a modifier key is held, so the app can route it. Type-checking is off for this file; the typed props are at the end.
+// page load) unless a modifier key is held, so the app can route it, and the drop shadow is off, the lit/shaded edge is a flat fill with an optional outlineColor. Type-checking is off for this file; the typed props are at the end.
 // @ts-nocheck
 'use client';
 
@@ -69,6 +69,7 @@ uniform float uSmooth;
 uniform vec3 uPill;
 uniform vec4 uHoverColor;
 uniform float uShadow;
+uniform vec4 uEdge;
 
 out vec4 outColor;
 
@@ -116,10 +117,9 @@ void main() {
   float aa = max(fwidth(d), 0.35);
   float body = clamp(0.5 - d / aa, 0.0, 1.0);
 
-  vec2 grad = vec2(dFdx(d), -dFdy(d));
-  vec2 n = length(grad) > 0.0001 ? normalize(grad) : vec2(0.0, 1.0);
-  float rim = (1.0 - smoothstep(0.0, 1.6, -d)) * max(0.0, -n.y) * 0.3;
-  vec3 fill = mix(shape.rgb, vec3(1.0), rim) * (1.0 - 0.06 * max(0.0, n.y) * (1.0 - smoothstep(0.0, 6.0, -d)));
+  // original: lit top edge and shaded bottom edge. Replaced by a flat fill with an outline (uEdge: colour, width in px; 0 = none).
+  float ring = body * (1.0 - clamp((-d - uEdge.a) / aa, 0.0, 1.0)) * step(0.001, uEdge.a);
+  vec3 fill = mix(shape.rgb, uEdge.rgb, ring);
 
   float lifted = field(p - vec2(0.0, 3.0)).w;
   float shadow = (1.0 - smoothstep(-3.0, 9.0, lifted)) * uShadow * (1.0 - body);
@@ -186,7 +186,8 @@ const UNIFORMS = [
   'uSmooth',
   'uPill',
   'uHoverColor',
-  'uShadow'
+  'uShadow',
+  'uEdge'
 ];
 
 const build = gl => {
@@ -212,6 +213,7 @@ const GooeyNav = ({
   onChange,
   theme = 'dark',
   color,
+  outlineColor,
   activeTextColor,
   colors = [],
   size = 'md',
@@ -251,7 +253,8 @@ const GooeyNav = ({
     pillRgb,
     tints: colors.map(parse),
     hoverRgb: parse(PILLS[palette].hover),
-    shadow: PILLS[palette].shadow
+    edgeRgb: outlineColor ? parse(outlineColor) : null,
+    shadow: 0 // original: PILLS[palette].shadow. The drop shadow does not suit the portal, so only the motion is kept.
   };
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -532,6 +535,7 @@ const GooeyNav = ({
       gl.uniform3f(uniforms.uPill, s.pillRgb[0], s.pillRgb[1], s.pillRgb[2]);
       gl.uniform4f(uniforms.uHoverColor, s.hoverRgb[0], s.hoverRgb[1], s.hoverRgb[2], s.hoverRgb[3] * hover.alpha);
       gl.uniform1f(uniforms.uShadow, s.shadow);
+      gl.uniform4f(uniforms.uEdge, s.edgeRgb?.[0] ?? 0, s.edgeRgb?.[1] ?? 0, s.edgeRgb?.[2] ?? 0, s.edgeRgb ? 1 : 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
 
@@ -741,7 +745,7 @@ const GooeyNav = ({
 
   useEffect(() => {
     engineRef.current?.refresh();
-  }, [pillColor, palette, gooeyness, size, frame]);
+  }, [pillColor, outlineColor, palette, gooeyness, size, frame]);
 
   const textColor = activeTextColor || contrastInk(pillRgb);
 
@@ -793,7 +797,7 @@ const GooeyNav = ({
     <nav
       aria-label={ariaLabel}
       className={`gooey-nav ${SIZES[size] ?? SIZES.md}${frame ? ' gooey-nav--framed' : ''} ${className}`.trim()}
-      style={{ ...THEMES[palette], '--gn-pill': pillColor, '--gn-active-ink': textColor, ...style }}
+      style={{ ...THEMES[palette], '--gn-pill': pillColor, '--gn-outline': outlineColor || 'transparent', '--gn-active-ink': textColor, ...style }}
     >
       {frame && <span className="gooey-nav__rim" />}
       <div ref={stageRef} className="gooey-nav__stage">
@@ -818,6 +822,7 @@ export type GooeyNavProps = {
   onChange?: (index: number, item: GooeyItem) => void;
   theme?: 'light' | 'dark';
   color?: string;
+  outlineColor?: string;
   activeTextColor?: string;
   colors?: string[];
   size?: 'sm' | 'md' | 'lg';

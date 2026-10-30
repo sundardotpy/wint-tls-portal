@@ -55,6 +55,7 @@
   display: none;
   border-radius: 999px;
   background: var(--gn-pill);
+  box-shadow: inset 0 0 0 1px var(--gn-outline, transparent);
   pointer-events: none;
 }
 

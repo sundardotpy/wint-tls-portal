@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import type { z } from "zod";
 import { pool } from "@/core/db";
 import { requireSession } from "@/core/auth";
+import { TRAINED_TASKS } from "./types";
 import { AddPerson, DisablePerson, EditPerson, disableBlocker, normalizeName } from "./validate";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -135,5 +136,19 @@ export async function enablePerson(id: number): Promise<ActionResult> {
     return { ok: false, error: "Could not turn the person back on. Try again." };
   } finally {
     client.release();
+  }
+}
+
+/** Marks an associate as trained, or not, on one task. Idempotent, so a double click is harmless. */
+export async function setTrained(personId: number, task: string, trained: boolean): Promise<ActionResult> {
+  await requireSession();
+  if (!Number.isInteger(personId) || personId <= 0 || !(TRAINED_TASKS as readonly string[]).includes(task)) return { ok: false, error: "Invalid task." };
+  try {
+    if (trained) await pool.query("insert into people_task_training (person_id, channel) values ($1, $2::channel_kind) on conflict do nothing", [personId, task]);
+    else await pool.query("delete from people_task_training where person_id = $1 and channel = $2::channel_kind", [personId, task]);
+    refresh();
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Could not save. Try again." };
   }
 }

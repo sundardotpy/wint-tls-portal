@@ -29,4 +29,10 @@ export type PersonRow = {
   avatarUrl: string | null;
   /** Associates reporting to this person (TLs only). */
   reports: number;
+  /** Tasks this person is trained on. */
+  trained: TrainedTask[];
 };
+
+/** Tasks an associate can be trained on, and so the columns of Current CX > Tasks Trained. */
+export const TRAINED_TASKS = ["chat", "email", "calls", "orm"] as const;
+export type TrainedTask = (typeof TRAINED_TASKS)[number];

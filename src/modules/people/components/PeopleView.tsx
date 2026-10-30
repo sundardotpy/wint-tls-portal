@@ -8,10 +8,11 @@ import { Avatar } from "@/core/ui/Avatar";
 import { Button } from "@/core/ui/Button";
 import { LevelTag, Tag } from "@/core/ui/Tag";
 import { cn } from "@/core/ui/cn";
-import { addPerson, disablePerson, editPerson, enablePerson, type ActionResult } from "../actions";
+import { addPerson, disablePerson, editPerson, enablePerson, setTrained, type ActionResult } from "../actions";
 import { Select } from "@/core/ui/Select";
 import { SlideTrack } from "@/core/ui/SlideTrack";
-import { DEPARTMENTS, LEVELS, TEAM_NAME, type PersonRow } from "../types";
+import { DEPARTMENTS, LEVELS, TEAM_NAME, TRAINED_TASKS, type PersonRow, type TrainedTask } from "../types";
+import { CHANNEL_LABEL } from "@/core/channels";
 import { disableBlocker } from "../validate";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -32,6 +33,7 @@ export function tenure(joinedOn: string | null, today: string): string | null {
 type Modal = { kind: "add" } | { kind: "edit"; p: PersonRow } | null;
 
 export function PeopleView({ people, today }: { people: PersonRow[]; today: string }) {
+  const [mode, setMode] = useState<"team" | "trained">("team");
   const [tab, setTab] = useState<"active" | "inactive">("active");
   const [q, setQ] = useState("");
   const [modal, setModal] = useState<Modal>(null);
@@ -80,12 +82,16 @@ export function PeopleView({ people, today }: { people: PersonRow[]; today: stri
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <SlideTrack active={tab} pill="rounded-full" className="flex gap-1 rounded-full bg-sunken p-1" role="tablist">
-          {([["active", `Active · ${active.length}`], ["inactive", `Inactive · ${inactive.length}`]] as const).map(([k, l]) => (
-            <button key={k} data-key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-              className={cn("relative z-10 rounded-full px-4 py-1.5 text-sm transition-colors active:scale-[0.98]", tab === k ? "font-semibold" : "font-medium text-ink-2 hover:text-ink")}>{l}</button>
+        <SlideTrack active={mode} pill="rounded-full" className="flex gap-1 rounded-full bg-sunken p-1" role="tablist">
+          {([["team", "Team"], ["trained", "Tasks Trained"]] as const).map(([k, l]) => (
+            <button key={k} data-key={k} role="tab" aria-selected={mode === k} onClick={() => setMode(k)}
+              className={cn("relative z-10 rounded-full px-4 py-1.5 text-sm transition-colors active:scale-[0.98]", mode === k ? "font-semibold" : "font-medium text-ink-2 hover:text-ink")}>{l}</button>
           ))}
         </SlideTrack>
+        {mode === "team" && (
+          <Select aria-label="Show" size="sm" value={tab} onChange={(v) => setTab(v as "active" | "inactive")} className="w-44"
+            options={[{ value: "active", label: `Active · ${active.length}` }, { value: "inactive", label: `Inactive · ${inactive.length}` }]} />
+        )}
         <label className="relative block w-full sm:ml-auto sm:w-72">
           <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name" aria-label="Search by name"
@@ -93,9 +99,10 @@ export function PeopleView({ people, today }: { people: PersonRow[]; today: stri
         </label>
       </div>
 
-      {groups.length === 0 && <p className="rounded-[14px] bg-sunken px-4 py-8 text-center text-sm text-ink-2">{q ? `No one called “${q}”.` : tab === "inactive" ? "Nobody has been turned off." : "No active people."}</p>}
+      {mode === "trained" && <TrainedView people={active.filter((p) => p.team === "ir")} q={q.trim().toLowerCase()} />}
+      {mode === "team" && groups.length === 0 && <p className="rounded-[14px] bg-sunken px-4 py-8 text-center text-sm text-ink-2">{q ? `No one called “${q}”.` : tab === "inactive" ? "Nobody has been turned off." : "No active people."}</p>}
       <div className="flex flex-col gap-5">
-        {groups.map(([title, rows]) => (
+        {mode === "team" && groups.map(([title, rows]) => (
           <section key={title}>
             <h2 className="mb-2 px-1 text-[12px] font-semibold text-ink-2">{title} · {rows.length}</h2>
             <ul className="overflow-hidden rounded-[20px] border border-line bg-surface">
@@ -139,6 +146,48 @@ export function PeopleView({ people, today }: { people: PersonRow[]; today: stri
         {modal?.kind === "add" && <AddForm tls={tls} today={today} pending={pending} error={error} onSubmit={(v) => run(() => addPerson(v))} />}
         {modal?.kind === "edit" && <EditForm p={modal.p} today={today} tls={tls.filter((t) => t.id !== modal.p.id)} pending={pending} error={error} onSubmit={(v, off) => run(async () => { const r = await editPerson(v); return r.ok && off ? disablePerson(off) : r; })} />}
       </Sheet>
+    </div>
+  );
+}
+
+/** Associates by pod, with a toggle per task for "trained on this". Saves on click; a failed save puts the toggle back. */
+function TrainedView({ people, q }: { people: PersonRow[]; q: string }) {
+  const [on, setOn] = useState<Set<string>>(() => new Set(people.flatMap((p) => p.trained.map((t) => `${p.id}:${t}`))));
+  const [error, setError] = useState<string | null>(null);
+  const key = (id: number, t: TrainedTask) => `${id}:${t}`;
+  const toggle = (id: number, t: TrainedTask) => {
+    const next = !on.has(key(id, t));
+    const flip = (v: boolean) => setOn((cur) => { const n = new Set(cur); if (v) n.add(key(id, t)); else n.delete(key(id, t)); return n; });
+    setError(null); flip(next);
+    void setTrained(id, t, next).then((r) => { if (!r.ok) { flip(!next); setError(r.error); } });
+  };
+  const pods = [...Map.groupBy(people.filter((p) => p.name.toLowerCase().includes(q)), (p) => (p.tlName ? `Team ${p.tlName}` : "No TL assigned"))];
+  const grid = "grid grid-cols-[minmax(0,1fr)_repeat(4,3.75rem)] items-center gap-x-1 sm:grid-cols-[minmax(0,1fr)_repeat(4,5.5rem)]";
+  return (
+    <div className="flex flex-col gap-5">
+      <p className="px-1 text-[12px] text-ink-2">Tick the tasks each associate has been trained on. Work distribution analytics compares only trained associates, so keep this current.</p>
+      <div className={cn(grid, "px-4 text-[11px] font-semibold text-ink-2")}>
+        <span />
+        {TRAINED_TASKS.map((t) => <span key={t} className="text-center">{CHANNEL_LABEL[t].replace(" (BOT)", "")}<br /><span className="font-normal">{people.filter((p) => on.has(key(p.id, t))).length} trained</span></span>)}
+      </div>
+      {error && <Err msg={error} />}
+      {pods.length === 0 && <p className="rounded-[14px] bg-sunken px-4 py-8 text-center text-sm text-ink-2">No associates found.</p>}
+      {pods.map(([title, rows]) => (
+        <section key={title}>
+          <h2 className="mb-2 px-1 text-[12px] font-semibold text-ink-2">{title} · {rows.length}</h2>
+          <ul className="overflow-hidden rounded-[20px] border border-line bg-surface">
+            {rows.map((p) => (
+              <li key={p.id} className={cn(grid, "border-t border-line px-4 py-2.5 first:border-0")}>
+                <span className="flex min-w-0 items-center gap-2.5"><Avatar name={p.name} src={p.avatarUrl} size={30} /><span className="truncate text-[14px] font-semibold">{p.name}</span></span>
+                {TRAINED_TASKS.map((t) => (
+                  <button key={t} type="button" role="switch" aria-checked={on.has(key(p.id, t))} aria-label={`${p.name} trained on ${CHANNEL_LABEL[t]}`} onClick={() => toggle(p.id, t)}
+                    className={cn("mx-auto flex size-9 items-center justify-center rounded-full border text-sm transition-colors active:scale-[0.96]", on.has(key(p.id, t)) ? "border-brand-600 bg-brand-600 text-on-brand" : "border-line text-transparent hover:bg-sunken")}>✓</button>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

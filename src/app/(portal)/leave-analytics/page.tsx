@@ -8,6 +8,7 @@ import { requireSession } from "@/core/auth";
 import { toQuery } from "@/modules/leave-analytics/filters";
 import { loadTl } from "@/modules/leave-analytics/tl-data";
 import { LazyAi } from "@/modules/leave-analytics/components/LazyAi";
+import { AnalyticsPicker } from "@/modules/leave-analytics/components/AnalyticsPicker";
 import { FilterBar } from "@/modules/leave-analytics/components/FilterBar";
 import { BalancesView, CalendarView, QualityFooter, SameDayView, SlackView, SnapshotView } from "@/modules/leave-analytics/components/Tl";
 
@@ -43,7 +44,8 @@ export default async function LeaveAnalyticsPage({ searchParams }: { searchParam
 
   return (
     <div className="px-5 pb-10 md:px-8">
-      <header className="flex flex-wrap items-end gap-x-6 gap-y-2 pb-5 pt-4 md:pt-5">
+      <div className="pt-4 md:pt-5"><AnalyticsPicker current="leave" /></div>
+      <header className="flex flex-wrap items-end gap-x-6 gap-y-2 pb-5">
         <div className="mr-auto">
           <h1 className="display text-[48px] md:text-[44px]">Leave analytics</h1>
           <p className="mt-1 text-[13px] text-ink-2">

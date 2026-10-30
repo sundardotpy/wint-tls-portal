@@ -32,7 +32,7 @@ export function Week({ rows, monday, today, onOpen }: { rows: RosterRow[]; monda
     if (!people.has(r.personId)) people.set(r.personId, { name: r.name, avatarUrl: r.avatarUrl, team: r.team, level: r.level, byDate: new Map() });
     people.get(r.personId)!.byDate.set(r.date, r);
   }
-  const groups: [string, string[]][] = [["Team Leads", ["tl", "leadership"]], ["IRs", ["ir"]], ["Other teams", ["quality", "operations", "lnd"]]];
+  const groups: [string, string[]][] = [["Team Leads", ["tl", "leadership", "manager"]], ["IRs", ["ir"]], ["Other teams", ["quality", "operations", "lnd"]]];
   return (
     <div className="overflow-hidden rounded-[14px] border border-line bg-surface">
       <div className="overflow-x-auto">

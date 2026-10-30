@@ -1,9 +1,9 @@
 // People vocabulary: teams, levels, departments and the row shape.
-export const TEAMS = ["ir", "tl", "quality", "operations", "lnd", "leadership"] as const;
+export const TEAMS = ["ir", "tl", "quality", "operations", "lnd", "leadership", "manager"] as const;
 export type PersonTeam = (typeof TEAMS)[number];
 
 export const TEAM_NAME: Record<PersonTeam, string> = {
-  ir: "Associates", tl: "Team leads", quality: "Quality", operations: "Operations", lnd: "L&D", leadership: "Senior team leads",
+  ir: "Associates", tl: "Team leads", quality: "Quality", operations: "Operations", lnd: "L&D", leadership: "Senior team leads", manager: "Managers",
 };
 
 export const LEVELS = ["L1", "L2", "L3", "L4", "L5"] as const;

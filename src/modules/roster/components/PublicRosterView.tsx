@@ -35,7 +35,7 @@ export function PublicRosterView({ base, date, today, view, rows, weekRows, mond
     return (r: RosterRow) => {
       if (needle && !r.name.toLowerCase().includes(needle)) return false;
       switch (filter) {
-        case "tls": return r.team === "tl" || r.team === "leadership";
+        case "tls": return r.team === "tl" || r.team === "leadership" || r.team === "manager";
         case "late": return r.isLate;
         case "shift": return r.shift === "12_to_9";
         default: return true;

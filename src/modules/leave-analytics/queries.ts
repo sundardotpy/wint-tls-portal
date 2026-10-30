@@ -95,7 +95,7 @@ export async function getAttendanceEvents(from: string, to: string): Promise<imp
   try {
     const r = await db.execute(sql`
       select e.person_id::int as "personId", coalesce(p.name, e.user_name) as name,
-             case when p.id is null then 'Former staff' when p.team = 'tl' then 'TLs' when p.team not in ('ir') then case p.team::text when 'quality' then 'Quality' when 'lnd' then 'L&D' when 'operations' then 'Operations' else 'Senior team leads' end else coalesce(tl.name, 'Unassigned') end as pod,
+             case when p.id is null then 'Former staff' when p.team = 'tl' then 'TLs' when p.team not in ('ir') then case p.team::text when 'quality' then 'Quality' when 'lnd' then 'L&D' when 'operations' then 'Operations' when 'manager' then 'Managers' else 'Senior team leads' end else coalesce(tl.name, 'Unassigned') end as pod,
              coalesce(p.is_active, false) as "isActive", to_char(e.event_date, 'YYYY-MM-DD') as "date", e.kind::text as kind, e.shift,
              e.mins_off as "minsOff"
         from attendance_events e

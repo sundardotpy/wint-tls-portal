@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
   if (await getSession()) redirect("/roster");
-  const r = await db.execute(sql`select name from people where team in ('tl','leadership') and is_active order by name`);
+  const r = await db.execute(sql`select name from people where team in ('tl','leadership','manager') and is_active order by name`);
   const names = (r.rows as { name: string }[]).map((x) => x.name);
   return (
     <main className="flex min-h-dvh items-center justify-center bg-canvas p-5">

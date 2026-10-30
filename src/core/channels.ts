@@ -37,7 +37,7 @@ export const STATUS_LABEL: Record<Status, string> = {
 export const WORKING_STATUSES: Status[] = ["working", "half_day", "extra_day"];
 export const isWorking = (s: Status) => WORKING_STATUSES.includes(s);
 
-export type Team = "ir" | "tl" | "quality" | "operations" | "lnd" | "leadership";
+export type Team = "ir" | "tl" | "quality" | "operations" | "lnd" | "leadership" | "manager";
 export const TEAM_LABEL: Record<Team, string> = {
   ir: "IR",
   tl: "Team Lead",
@@ -45,6 +45,7 @@ export const TEAM_LABEL: Record<Team, string> = {
   operations: "Operations",
   lnd: "L&D",
   leadership: "Senior TL",
+  manager: "Manager",
 };
 
 export type Shift = "standard" | "12_to_9";

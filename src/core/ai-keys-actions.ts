@@ -26,7 +26,7 @@ export async function saveAiKey(input: { provider: string; key: string }): Promi
   if (key.length < 16 || /\s/.test(key)) return { ok: false, error: "That does not look like an API key. Paste the whole key." };
   if (await keyRejected(key)) return { ok: false, error: "Ollama did not accept that key. Check it and try again." };
   await saveUserKey(session.name, input.provider, key);
-  revalidatePath("/leave-analytics");
+  revalidatePath("/leave-analytics/leave");
   return { ok: true };
 }
 
@@ -34,6 +34,6 @@ export async function removeAiKey(provider: string): Promise<KeyResult> {
   const session = await requireSession();
   if (!isProvider(provider)) return { ok: false, error: "Unknown provider." };
   await deleteUserKey(session.name, provider);
-  revalidatePath("/leave-analytics");
+  revalidatePath("/leave-analytics/leave");
   return { ok: true };
 }

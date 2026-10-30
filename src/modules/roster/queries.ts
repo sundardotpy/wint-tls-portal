@@ -13,7 +13,7 @@ const ROW = sql`
          is_calling_team as "isCallingTeam", in_slot_rotation as "inSlotRotation", avatar_url as "avatarUrl"
     from roster_day`;
 
-const TEAM_ORDER = sql`case team when 'tl' then 1 when 'leadership' then 2 when 'ir' then 3 else 4 end`;
+const TEAM_ORDER = sql`case team when 'tl' then 1 when 'leadership' then 2 when 'manager' then 2 when 'ir' then 3 else 4 end`;
 
 export async function getRosterDay(date: string): Promise<RosterRow[]> {
   const r = await db.execute(sql`${ROW} where date = ${date} order by ${TEAM_ORDER}, name`);

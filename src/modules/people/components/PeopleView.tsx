@@ -12,7 +12,7 @@ import { addPerson, disablePerson, editPerson, enablePerson, setTrained, type Ac
 import { Select } from "@/core/ui/Select";
 import { SlideTrack } from "@/core/ui/SlideTrack";
 import { DEPARTMENTS, LEVELS, TEAM_NAME, TRAINED_TASKS, type PersonRow, type TrainedTask } from "../types";
-import { CHANNEL_LABEL } from "@/core/channels";
+import { CHANNEL_SHORT } from "@/core/channels";
 import { disableBlocker } from "../validate";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -150,44 +150,73 @@ export function PeopleView({ people, today }: { people: PersonRow[]; today: stri
   );
 }
 
-/** Associates by pod, with a toggle per task for "trained on this". Saves on click; a failed save puts the toggle back. */
+/** Associates by pod, each with one labelled chip per task: filled means trained. Saves on click; a failed save puts the chips back. */
 function TrainedView({ people, q }: { people: PersonRow[]; q: string }) {
   const [on, setOn] = useState<Set<string>>(() => new Set(people.flatMap((p) => p.trained.map((t) => `${p.id}:${t}`))));
   const [error, setError] = useState<string | null>(null);
   const key = (id: number, t: TrainedTask) => `${id}:${t}`;
-  const toggle = (id: number, t: TrainedTask) => {
-    const next = !on.has(key(id, t));
-    const flip = (v: boolean) => setOn((cur) => { const n = new Set(cur); if (v) n.add(key(id, t)); else n.delete(key(id, t)); return n; });
-    setError(null); flip(next);
-    void setTrained(id, t, next).then((r) => { if (!r.ok) { flip(!next); setError(r.error); } });
+  const apply = (ids: number[], t: TrainedTask, value: boolean) => setOn((cur) => { const n = new Set(cur); for (const id of ids) { if (value) n.add(key(id, t)); else n.delete(key(id, t)); } return n; });
+  const set = (ids: number[], t: TrainedTask, value: boolean) => {
+    const before = ids.filter((id) => on.has(key(id, t)));
+    setError(null); apply(ids, t, value);
+    void setTrained(ids, t, value).then((r) => { if (!r.ok) { apply(ids, t, false); apply(before, t, true); setError(r.error); } });
   };
   const pods = [...Map.groupBy(people.filter((p) => p.name.toLowerCase().includes(q)), (p) => (p.tlName ? `Team ${p.tlName}` : "No TL assigned"))];
-  const grid = "grid grid-cols-[minmax(0,1fr)_repeat(4,3.75rem)] items-center gap-x-1 sm:grid-cols-[minmax(0,1fr)_repeat(4,5.5rem)]";
+  const chip = "min-h-9 rounded-full border px-3.5 text-[13px] font-medium transition-colors active:scale-[0.97]";
   return (
-    <div className="flex flex-col gap-5">
-      <p className="px-1 text-[12px] text-ink-2">Tick the tasks each associate has been trained on. Work distribution analytics compares only trained associates, so keep this current.</p>
-      <div className={cn(grid, "px-4 text-[11px] font-semibold text-ink-2")}>
-        <span />
-        {TRAINED_TASKS.map((t) => <span key={t} className="text-center">{CHANNEL_LABEL[t].replace(" (BOT)", "")}<br /><span className="font-normal">{people.filter((p) => on.has(key(p.id, t))).length} trained</span></span>)}
+    <div className="flex max-w-4xl flex-col gap-5">
+      <p className="px-1 text-[13px] text-ink-2">Tap a task to mark an associate as trained on it. Work distribution only compares people trained on a task, so keep this up to date.</p>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {TRAINED_TASKS.map((t) => (
+          <div key={t} className="rounded-[18px] border border-line bg-surface px-4 py-3">
+            <p className="text-[22px] font-light leading-7">{people.filter((p) => on.has(key(p.id, t))).length}<span className="text-[14px] text-ink-3"> of {people.length}</span></p>
+            <p className="text-[12px] text-ink-2">trained on {CHANNEL_SHORT[t]}</p>
+          </div>
+        ))}
       </div>
       {error && <Err msg={error} />}
       {pods.length === 0 && <p className="rounded-[14px] bg-sunken px-4 py-8 text-center text-sm text-ink-2">No associates found.</p>}
-      {pods.map(([title, rows]) => (
-        <section key={title}>
-          <h2 className="mb-2 px-1 text-[12px] font-semibold text-ink-2">{title} · {rows.length}</h2>
-          <ul className="overflow-hidden rounded-[20px] border border-line bg-surface">
-            {rows.map((p) => (
-              <li key={p.id} className={cn(grid, "border-t border-line px-4 py-2.5 first:border-0")}>
-                <span className="flex min-w-0 items-center gap-2.5"><Avatar name={p.name} src={p.avatarUrl} size={30} /><span className="truncate text-[14px] font-semibold">{p.name}</span></span>
-                {TRAINED_TASKS.map((t) => (
-                  <button key={t} type="button" role="switch" aria-checked={on.has(key(p.id, t))} aria-label={`${p.name} trained on ${CHANNEL_LABEL[t]}`} onClick={() => toggle(p.id, t)}
-                    className={cn("mx-auto flex size-9 items-center justify-center rounded-full border text-sm transition-colors active:scale-[0.96]", on.has(key(p.id, t)) ? "border-brand-600 bg-brand-600 text-on-brand" : "border-line text-transparent hover:bg-sunken")}>✓</button>
-                ))}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      {pods.map(([title, rows]) => {
+        const ids = rows.map((p) => p.id);
+        return (
+          <section key={title}>
+            <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
+              <h2 className="mr-auto text-[12px] font-semibold text-ink-2">{title} · {rows.length}</h2>
+              <span className="text-[11px] text-ink-3">Everyone:</span>
+              {TRAINED_TASKS.map((t) => {
+                const all = ids.every((id) => on.has(key(id, t)));
+                return (
+                  <button key={t} type="button" onClick={() => set(ids, t, !all)} title={all ? `Clear ${CHANNEL_SHORT[t]} for all ${ids.length}` : `Mark all ${ids.length} as trained on ${CHANNEL_SHORT[t]}`}
+                    className={cn("text-[12px] font-semibold underline-offset-2 hover:underline", all ? "text-brand-600" : "text-ink-2")}>{all ? "✓ " : ""}{CHANNEL_SHORT[t]}</button>
+                );
+              })}
+            </div>
+            <ul className="overflow-hidden rounded-[20px] border border-line bg-surface">
+              {rows.map((p) => {
+                const n = TRAINED_TASKS.filter((t) => on.has(key(p.id, t))).length;
+                return (
+                  <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-4 py-3 first:border-0">
+                    <Avatar name={p.name} src={p.avatarUrl} size={34} />
+                    <div className="min-w-0 flex-1 basis-40">
+                      <p className="truncate text-[14px] font-semibold">{p.name}</p>
+                      <p className={cn("text-[12px]", n ? "text-ink-2" : "text-extra")}>{n ? `Trained on ${n} of ${TRAINED_TASKS.length} tasks` : "Not trained on any task yet"}</p>
+                    </div>
+                    <div role="group" aria-label={`Tasks ${p.name} is trained on`} className="flex flex-wrap gap-1.5">
+                      {TRAINED_TASKS.map((t) => {
+                        const trained = on.has(key(p.id, t));
+                        return (
+                          <button key={t} type="button" aria-pressed={trained} onClick={() => set([p.id], t, !trained)}
+                            className={cn(chip, trained ? "border-brand-600 bg-brand-600 text-on-brand" : "border-line text-ink-2 hover:bg-sunken")}>{trained ? "✓ " : ""}{CHANNEL_SHORT[t]}</button>
+                        );
+                      })}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
     </div>
   );
 }

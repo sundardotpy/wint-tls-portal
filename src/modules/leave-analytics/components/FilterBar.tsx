@@ -51,7 +51,7 @@ function Form({ view, filters, today, bounds, teams, people, hidePeriod }: Props
             <span className={label}>Period</span>
             <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 md:flex-wrap md:overflow-visible">
               {list.map((p) => (
-                <Link key={p.key} href={`/leave-analytics?${toQuery({ ...filters, from: p.from, to: p.to }, bounds, { view })}`} aria-current={active === p.key ? "true" : undefined}
+                <Link key={p.key} href={`/leave-analytics/leave?${toQuery({ ...filters, from: p.from, to: p.to }, bounds, { view })}`} aria-current={active === p.key ? "true" : undefined}
                   className={cn("shrink-0 rounded-full px-3 py-2 text-[13px] transition-colors", active === p.key ? "bg-ink font-semibold text-surface" : "border border-line text-ink-2 hover:bg-sunken")}>{p.label}</Link>
               ))}
             </div>
@@ -80,7 +80,7 @@ function Form({ view, filters, today, bounds, teams, people, hidePeriod }: Props
         </div>
       </details>
       <div className="col-span-2 flex justify-end gap-2 md:ml-auto">
-        <Link href={`/leave-analytics?view=${view}&team=all`} className="rounded-full border border-line px-4 py-2.5 text-[13px] text-ink-2 hover:bg-sunken">Reset</Link>
+        <Link href={`/leave-analytics/leave?view=${view}&team=all`} className="rounded-full border border-line px-4 py-2.5 text-[13px] text-ink-2 hover:bg-sunken">Reset</Link>
         <button type="submit" className="rounded-full bg-brand-600 px-6 py-2.5 text-[13px] font-semibold text-on-brand active:scale-[0.98]">Apply</button>
       </div>
     </form>

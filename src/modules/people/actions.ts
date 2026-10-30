@@ -11,7 +11,7 @@ import { AddPerson, DisablePerson, EditPerson, disableBlocker, normalizeName } f
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
 const firstError = (e: z.ZodError) => e.issues[0]?.message ?? "Some fields are invalid.";
-const refresh = () => ["/people", "/roster", "/slots", "/leave-analytics"].forEach((p) => revalidatePath(p));
+const refresh = () => ["/people", "/roster", "/slots", "/leave-analytics/leave", "/leave-analytics/work-distribution"].forEach((p) => revalidatePath(p));
 
 export async function addPerson(input: z.input<typeof AddPerson>): Promise<ActionResult> {
   const session = await requireSession();
@@ -37,6 +37,7 @@ export async function addPerson(input: z.input<typeof AddPerson>): Promise<Actio
        values ($1, $2::team_kind, $3::person_level, $4, $5::date, $6::text[], false, 'rotating') returning id`,
       [name, v.team, v.level, v.tlId, v.joinedOn, aliases],
     );
+    if (v.team === "ir") await client.query("insert into people_task_training (person_id, channel) values ($1, 'chat'), ($1, 'calls')", [ins.rows[0].id]);
     await client.query("insert into people_log (person_id, action, detail, changed_by) values ($1, 'added', $2, $3)", [ins.rows[0].id, `${v.team}${v.level ? ` ${v.level}` : ""}`, session.name]);
     await client.query("commit");
     refresh();
@@ -139,13 +140,13 @@ export async function enablePerson(id: number): Promise<ActionResult> {
   }
 }
 
-/** Marks an associate as trained, or not, on one task. Idempotent, so a double click is harmless. */
-export async function setTrained(personId: number, task: string, trained: boolean): Promise<ActionResult> {
+/** Marks associates as trained, or not, on one task. Idempotent, so a double click is harmless. */
+export async function setTrained(personIds: number[], task: string, trained: boolean): Promise<ActionResult> {
   await requireSession();
-  if (!Number.isInteger(personId) || personId <= 0 || !(TRAINED_TASKS as readonly string[]).includes(task)) return { ok: false, error: "Invalid task." };
+  if (!personIds.length || !personIds.every((id) => Number.isInteger(id) && id > 0) || !(TRAINED_TASKS as readonly string[]).includes(task)) return { ok: false, error: "Invalid task." };
   try {
-    if (trained) await pool.query("insert into people_task_training (person_id, channel) values ($1, $2::channel_kind) on conflict do nothing", [personId, task]);
-    else await pool.query("delete from people_task_training where person_id = $1 and channel = $2::channel_kind", [personId, task]);
+    if (trained) await pool.query("insert into people_task_training (person_id, channel) select unnest($1::int[]), $2::channel_kind on conflict do nothing", [personIds, task]);
+    else await pool.query("delete from people_task_training where person_id = any($1::int[]) and channel = $2::channel_kind", [personIds, task]);
     refresh();
     return { ok: true };
   } catch {

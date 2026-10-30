@@ -38,7 +38,7 @@ export function RosterView({ date, today, view, user, rows, prevRows, prevDate, 
     return (r: RosterRow) => {
       if (needle && !r.name.toLowerCase().includes(needle)) return false;
       switch (filter) {
-        case "tls": return r.team === "tl" || r.team === "leadership";
+        case "tls": return r.team === "tl" || r.team === "leadership" || r.team === "manager";
         case "late": return r.isLate;
         case "leave": return r.status === "leave" || r.status === "half_day";
         case "shift": return r.shift === "12_to_9";

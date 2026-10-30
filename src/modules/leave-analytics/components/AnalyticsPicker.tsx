@@ -3,8 +3,8 @@ import Link from "next/link";
 import { cn } from "@/core/ui/cn";
 
 const KINDS = [
-  { key: "leave", label: "Leave", href: "/leave-analytics" },
   { key: "work", label: "Work distribution", href: "/leave-analytics/work-distribution" },
+  { key: "leave", label: "Leave", href: "/leave-analytics/leave" },
 ] as const;
 
 export function AnalyticsPicker({ current }: { current: (typeof KINDS)[number]["key"] }) {

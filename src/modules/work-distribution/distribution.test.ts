@@ -1,22 +1,27 @@
-// Checks the fair share and under-served rules of Work distribution.
+// Checks the even-split maths and status rules of Work distribution.
 import { describe, expect, it } from "vitest";
-import { summarize, type AgentDays } from "./distribution";
+import { analyse, type AgentDays } from "./distribution";
 
-const agent = (id: number, chat: number, trained: AgentDays["trained"]): AgentDays => ({
-  id, name: `A${id}`, pod: "P", daysWorked: 20, trained, days: { chat, email: 0, calls: 0, orm: 0 },
+const agent = (id: number, email: number, worked: number, trained: AgentDays["trained"] = ["email"], callingTeam = false): AgentDays => ({
+  id, name: `A${id}`, pod: "P", daysWorked: worked, callingTeam, trained, days: { chat: 0, email, calls: 0, orm: 0 },
 });
 
-describe("summarize", () => {
-  it("compares only trained associates and flags the ones far below the fair share", () => {
-    const s = summarize([agent(1, 20, ["chat"]), agent(2, 18, ["chat"]), agent(3, 2, ["chat"]), agent(4, 5, [])]).find((t) => t.task === "chat")!;
-    expect(s.trainedCount).toBe(3);
-    expect(s.fair).toBeCloseTo(40 / 3);
-    expect(s.underServed).toEqual([3]);
-    expect(s.untrainedDays).toBe(5);
-    expect([s.min, s.max, s.total]).toEqual([2, 20, 45]);
+describe("analyse", () => {
+  it("scales the even split by days worked and puts the most behind first", () => {
+    const a = analyse([agent(1, 10, 20), agent(2, 10, 20), agent(3, 1, 20), agent(4, 0, 20), agent(5, 4, 20, [])], "email");
+    expect(a.trainedCount).toBe(4);
+    expect(a.rate).toBeCloseTo(21 / 80);
+    expect(a.rows.map((r) => [r.agent.id, r.status])).toEqual([[4, "none"], [3, "under"], [1, "ahead"], [2, "ahead"]]);
+    expect(a.rows[0].gap).toBe(5);
+    expect(a.untrained).toEqual([{ name: "A5", days: 4 }]);
   });
-  it("flags a trained associate who never got the task, and nobody when nobody is trained", () => {
-    expect(summarize([agent(1, 10, ["chat"]), agent(2, 0, ["chat"])])[0].underServed).toEqual([2]);
-    expect(summarize([agent(1, 10, [])])[0]).toMatchObject({ trainedCount: 0, fair: 0, underServed: [] });
+  it("does not blame someone who worked far fewer days", () => {
+    const r = analyse([agent(1, 12, 24), agent(2, 6, 12), agent(3, 12, 24)], "email").rows;
+    expect(r.every((x) => x.status === "on")).toBe(true);
+  });
+  it("ignores noise when almost nobody got the task, and compares only the calling team on Calls", () => {
+    expect(analyse([agent(1, 1, 20), agent(2, 0, 20)], "email").rows.map((r) => r.status)).toEqual(["few", "few"]);
+    const calls = (n: number, team: boolean): AgentDays => ({ ...agent(n, 0, 20, ["calls"], team), days: { chat: 0, email: 0, calls: n, orm: 0 } });
+    expect(analyse([calls(5, true), calls(0, false)], "calls").trainedCount).toBe(1);
   });
 });

@@ -28,7 +28,7 @@ export function Table({ rows, onOpen }: { rows: RosterRow[]; onOpen?: (r: Roster
                     <span className="font-semibold">{r.name}</span>
                     {r.team === "ir" && <LevelTag level={r.level} />}
                     {r.team === "tl" && <Tag kind="tl">TL</Tag>}
-                    {r.team !== "tl" && r.team !== "ir" && <Tag>{r.team === "leadership" ? "Senior TL" : r.team === "quality" ? "QA" : r.team === "operations" ? "Ops" : "L&D"}</Tag>}
+                    {r.team !== "tl" && r.team !== "ir" && <Tag>{r.team === "leadership" ? "Senior TL" : r.team === "manager" ? "Manager" : r.team === "quality" ? "QA" : r.team === "operations" ? "Ops" : "L&D"}</Tag>}
                   </span>
                 </td>
                 <td className="px-4 py-2.5">

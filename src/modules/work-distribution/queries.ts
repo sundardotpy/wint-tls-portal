@@ -8,7 +8,7 @@ import type { AgentDays } from "./distribution";
 /** Active associates with the days they held each task between `from` and `to`, and the days they worked at all. */
 export async function getAgentDays(from: string, to: string): Promise<AgentDays[]> {
   const r = await db.execute(sql`
-    select p.id::int as id, p.name, coalesce(tl.name, 'Unassigned') as pod,
+    select p.id::int as id, p.name, coalesce(tl.name, 'Unassigned') as pod, p.is_calling_team as "callingTeam",
            count(distinct e.date) filter (where e.status in ('working', 'half_day', 'extra_day'))::int as "daysWorked",
            count(distinct a.date) filter (where a.channel = 'chat')::int as chat,
            count(distinct a.date) filter (where a.channel = 'email')::int as email,
@@ -20,10 +20,10 @@ export async function getAgentDays(from: string, to: string): Promise<AgentDays[
       left join roster_entries e on e.person_id = p.id and e.date between ${from} and ${to}
       left join roster_assignments a on a.entry_id = e.id and a.role = 'doer'
      where p.team = 'ir' and p.is_active
-     group by p.id, p.name, tl.name
+     group by p.id, p.name, tl.name, p.is_calling_team
      order by p.name`);
   return (r.rows as unknown as (Record<TrainedTask, number> & Omit<AgentDays, "days">)[]).map((x) => ({
-    id: x.id, name: x.name, pod: x.pod, daysWorked: x.daysWorked, trained: x.trained,
+    id: x.id, name: x.name, pod: x.pod, daysWorked: x.daysWorked, callingTeam: x.callingTeam, trained: x.trained,
     days: Object.fromEntries(TRAINED_TASKS.map((t) => [t, x[t]])) as Record<TrainedTask, number>,
   }));
 }

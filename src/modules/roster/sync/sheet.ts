@@ -11,6 +11,8 @@ import type { RowInput } from "./payload";
 /** [row, column, text, background]: zero based, only cells with text, background left out when white. */
 export type SheetCell = [number, number, string, string?];
 export type SheetDay = { date: string; rows: RowInput[] };
+/** One column of the "New Team" table at the bottom of the tab: a TL's name and the people under it. */
+export type Pod = { tl: string; members: string[] };
 
 const DATE = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/;
 const MIN_RUN = 5; // a header is at least 5 date cells side by side (a week is 7)
@@ -33,7 +35,7 @@ export function hexToFill(hex: string | undefined): Fill {
   return { ...(r ? { red: r } : {}), ...(g ? { green: g } : {}), ...(b ? { blue: b } : {}) };
 }
 
-export function parseSheet(cells: SheetCell[]): { days: SheetDay[]; blocks: number; problems: string[] } {
+export function parseSheet(cells: SheetCell[]): { days: SheetDay[]; pods: Pod[]; blocks: number; problems: string[] } {
   const grid = new Map<string, { v: string; bg?: string }>();
   const byRow = new Map<number, number[]>();
   for (const [r, c, v, bg] of cells) {
@@ -44,6 +46,18 @@ export function parseSheet(cells: SheetCell[]): { days: SheetDay[]; blocks: numb
   }
   const rows = [...byRow.keys()].sort((a, b) => a - b);
   const at = (r: number, c: number) => grid.get(`${r},${c}`);
+
+  // The TL to team table starts at a cell "New Team". It sits right under the last week, so weeks must end there and it is read on its own.
+  const marker = rows.find((r) => byRow.get(r)!.some((c) => /^new team$/i.test(at(r, c)!.v)));
+  const pods: Pod[] = [];
+  if (marker !== undefined) {
+    const head = rows.find((r) => r > marker);
+    for (const c of byRow.get(head ?? -1) ?? []) {
+      const members: string[] = [];
+      for (let r = head! + 1; at(r, c) && !/^\d+$/.test(at(r, c)!.v); r++) members.push(at(r, c)!.v.replace(/\s*-\s*L\d\s*$/i, "").replace(/\s+/g, " "));
+      pods.push({ tl: at(head!, c)!.v.replace(/\s+/g, " "), members });
+    }
+  }
 
   // 1. header rows: runs of consecutive date cells
   type Block = { row: number; cols: number[]; dates: string[] };
@@ -63,7 +77,7 @@ export function parseSheet(cells: SheetCell[]): { days: SheetDay[]; blocks: numb
     const lo = b.cols[0], hi = b.cols[b.cols.length - 1];
     const nextHeader = blocks.filter((x) => x.row > b.row && x.cols[0] <= hi && x.cols[x.cols.length - 1] >= lo).map((x) => x.row).sort((a, c) => a - c)[0] ?? Infinity;
     for (const r of rows) {
-      if (r <= b.row + 1 || r >= nextHeader) continue; // r = header + 1 is the weekday names
+      if (r <= b.row + 1 || r >= Math.min(nextHeader, marker ?? Infinity)) continue; // r = header + 1 is the weekday names
       const texts = b.cols.map((c) => at(r, c));
       const filled = texts.filter((x): x is { v: string; bg?: string } => Boolean(x));
       if (!filled.length) continue;
@@ -80,7 +94,7 @@ export function parseSheet(cells: SheetCell[]): { days: SheetDay[]; blocks: numb
     }
   }
   for (const b of blocks) for (const d of b.dates) if (!out.has(d)) problems.push(`no people found under the header for ${d}`);
-  return { days: [...out].map(([date, r]) => ({ date, rows: r })).sort((a, b) => a.date.localeCompare(b.date)), blocks: blocks.length, problems };
+  return { pods, days: [...out].map(([date, r]) => ({ date, rows: r })).sort((a, b) => a.date.localeCompare(b.date)), blocks: blocks.length, problems };
 }
 
 /** Fingerprint of one day's rows as the sheet sent them. */

@@ -89,6 +89,19 @@ describe("through the existing rules", () => {
   });
 });
 
+describe("New Team table", () => {
+  const withTable = parseSheet(toCells([
+    ...GRID.slice(0, 7), ["12", "12", "13", "12", "12", "3", "3"],
+    ["", "New Team"], ["Harsh", "Kriti"], ["Bhavika - L2", "Sneha"], ["Dhanush N C", "Divya"], ["7", "6"],
+  ]));
+  it("reads each TL column and ends it at the count row", () => {
+    expect(withTable.pods).toEqual([{ tl: "Harsh", members: ["Bhavika", "Dhanush N C"] }, { tl: "Kriti", members: ["Sneha", "Divya"] }]);
+  });
+  it("is not read as people of the last week", () => {
+    expect(withTable.days.some((d) => d.rows.some((r) => r.n === "New Team"))).toBe(false);
+  });
+});
+
 describe("dayHash", () => {
   it("changes when a cell or a colour changes, not otherwise", () => {
     const rows = day("2026-10-07").rows;

@@ -128,3 +128,6 @@ A trigger in the IMPORTRANGE copy does not fire when the parent is edited (the c
 - A cell with `-` means not on the roster that day. The name of a row is its first filled cell (`Harsh (ORM)`), matched to people by name and aliases.
 - `dryRun: true` reports what would change and writes nothing. The reply lists `synced`, `unchanged`, `skipped` and, per day, `changedNames` and `unknown`.
 - The Claude routine above still works; run only one of them.
+
+## TL to team table ("New Team")
+The block under the last week of the tab (a cell `New Team`, then one column per TL with their people below, ending at a row of numbers) is read on every sheet sync. It is no longer mistaken for people of the last week. The reply carries `pods: { applied, changes, unmatched }`: who would move to which TL, and names that match nobody (add an alias, e.g. `Priya Sundar` for Sundar). Nothing is written unless the Vercel env var `SYNC_PODS=1` is set; then each change sets `people.tl_id` (TLs are skipped and no one is ever cleared).

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { pool } from "@/core/db";
 import { addDays, todayIST } from "@/core/dates";
 import { applyPayload, logRun, type DayResult } from "@/modules/roster/sync/apply";
+import { podChanges } from "@/modules/roster/sync/pods";
 import { dayHash, parseSheet } from "@/modules/roster/sync/sheet";
 import { authorised } from "@/modules/roster/sync/token";
 
@@ -69,10 +70,17 @@ export async function POST(req: Request) {
       }
     }
     await logRun(client, source, dryRun, results);
+
+    // The sheet's "New Team" table: always reported, written to people.tl_id only when SYNC_PODS=1 (it never clears a TL).
+    const pe = await client.query("select id, name, team::text as team, aliases, tl_id::int as \"tlId\" from people where is_active");
+    const pods = podChanges(sheet.pods, pe.rows);
+    if (!dryRun && process.env.SYNC_PODS === "1") {
+      for (const c of pods.changes) await client.query("update people set tl_id = $2 where id = $1", [c.id, c.tlId]);
+    }
     const synced = results.filter((r) => !r.skipped).length;
     const unchanged = days.length - todo.length;
     const ok = synced > 0 || unchanged > 0;
-    return NextResponse.json({ ok, dryRun, synced, unchanged, skipped: results.length - synced, windowDays: days.length, problems: sheet.problems, results }, { status: ok ? 200 : 422 });
+    return NextResponse.json({ ok, dryRun, synced, unchanged, skipped: results.length - synced, windowDays: days.length, problems: sheet.problems, pods: { applied: process.env.SYNC_PODS === "1" && !dryRun, ...pods }, results }, { status: ok ? 200 : 422 });
   } catch (e) {
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : "Sync failed." }, { status: 500 });
   } finally {

@@ -17,7 +17,7 @@ Migrations are plain SQL with dbmate markers (`-- migrate:up` / `-- migrate:down
 Adding a module (Team Management, Leave Analytics, SQL Repo, API Repo, 1:1s):
 - Prefix new tables with the module name (`sqlrepo_queries`, `oneonone_notes`), except where the name is already unambiguous.
 - Reference `people (id)`; do not copy names into module tables.
-- Put reference data the module needs on Neon (like `tools`) in its migration, since the seed is local only.
+- Put reference data the module needs on Neon (like `tools`) in its migration, since there is no seed.
 - Expose cross-module reads through a view, so the owning module can change its tables without breaking readers.
 
 ## Scale notes

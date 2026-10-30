@@ -1,4 +1,4 @@
-// Everything is in IST. Vercel and Docker run in UTC, so never use the server's local date.
+// Everything is in IST. Vercel runs in UTC, so never use the server's local date.
 export const TZ = "Asia/Kolkata";
 
 const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });

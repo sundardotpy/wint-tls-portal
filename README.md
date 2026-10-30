@@ -2,7 +2,7 @@
 
 Internal portal for Wint Wealth's CX team leads. One place for the daily roster, the TL query slots, escalated Slack cases, leave analytics and the team's everyday tools.
 
-**Run it in one command:** `docker compose up --build`, open http://localhost:3000, pick your name, key `wintcxtl`.
+**Run it:** `npm install && npm run dev` with `DATABASE_URL` pointing at the Neon `dev` branch (see below), open http://localhost:3000, pick your name.
 
 ## What is in it
 
@@ -29,23 +29,9 @@ The bot posts only in the TL channel (`SLACK_TL_CHANNEL_ID`). It never posts in 
 
 ## Run locally
 
-```bash
-docker compose up --build        # db, migrations, seed data and the app
-docker compose down -v           # to start clean
-```
-
-| Service | Does |
-|---|---|
-| `db` | Postgres 16 on 5432 (user and password `postgres`, database `wint_tls`) |
-| `migrate` | Applies `db/migrations` with dbmate |
-| `seed` | Loads the roster seed (Aug to early Oct 2026) and any `db/seed/local/*.sql`. Reloaded on every `up`, so overrides reset |
-| `app` | The Next.js app on 3000 (a production build) |
-
-To work on the app with hot reload, run only the database and the app locally:
+There is no local database. Copy `.env.example` to `.env.local` and set `DATABASE_URL` to the Neon `dev` branch of the `cx-tls` project (a copy of production; refresh it with `reset_from_parent` in the Neon console). Apply new migrations to it before production.
 
 ```bash
-docker compose up db migrate seed
-cp .env.example .env.local
 npm install && npm run dev
 ```
 
@@ -71,15 +57,14 @@ Copy `.env.example`. Only the first four are needed to run the roster.
 
 - **Roster:** a Google Apps Script in the roster spreadsheet sends columns A to O to `POST /api/roster-sync/sheet` (hourly and daily at 9:45 IST). A day whose sheet content has not changed is skipped, so TL overrides last until that day is edited in the sheet. The older Claude routine posting to `/api/roster-sync` still works. Details, script and setup: [docs/ROSTER_SYNC.md](docs/ROSTER_SYNC.md), [docs/roster-sheet-sync.gs](docs/roster-sheet-sync.gs).
 - **Slack replies:** the Slack Events API calls `POST /api/slack/events`; only replies in tracked threads are kept.
-- **Seed (local only):** `scripts/seed_from_sheet.py` rebuilds `db/seed/seed.sql` from a roster export.
 
 ## Repo map
 
 ```
 db/migrations/        SQL migrations (dbmate), numbered; each rolls back cleanly. Conventions: db/README.md
-db/seed/              local seed data; team-structure.xlsx is git-ignored
+db/seed/              tools-bookmarks.csv (source of the tools migration)
 docs/                 DEPLOY.md, ROSTER_SYNC.md, roster-sheet-sync.gs (Apps Script), slack-data-fetch-prompt.md
-scripts/              seed_from_sheet.py, build_tools_migration.py, check_slack_export.py
+scripts/              build_tools_migration.py, check_slack_export.py
 src/app/              routes: (portal) pages, (public) read-only roster, login, api (roster-sync, slack, cases feed)
 src/core/             db, auth, dates (IST), channels, AI keys, app shell (nav, settings, notifiers), UI pieces
 src/modules/          one folder per module; registry.ts drives the nav
@@ -100,13 +85,6 @@ No accounts in the beta. `ACCESS_KEY` is the shared team key; `SESSION_SECRET` s
 - Only calling team IRs can be put on Calls. Only one IR on ORM per day.
 - Only IRs and TLs hold channels; Neha, Quality, Operations and L&D show availability only.
 - Overrides update the row directly (no history) and last until the sheet changes that day (or the 9:45 daily sync replaces it).
-
-## Seed data assumptions
-
-- Untagged IRs on a working day are placed on Chat (BOT).
-- Calling team = "Calling / Chat" in the team structure file.
-- Every IR in the mapping sheet is assigned to a TL pod (`PODS` in `scripts/seed_from_sheet.py`, mirrored in `seed.sql`).
-- Anusha has resigned and is skipped. Vaibhavi is L&D. Anisto is on the roster but not in the structure file, so is seeded as an IR.
 
 ## Public roster for associates (no login)
 

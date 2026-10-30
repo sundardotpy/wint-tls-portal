@@ -1,4 +1,4 @@
-// The one Postgres pool (local Docker or Neon's pooled URL) and the Drizzle client built on it.
+// The one Postgres pool (Neon's pooled URL) and the Drizzle client built on it.
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 

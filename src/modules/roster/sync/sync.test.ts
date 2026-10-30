@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { matchPerson, parseCell, statusFromFill, type Fill, type PersonRef, type Team } from "./parse";
 import { applyPayload, buildDay, type Db } from "./apply";
@@ -70,24 +69,6 @@ describe("names", () => {
   it("stops at a word boundary", () => {
     expect(matchPerson("Saira", people)).toBeNull();
     expect(matchPerson("Sai - SIP", people)?.person.id).toBe(1);
-  });
-
-  // Every spelling used in the sheet snapshot must resolve to the right person with the seed's people and aliases.
-  it("resolves every spelling in the snapshot", () => {
-    const seed = readFileSync("db/seed/seed.sql", "utf8");
-    const all: PersonRef[] = [...seed.matchAll(/insert into people \(.*?\) values \('([^']*)', '\{([^}]*)\}', (?:'[^']*'|NULL), '(\w+)'/g)]
-      .map((m, i) => ({ id: i + 1, name: m[1], team: m[3] as Team, aliases: m[2] ? m[2].split(",") : [] }));
-    expect(all.length).toBeGreaterThan(50);
-    const bad: string[] = [];
-    for (const line of readFileSync("db/seed/roster-snapshot.txt", "utf8").split("\n")) {
-      if (!line.trim() || line.startsWith("#")) continue;
-      const [canonical, spellings] = line.split("|");
-      for (const sp of spellings.split(",")) {
-        const m = matchPerson(sp + " ", all);
-        if (m?.person.name !== canonical) bad.push(`${sp} -> ${m?.person.name ?? "nobody"} (expected ${canonical})`);
-      }
-    }
-    expect(bad).toEqual([]);
   });
 });
 

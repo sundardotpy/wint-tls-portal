@@ -39,11 +39,7 @@
 4. Region: pick Singapore (`sin1`) to sit next to Neon `ap-southeast-1`.
 
 ## Data
-Loaded into Neon from the Google Sheet "CX Team Essentials" > "Roster CX Team" (weeks of 28 Sep and 5 Oct), pulled through the Google Sheets connector. The same snapshot is in `db/seed/roster-snapshot.txt` and drives the local seed:
-
-```
-python3 scripts/seed_from_sheet.py --structure db/seed/team-structure.xlsx --snapshot db/seed/roster-snapshot.txt
-```
+Loaded into Neon from the Google Sheet "CX Team Essentials" > "Roster CX Team" (weeks of 28 Sep and 5 Oct), pulled through the Google Sheets connector.
 
 The roster stops at 10 Oct. After that the 9:40 AM sync (contract at the bottom of migration 1) has to keep filling it, or a newer snapshot has to be loaded. Anusha (resigned) is not loaded.
 

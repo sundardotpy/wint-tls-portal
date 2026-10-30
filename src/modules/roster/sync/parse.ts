@@ -1,5 +1,5 @@
 // Turns one cell of the "Roster CX Team" sheet into a roster entry. Pure functions, no I/O, so the
-// rules are unit tested. The same rules are used by scripts/seed_from_sheet.py for the local seed.
+// rules are unit tested.
 
 export type Team = "ir" | "tl" | "quality" | "operations" | "lnd" | "leadership";
 export type Status = "working" | "leave" | "half_day" | "sabbatical" | "maternity" | "extra_day" | "week_off";

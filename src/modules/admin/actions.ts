@@ -112,7 +112,7 @@ export async function previewMessage(kind: string, text: string, live = false): 
   }
   if (kind === "evening") return { ok: true, message: "Preview with made-up numbers. Nothing was posted.", text: eveningMessage(sampleQueue(), new Date(), text) };
   const b = await buildMorning(text);
-  return b.ok ? { ok: true, message: "Preview with today's real roster. Nothing was posted.", text: b.text } : fail(b.error);
+  return b.ok ? { ok: true, message: "Preview with today's real roster and the live Robylon queue. Nothing was posted.", text: b.text } : fail(b.error);
 }
 
 /** Posts the wording in the box to the daily channel now, filled in with real data (today's roster, or the live Robylon queue). Not saved, and outside the once-a-day guard. */

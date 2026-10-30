@@ -8,6 +8,7 @@ import type { Built } from "./cron";
 import { morningMessage } from "./message";
 import { pickAgents } from "./picker";
 import { getAgents } from "./queries";
+import type { Queue } from "./queue";
 import { readQueueLive } from "./queue-live";
 import { eveningMessage } from "./queue-message";
 import { KEYS } from "./templates";
@@ -19,7 +20,18 @@ export async function buildMorning(template?: string): Promise<Built> {
   const agents = await getAgents(today);
   if (!agents.length) return { ok: false, error: "No associates are on today's roster yet, so there is nothing to suggest.", status: 422 };
   const picks = pickAgents(agents);
-  return { ok: true, text: morningMessage({ today, weekFrom: mondayOf(today), working: agents.length, picks, template: template ?? (await getSetting(KEYS.morning)) }), detail: { picks } };
+  // The queue counts are an extra: if Robylon cannot be read, the suggestions still go out and the counts say "not available".
+  let queue: Queue | null = null, robylonError: string | undefined;
+  const who = await robylonUser();
+  if (!who.ok) robylonError = who.error;
+  else {
+    try { queue = await readQueueLive(who.user); }
+    catch (e) { robylonError = e instanceof Error ? e.message : "Could not read Robylon."; }
+  }
+  return {
+    ok: true, detail: { picks, queue, ...(robylonError && { robylonError }) },
+    text: morningMessage({ today, weekFrom: mondayOf(today), working: agents.length, picks, queue, template: template ?? (await getSetting(KEYS.morning)) }),
+  };
 }
 
 export async function buildEvening(template?: string): Promise<Built> {

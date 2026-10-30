@@ -4,7 +4,7 @@ import { requireSession } from "@/core/auth";
 import { adminEnabled, adminUser } from "@/core/admin";
 import { SETTINGS, type SettingGroup } from "@/core/config-defs";
 import { Button } from "@/core/ui/Button";
-import { disconnectRobylonFor, checkDatabase, checkOllama, checkOpenRouter, checkSlackBot, clearTodaysPost, fillTrainingFromRoster, giveEveryoneChatAndCalls, lock, postDailyNow, previewDaily, readRobylonNow, sendSlackTest } from "@/modules/admin/actions";
+import { checkDelivery, resendIfMissing, disconnectRobylonFor, checkDatabase, checkOllama, checkOpenRouter, checkSlackBot, clearTodaysPost, fillTrainingFromRoster, giveEveryoneChatAndCalls, lock, postDailyNow, previewDaily, readRobylonNow, sendSlackTest } from "@/modules/admin/actions";
 import { adminOverview } from "@/modules/admin/queries";
 import { GateForm, MessageEditor, Runs, SettingField } from "@/modules/admin/components/AdminUI";
 import { getSetting } from "@/core/config";
@@ -64,7 +64,8 @@ export default async function AdminPage() {
       <Section title="Scheduler" blurb="Your scheduler calls these two addresses with the cron token as a Bearer token. Add ?dry=1 to look without posting.">
         <div>{fields("Scheduler")}</div>
         <pre className="overflow-x-auto rounded-[14px] bg-sunken px-4 py-3 text-[12px] leading-5">{`curl -X POST -H "Authorization: Bearer <cron token>" ${base}/api/slack/morning    # 9:00 AM
-curl -X POST -H "Authorization: Bearer <cron token>" ${base}/api/slack/evening    # 6:30 PM`}</pre>
+curl -X POST -H "Authorization: Bearer <cron token>" ${base}/api/slack/evening    # 6:30 PM
+curl -X POST -H "Authorization: Bearer <cron token>" ${base}/api/slack/verify     # 9:15 AM and 6:45 PM: sends again if missing`}</pre>
         <Runs actions={[
           { label: "Preview 9 AM", run: previewDaily.bind(null, "morning") }, { label: "Post 9 AM now", run: postDailyNow.bind(null, "morning"), confirm: "Post the 9 AM message to Slack now?" },
           { label: "Preview 6:30 PM", run: previewDaily.bind(null, "evening") }, { label: "Post 6:30 PM now", run: postDailyNow.bind(null, "evening"), confirm: "Post the 6:30 PM message to Slack now?" },
@@ -73,6 +74,31 @@ curl -X POST -H "Authorization: Bearer <cron token>" ${base}/api/slack/evening  
           <p className="mb-2 text-[12px] font-semibold text-ink-2">Recent scheduled posts (the once-a-day guard)</p>
           {o.posts.length ? <ul className="text-[13px]">{o.posts.map((p) => <li key={p.kind + p.day} className="flex gap-3 border-t border-line py-1.5 first:border-0"><span className="w-20 font-medium">{p.kind === "morning" ? "9 AM" : "6:30 PM"}</span><span className="text-ink-2">{p.day}</span><span className="ml-auto text-ink-3">{when(p.postedAt)}</span></li>)}</ul> : <p className="text-[13px] text-ink-3">Nothing posted yet.</p>}
           <div className="mt-3"><Runs actions={[{ label: "Let 9 AM post again today", run: clearTodaysPost.bind(null, "morning") }, { label: "Let 6:30 PM post again today", run: clearTodaysPost.bind(null, "evening") }]} /></div>
+        </div>
+      </Section>
+
+      <Section title="Delivery" blurb="Did today's messages go out? The scheduler's /api/slack/verify call (a few minutes after each post) checks and, if a message is missing and still worth sending, sends it again: the 9 AM one until 12:00 PM, the 6:30 PM one until 9:30 PM.">
+        <Runs actions={[
+          { label: "Check delivery now", run: checkDelivery },
+          { label: "Resend 9 AM if missing", run: resendIfMissing.bind(null, "morning"), confirm: "If today's 9 AM message is not in the channel, send it now?" },
+          { label: "Resend 6:30 PM if missing", run: resendIfMissing.bind(null, "evening"), confirm: "If today's 6:30 PM message is not in the channel, send it now?" },
+        ]} />
+        <p className="text-[12px] leading-5 text-ink-3">To confirm a message is still in the channel (not deleted), the bot needs to read it: add <code>channels:history</code> (public channel) or <code>groups:history</code> (private channel) under OAuth &amp; Permissions and reinstall the app. Without it, "posted" means Slack accepted the message.</p>
+        <div>
+          <p className="mb-2 text-[12px] font-semibold text-ink-2">Recent tries</p>
+          {o.log.length ? (
+            <ul className="text-[13px]">
+              {o.log.map((l, i) => (
+                <li key={i} className="flex flex-wrap items-baseline gap-x-3 border-t border-line py-1.5 first:border-0">
+                  <span className="w-16 font-medium">{l.kind === "morning" ? "9 AM" : "6:30 PM"}</span>
+                  <span className={l.outcome === "posted" || l.outcome === "resent" ? "w-16 font-semibold text-brand-700" : l.outcome === "skipped" ? "w-16 text-ink-3" : "w-16 font-semibold text-leave"}>{l.outcome}</span>
+                  <span className="text-ink-2">{l.via}</span>
+                  <span className="min-w-0 flex-1 truncate text-ink-3" title={l.detail ?? ""}>{l.detail}</span>
+                  <span className="text-ink-3">{when(l.at)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-[13px] text-ink-3">Nothing logged yet.</p>}
         </div>
       </Section>
 

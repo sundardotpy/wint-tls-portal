@@ -13,3 +13,6 @@ const FIX: Record<string, string> = {
 
 /** "channel_not_found: Slack cannot show…", or just the code when there is nothing to add. */
 export const slackHint = (code: string) => (FIX[code] ? `${code}: ${FIX[code]}` : code);
+
+/** Errors that often pass on a second try: Slack's own hiccups, its rate limit, a dropped connection. Anything else (wrong channel, bad token) will not. */
+export const isTransient = (code: string) => ["ratelimited", "rate_limited", "internal_error", "service_unavailable", "fatal_error", "request_timeout", "could not reach Slack"].includes(code);

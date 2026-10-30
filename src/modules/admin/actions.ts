@@ -10,6 +10,8 @@ import { settingDef, validateSetting } from "@/core/config-defs";
 import { buildEvening, buildMorning } from "@/modules/slack-daily/build";
 import { postDaily } from "@/modules/slack-daily/slack";
 import { slackHint } from "@/modules/slack-daily/slack-errors";
+import { ensureDelivered, noteManualPost } from "@/modules/slack-daily/delivery";
+import { logAttempt } from "@/modules/slack-daily/log";
 import { eveningMessage, sampleQueue } from "@/modules/slack-daily/queue-message";
 import { KEYS, checkTemplate, type Kind } from "@/modules/slack-daily/templates";
 
@@ -81,12 +83,14 @@ export async function previewDaily(kind: "morning" | "evening"): Promise<Res> {
   return b.ok ? { ok: true, message: "Preview only, nothing was posted.", text: b.text } : fail(b.error);
 }
 
-/** Posts now, outside the once-a-day guard, so the scheduler's own post still goes out later. */
+/** Posts now, outside the once-a-day guard, so the scheduler's own post still goes out later (unless the scheduled time has already passed: then it counts as today's delivery). */
 export async function postDailyNow(kind: "morning" | "evening"): Promise<Res> {
   await requireAdmin();
   const b = await builder[kind]();
   if (!b.ok) return fail(b.error);
   const r = await postDaily(b.text);
+  await logAttempt(kind, "admin", r.ok ? "posted" : "failed", r.ok ? `ts ${r.ts}` : r.error);
+  if (r.ok) await noteManualPost(kind, r.ts);
   return r.ok ? { ok: true, message: "Posted to the daily channel.", text: b.text } : fail(`Slack: ${r.error}`);
 }
 
@@ -95,6 +99,22 @@ export async function clearTodaysPost(kind: "morning" | "evening"): Promise<Res>
   const r = await pool.query("delete from slack_daily_posts where kind = $1 and post_date = $2", [kind, todayIST()]);
   done();
   return { ok: true, message: r.rowCount ? "Cleared. The scheduler can post again today." : "Nothing to clear: it has not posted today." };
+}
+
+// ---- Delivery ----
+/** Asks Slack whether today's two messages were posted and are still there. Changes nothing. */
+export async function checkDelivery(): Promise<Res> {
+  await requireAdmin();
+  const rs = [await ensureDelivered("morning", { via: "admin", dry: true }), await ensureDelivered("evening", { via: "admin", dry: true })];
+  return { ok: !rs.some((r) => r.action === "would_resend" || r.action === "missed"), message: "Checked against Slack just now. Nothing was sent.", text: rs.map((r) => `• ${r.message}`).join("\n") };
+}
+
+/** Sends today's message again if it is not in the channel. From here it ignores the time window, so use it when you know it is needed. */
+export async function resendIfMissing(kind: "morning" | "evening"): Promise<Res> {
+  await requireAdmin();
+  const r = await ensureDelivered(kind, { via: "admin", ignoreWindow: true });
+  done();
+  return r.action === "failed" ? fail(r.message) : { ok: true, message: r.message };
 }
 
 // ---- The wording of the two messages ----
@@ -124,6 +144,8 @@ export async function sendMessage(kind: string, text: string): Promise<Res> {
   const b = kind === "morning" ? await buildMorning(text) : await buildEvening(text);
   if (!b.ok) return fail(b.error);
   const r = await postDaily(b.text);
+  await logAttempt(kind, "admin", r.ok ? "posted" : "failed", r.ok ? `ts ${r.ts}` : r.error);
+  if (r.ok) await noteManualPost(kind, r.ts);
   return r.ok ? { ok: true, message: "Sent to the daily channel.", text: b.text } : fail(`Slack: ${r.error}`);
 }
 

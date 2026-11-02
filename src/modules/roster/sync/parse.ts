@@ -58,11 +58,10 @@ export function parseCell(text: string | null | undefined, fill: Fill, team: Tea
 
   const channels = new Set<Channel>();
   if (team === "tl") {
-    for (const m of t.matchAll(/\((.*?)\)/g)) {
-      for (const x of m[1].split(/[,&/]/)) {
-        const c = CH_TL[x.trim().toLowerCase()];
-        if (c) channels.add(c);
-      }
+    // "Harsh (Calls, ORM)" and the November style "Puja - ORM" / "Bhavika - Email": the channel words after the name.
+    for (const x of toks) {
+      const c = CH_TL[x.toLowerCase()];
+      if (c) channels.add(c);
     }
   } else if (team === "ir") {
     for (const x of toks) {

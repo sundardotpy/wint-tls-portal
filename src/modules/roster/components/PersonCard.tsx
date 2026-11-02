@@ -5,7 +5,7 @@ import { cn } from "@/core/ui/cn";
 import type { RosterRow } from "../types";
 
 export function metaFor(r: RosterRow): string {
-  if (r.role === "supervisor") return "Supervising";
+  if (r.role === "supervisor") return r.pod?.length ? `Supervising ${r.pod.length}: ${r.pod.join(", ")}` : "Supervising";
   const parts: string[] = [];
   parts.push(r.shift === "12_to_9" ? "12 to 9" : "10 to 7");
   if (r.availability === "first_half") parts.push("1st half");

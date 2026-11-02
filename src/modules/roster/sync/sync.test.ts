@@ -56,6 +56,13 @@ describe("parseCell", () => {
     expect(parseCell("Anusha (BOT, calls)", WHITE, "tl", "Anusha").channels).toEqual(["calls", "chat"]);
     expect(parseCell("Puja ", WHITE, "tl", "Puja").channels).toEqual([]);
   });
+  it("TL channel tags after a dash, as in the November sheet", () => {
+    expect(parseCell("Manorathi - Calls", WHITE, "tl", "Manorathi").channels).toEqual(["calls"]);
+    expect(parseCell("Bhavika - Email", WHITE, "tl", "Bhavika").channels).toEqual(["email"]);
+    expect(parseCell("Vedant - BOT", WHITE, "tl", "Vedant").channels).toEqual(["chat"]);
+    expect(parseCell("Puja - ORM", WHITE, "tl", "Puja").channels).toEqual(["orm"]);
+    expect(parseCell("Harsh (12-9)", WHITE, "tl", "Harsh").channels).toEqual([]);
+  });
   it("leadership and quality hold no channels", () => expect(parseCell("Neha", WHITE, "leadership", "Neha").channels).toEqual([]));
 });
 

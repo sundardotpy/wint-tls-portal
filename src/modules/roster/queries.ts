@@ -2,7 +2,7 @@
 import "server-only";
 import { sql } from "drizzle-orm";
 import { db } from "@/core/db";
-import { effectiveShift } from "@/core/channels";
+import { effectiveShift, isWorking } from "@/core/channels";
 import type { RosterRow, Staffing, Violation } from "./types";
 
 const ROW = sql`
@@ -20,7 +20,12 @@ export async function getRosterDay(date: string): Promise<RosterRow[]> {
   return withWeekendShift(r.rows as unknown as RosterRow[]);
 }
 
-const withWeekendShift = (rows: RosterRow[]) => rows.map((x) => ({ ...x, shift: effectiveShift(x.date, x.shift) }));
+const withWeekendShift = (rows: RosterRow[]) => {
+  // The sheet no longer tags TLs with channels, so a TL supervises their pod: the people with tl_id = the TL who are working that day.
+  const pods = new Map<string, string[]>();
+  for (const x of rows) if (x.tlId && isWorking(x.status)) pods.set(`${x.date}|${x.tlId}`, [...(pods.get(`${x.date}|${x.tlId}`) ?? []), x.name]);
+  return rows.map((x) => ({ ...x, shift: effectiveShift(x.date, x.shift), ...(x.team === "tl" ? { pod: pods.get(`${x.date}|${x.personId}`) ?? [] } : {}) }));
+};
 
 export async function getRosterRange(from: string, to: string): Promise<RosterRow[]> {
   const r = await db.execute(sql`${ROW} where date between ${from} and ${to} order by ${TEAM_ORDER}, name, date`);

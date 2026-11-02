@@ -7,13 +7,18 @@ export const WINDOW_MID = (WINDOW_START + WINDOW_END) / 2;
 export type Slot = { start: number; end: number };
 export type SlotGroup = "first" | "full" | "second";
 
-/** Equal slots, boundaries at 10 AM + i * (540 / n) rounded to the whole minute (no 15 minute rounding). */
-export function splitDay(n: number): Slot[] {
+/** TLs on the 12 to 9 shift take the evening, 7 to 9 PM, fixed. Everyone else splits 10 AM to 7 PM. */
+export const EVENING_START = WINDOW_END;
+export const EVENING_END = 21 * 60;
+
+/** Equal slots, boundaries at start + i * (span / n) rounded to the whole minute (no 15 minute rounding). */
+function splitRange(start: number, end: number, n: number): Slot[] {
   if (n <= 0) return [];
-  const span = WINDOW_END - WINDOW_START;
-  const b = Array.from({ length: n + 1 }, (_, i) => WINDOW_START + Math.round((i * span) / n));
+  const b = Array.from({ length: n + 1 }, (_, i) => start + Math.round((i * (end - start)) / n));
   return Array.from({ length: n }, (_, i) => ({ start: b[i], end: b[i + 1] }));
 }
+export const splitDay = (n: number) => splitRange(WINDOW_START, WINDOW_END, n);
+export const splitEvening = (n: number) => splitRange(EVENING_START, EVENING_END, n);
 
 /** Which part of the day a TL can take: a half day TL only their half, everyone else any time. */
 export function slotGroup(status: string, availability: string): SlotGroup {

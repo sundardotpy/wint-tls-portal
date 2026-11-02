@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { arrange, outsideHalf, slotGroup, splitDay, type SlotGroup } from "./split";
+import { arrange, outsideHalf, slotGroup, splitDay, splitEvening, type SlotGroup } from "./split";
 
 const hhmm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+
+describe("splitEvening", () => {
+  it("one 12 to 9 TL holds 7 to 9 PM", () => expect(splitEvening(1)).toEqual([{ start: 1140, end: 1260 }]));
+  it("two split it in half", () => expect(splitEvening(2).map((s) => `${hhmm(s.start)}-${hhmm(s.end)}`)).toEqual(["19:00-20:00", "20:00-21:00"]));
+  it("none, no slots", () => expect(splitEvening(0)).toEqual([]));
+});
 
 describe("splitDay", () => {
   it("6 TLs get 90 minutes each", () => {

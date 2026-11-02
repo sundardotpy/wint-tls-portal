@@ -17,7 +17,7 @@ export function toPublicRow(r: RosterRow): RosterRow {
   return {
     date: r.date, entryId: r.entryId, personId: r.personId, name: r.name, team: r.team, tlName: r.tlName,
     status: r.status, shift: r.shift, availability: r.availability, isLate: r.isLate, channels: r.channels,
-    role: r.role, avatarUrl: r.avatarUrl,
+    role: r.role, avatarUrl: r.avatarUrl, pod: r.pod,
     // blanked, not omitted, so the shared roster components keep their shape
     level: null, tlId: null, source: "sheet", note: null, updatedBy: null, isCallingTeam: false, inSlotRotation: false,
   };

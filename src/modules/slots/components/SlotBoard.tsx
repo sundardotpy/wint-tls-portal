@@ -13,18 +13,18 @@ import { Avatar } from "@/core/ui/Avatar";
 import { Button } from "@/core/ui/Button";
 import { Tag, STATUS_TAG } from "@/core/ui/Tag";
 import { cn } from "@/core/ui/cn";
-import { arrange, outsideHalf, slotGroup, splitDay, type SlotGroup } from "../split";
+import { EVENING_START, arrange, outsideHalf, slotGroup, splitDay, splitEvening, type SlotGroup } from "../split";
 import { publishSlots } from "../actions";
 import type { DutyTL, PublishedSlot } from "../queries";
 
 const PX_PER_MIN = 0.9;
 
-type Item = { id: number; name: string; avatarUrl?: string | null; group?: SlotGroup; start: number; end: number };
+type Item = { id: number; name: string; avatarUrl?: string | null; group?: SlotGroup; start: number; end: number; locked?: boolean };
 
 const HALF_LABEL: Record<SlotGroup, string | null> = { first: "First half only", second: "Second half only", full: null };
 
 function SlotBlock({ item, draft, now, next }: { item: Item; draft: boolean; now: number | null; next: boolean }) {
-  const s = useSortable({ id: item.id, disabled: !draft });
+  const s = useSortable({ id: item.id, disabled: !draft || item.locked });
   const live = now != null && now >= item.start && now < item.end;
   const pct = live ? ((now! - item.start) / (item.end - item.start)) * 100 : 0;
   return (
@@ -48,7 +48,7 @@ function SlotBlock({ item, draft, now, next }: { item: Item; draft: boolean; now
           s.isDragging && "shadow-lg",
         )}
       >
-        {draft && (
+        {draft && !item.locked && (
           <button {...s.attributes} {...s.listeners} aria-label={`Drag ${item.name}`} className="-ml-1 flex size-9 cursor-grab touch-none items-center justify-center rounded-md text-ink-3 hover:bg-sunken active:cursor-grabbing">
             <GripVertical className="size-5" />
           </button>
@@ -60,6 +60,7 @@ function SlotBlock({ item, draft, now, next }: { item: Item; draft: boolean; now
           {live && <div className="mt-2 h-1 overflow-hidden rounded-full bg-brand-100"><div className="h-full bg-brand-600" style={{ width: `${pct}%` }} /></div>}
         </div>
         {item.group && HALF_LABEL[item.group] && <Tag kind="extra">{HALF_LABEL[item.group]}</Tag>}
+        {item.locked && <Tag kind="shift">12 to 9 · fixed</Tag>}
         {live && <Tag kind="tl">On slot now</Tag>}
         {!live && next && <Tag>Up next</Tag>}
       </div>
@@ -78,7 +79,7 @@ function Side({ onDuty, off }: { onDuty: DutyTL[]; off: DutyTL[] }) {
               <Avatar name={t.name} src={t.avatarUrl} />
               <span className="min-w-0 flex-1">
                 <span className="block text-[13px] font-semibold">{t.name}</span>
-                <span className="block text-[11px] text-ink-3">{t.channels.length ? `Supervising ${t.channels.map((c) => CHANNEL_SHORT[c as Channel]).join(", ")}` : "No channel today"}</span>
+                <span className="block text-[11px] text-ink-3">{t.channels.length ? `Supervising ${t.channels.map((c) => CHANNEL_SHORT[c as Channel]).join(", ")}` : t.evening ? "12 to 9 · fixed 7 to 9 PM slot" : "10 to 7"}</span>
               </span>
               <Tag kind={t.status === "extra_day" || t.status === "half_day" ? "extra" : "edited"}>
                 {t.status === "extra_day" ? "Extra day" : t.status === "half_day" ? (HALF_LABEL[slotGroup(t.status, t.availability)] ?? "Half day") : "Working"}
@@ -116,9 +117,13 @@ export function SlotBoard({ date, today, onDuty, off, published, nowMinute }: {
   const avatars = new Map([...onDuty, ...off, ...published].map((t) => [t.personId, t.avatarUrl]));
   const groups = new Map([...onDuty, ...off].map((t) => [t.personId, slotGroup(t.status, t.availability)]));
   const groupOf = (id: number): SlotGroup => groups.get(id) ?? "full";
-  const dutyIds = arrange(onDuty.map((t) => t.personId), groupOf);
-  const publishedIds = published.map((p) => p.personId);
-  const mismatch = published.length > 0 && (publishedIds.some((id) => !dutyIds.includes(id)) || dutyIds.some((id) => !publishedIds.includes(id)));
+  // TLs on 12 to 9 hold the 7 to 9 PM slot, fixed. Only the others are arranged.
+  const eveningIds = onDuty.filter((t) => t.evening).map((t) => t.personId);
+  const dutyIds = arrange(onDuty.filter((t) => !t.evening).map((t) => t.personId), groupOf);
+  const publishedIds = published.filter((p) => p.start < EVENING_START).map((p) => p.personId);
+  const allDuty = [...dutyIds, ...eveningIds];
+  const allPublished = published.map((p) => p.personId);
+  const mismatch = published.length > 0 && (allPublished.some((id) => !allDuty.includes(id)) || allDuty.some((id) => !allPublished.includes(id)));
 
   const [draft, setDraft] = useState(published.length === 0);
   const [order, setOrder] = useState<number[]>(published.length ? publishedIds : dutyIds);
@@ -133,12 +138,15 @@ export function SlotBoard({ date, today, onDuty, off, published, nowMinute }: {
   );
 
   const items: Item[] = draft
-    ? splitDay(order.length).map((s, i) => ({ id: order[i], name: names.get(order[i]) ?? "?", avatarUrl: avatars.get(order[i]), group: groupOf(order[i]), ...s }))
-    : published.map((p) => ({ id: p.personId, name: p.name, avatarUrl: p.avatarUrl, group: groupOf(p.personId), start: p.start, end: p.end }));
+    ? [
+        ...splitDay(order.length).map((s, i) => ({ id: order[i], name: names.get(order[i]) ?? "?", avatarUrl: avatars.get(order[i]), group: groupOf(order[i]), ...s })),
+        ...splitEvening(eveningIds.length).map((s, i) => ({ id: eveningIds[i], name: names.get(eveningIds[i]) ?? "?", avatarUrl: avatars.get(eveningIds[i]), locked: true, ...s })),
+      ]
+    : published.map((p) => ({ id: p.personId, name: p.name, avatarUrl: p.avatarUrl, group: groupOf(p.personId), start: p.start, end: p.end, locked: p.start >= EVENING_START }));
   const liveIndex = liveNow == null ? -1 : items.findIndex((i) => liveNow >= i.start && liveNow < i.end);
 
   function onDragEnd(e: DragEndEvent) {
-    if (!e.over || e.active.id === e.over.id) return;
+    if (!e.over || e.active.id === e.over.id || !order.includes(Number(e.over.id))) return; // the fixed 7 to 9 PM slots are not drop targets
     setOrder((o) => arrange(arrayMove(o, o.indexOf(Number(e.active.id)), o.indexOf(Number(e.over!.id))), groupOf)); // half day TLs snap back to their half
   }
 
@@ -157,16 +165,16 @@ export function SlotBoard({ date, today, onDuty, off, published, nowMinute }: {
     });
   }
 
-  const n = draft ? order.length : published.length;
-  const lens = [...new Set(items.map((i) => i.end - i.start))].sort((a, b) => a - b);
+  const n = items.length;
+  const lens = [...new Set(items.filter((i) => !i.locked).map((i) => i.end - i.start))].sort((a, b) => a - b);
   const pub = published[0];
 
   return (
     <div className="flex flex-col gap-4 px-4 pb-8 pt-1 md:gap-5 md:px-8 md:pt-6">
       <section className="flex flex-wrap items-center gap-3 rounded-[14px] border border-line bg-surface px-4 py-3.5 md:px-5 md:py-4">
         <div className="mr-auto min-w-0">
-          <p className="text-[15px] font-semibold">{n} TL{n === 1 ? "" : "s"} on duty · 9 hours split equally</p>
-          <p className="text-xs text-ink-3">{n ? `${lens.join(" or ")} minutes each` : "Nobody in the rotation is working this day."}</p>
+          <p className="text-[15px] font-semibold">{n} TL{n === 1 ? "" : "s"} on duty · 10 AM to 7 PM split equally</p>
+          <p className="text-xs text-ink-3">{!n ? "Nobody in the rotation is working this day." : `${lens.length ? `${lens.join(" or ")} minutes each` : "No one on the day split"}${eveningIds.length ? ` · ${eveningIds.length} on 12 to 9 hold 7 to 9 PM, fixed` : ""}`}</p>
         </div>
         {draft ? (
           <>
@@ -218,7 +226,7 @@ export function SlotBoard({ date, today, onDuty, off, published, nowMinute }: {
           )}
           {items.length > 0 && (
             <div className="flex items-center gap-3">
-              <div className="w-14 text-right md:w-16"><p className="text-[13px] font-semibold">7:00</p><p className="text-[10px] font-medium text-ink-3">PM</p></div>
+              <div className="w-14 text-right md:w-16"><p className="text-[13px] font-semibold">{items.some((i) => i.locked) ? "9:00" : "7:00"}</p><p className="text-[10px] font-medium text-ink-3">PM</p></div>
               <p className="pl-6 text-xs font-medium text-ink-3">End of query window</p>
             </div>
           )}

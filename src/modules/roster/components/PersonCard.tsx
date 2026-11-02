@@ -11,6 +11,7 @@ export function metaFor(r: RosterRow): string {
   if (r.availability === "first_half") parts.push("1st half");
   if (r.availability === "second_half") parts.push("2nd half");
   if (r.tlName) parts.push(`Team: ${r.tlName}`);
+  if (r.team === "tl" && r.pod?.length) parts.push(`Supervising ${r.pod.length}: ${r.pod.join(", ")}`);
   return parts.join(" · ");
 }
 
@@ -31,7 +32,7 @@ export function PersonCard({ row, onOpen }: { row: RosterRow; onOpen?: (r: Roste
           {row.team === "ir" && <LevelTag level={row.level} />}
           {row.source === "app" && <span title={`Edited by ${row.updatedBy ?? "a TL"}`} className="size-1.5 shrink-0 rounded-full bg-brand-600" />}
         </span>
-        <span className="block truncate text-[11px] text-ink-2">{metaFor(row)}</span>
+        <span title={metaFor(row)} className="block truncate text-[11px] text-ink-2">{metaFor(row)}</span>
       </span>
       <span className="flex shrink-0 gap-1">
         {row.isLate && <Tag kind="late">Late</Tag>}

@@ -3,16 +3,17 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { db } from "@/core/db";
 import { timeToMinutes } from "@/core/dates";
+import { effectiveShift, type Shift } from "@/core/channels";
 
-export type DutyTL = { personId: number; name: string; avatarUrl: string | null; status: string; availability: string; channels: string[] };
+export type DutyTL = { personId: number; name: string; avatarUrl: string | null; status: string; availability: string; channels: string[]; evening: boolean };
 export type PublishedSlot = { position: number; personId: number; name: string; start: number; end: number; publishedAt: string | null; publishedBy: string | null; avatarUrl: string | null };
 
 /** TLs in the slot rotation who are on duty that day (working, extra day or half day). */
 export async function getDutyTLs(date: string): Promise<{ onDuty: DutyTL[]; off: DutyTL[] }> {
   const r = await db.execute(sql`
-    select person_id::int as "personId", name, avatar_url as "avatarUrl", status::text as status, availability::text as availability, channels::text[] as channels
+    select person_id::int as "personId", name, avatar_url as "avatarUrl", status::text as status, availability::text as availability, channels::text[] as channels, shift::text as shift
       from roster_day where date = ${date} and team = 'tl' and in_slot_rotation order by name`);
-  const all = r.rows as unknown as DutyTL[];
+  const all = (r.rows as unknown as (DutyTL & { shift: Shift })[]).map((t) => ({ ...t, evening: effectiveShift(date, t.shift) === "12_to_9" }));
   return {
     // Half day TLs are on duty too: they take a slot in their own half.
     onDuty: all.filter((t) => ["working", "extra_day", "half_day"].includes(t.status)),

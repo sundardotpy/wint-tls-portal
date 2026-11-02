@@ -22,8 +22,6 @@ export type RosterRow = {
   isCallingTeam: boolean;
   inSlotRotation: boolean;
   avatarUrl: string | null;
-  /** TLs only: who in their pod is working that day (the people they supervise). */
-  pod?: string[];
 };
 
 export type Staffing = {

@@ -128,10 +128,11 @@ function ActionCard({ def, creds }: { def: ActionDef; creds: Creds | null }) {
         setBusy(true); setRes(null);
         const r = await run(def, vals, confirm, creds);
         if (r.report && r.fileUrl) {
-          // A web page cannot put a file on the clipboard, so the link is copied; the download starts by itself.
-          const copied = await navigator.clipboard?.writeText(r.fileUrl).then(() => true, () => false);
-          r.headline = copied ? "Report downloading. Link copied." : "Report downloading.";
           const a = document.createElement("a"); a.href = r.fileUrl; a.rel = "noopener"; a.click();
+        } else if (change && valid.ok) {
+          // A line to paste into the ticket: "2300272 Nominee reset successful".
+          const copied = await navigator.clipboard?.writeText(`${valid.values[def.target]} ${def.label} ${r.ok ? "successful" : "failed"}`).then(() => true, () => false);
+          if (copied) r.headline += " Copied to clipboard.";
         }
         setRes(r);
         setBusy(false); setConfirm("");

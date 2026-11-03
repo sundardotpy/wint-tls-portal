@@ -63,7 +63,14 @@ function CredentialsCard({ creds, ready, save, clear }: ReturnType<typeof useCre
   );
 }
 
-type Result = { ok: boolean; headline: string; text?: string; fileUrl?: string; fileName?: string };
+type Result = { ok: boolean; headline: string; text?: string; fileUrl?: string; fileName?: string; /** A report link Wint gave us: download it now and copy it. */ report?: boolean };
+
+/** Reports come back as {reportUrl}, a signed download link. Only follow an https link on Amazon's storage. */
+function reportLink(j: unknown): URL | null {
+  const u = (j as { reportUrl?: unknown } | null)?.reportUrl;
+  if (typeof u !== "string") return null;
+  try { const url = new URL(u); return url.protocol === "https:" && /\.amazonaws\.com$/.test(url.hostname) ? url : null; } catch { return null; }
+}
 
 const WHY: Record<number, string> = { 401: "Wint did not accept your auth code. It may have expired: paste a new one above.", 403: "Wint did not allow this for your agent ID or auth code.", 404: "Wint could not find that. Check the ID.", 400: "Wint refused the request.", 422: "Wint refused the request." };
 
@@ -85,7 +92,10 @@ async function run(def: ActionDef, values: Record<string, string>, confirm: stri
   if (/json|text/.test(type) || status === 204) {
     const raw = status === 204 ? "" : await res.text();
     let text = raw, said = "";
-    try { const j = JSON.parse(raw); text = JSON.stringify(j, null, 2); if (!ok && typeof j?.message === "string") said = ` "${j.message}"`; } catch { /* not JSON: show as it came */ }
+    try {
+      const j = JSON.parse(raw), link = ok ? reportLink(j) : null;
+      if (link) return { ok, headline: "Report downloading.", fileUrl: link.href, fileName: decodeURIComponent(link.pathname.split("/").pop() ?? "report"), report: true };
+      text = JSON.stringify(j, null, 2); if (!ok && typeof j?.message === "string") said = ` "${j.message}"`; } catch { /* not JSON: show as it came */ }
     return { ok, headline: ok ? `Done (${status})` : `Wint said ${status}.${said} ${WHY[status] ?? ""}`.trim(), text: text.slice(0, 20_000) || undefined };
   }
   const headline = ok ? `Done (${status})` : `Wint said ${status}. ${WHY[status] ?? ""}`.trim();
@@ -116,7 +126,14 @@ function ActionCard({ def, creds }: { def: ActionDef; creds: Creds | null }) {
         e.preventDefault();
         if (!ready || !creds || busy) return;
         setBusy(true); setRes(null);
-        setRes(await run(def, vals, confirm, creds));
+        const r = await run(def, vals, confirm, creds);
+        if (r.report && r.fileUrl) {
+          // A web page cannot put a file on the clipboard, so the link is copied; the download starts by itself.
+          const copied = await navigator.clipboard?.writeText(r.fileUrl).then(() => true, () => false);
+          r.headline = copied ? "Report downloading. Link copied." : "Report downloading.";
+          const a = document.createElement("a"); a.href = r.fileUrl; a.rel = "noopener"; a.click();
+        }
+        setRes(r);
         setBusy(false); setConfirm("");
       }}>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -142,7 +159,7 @@ function ActionCard({ def, creds }: { def: ActionDef; creds: Creds | null }) {
       {res && (
         <div role="status" className={cn("rounded-[14px] px-3.5 py-2.5 text-[13px]", res.ok ? "bg-brand-50 text-brand-700" : "bg-leave-bg text-leave")}>
           <p className="font-medium">{res.headline}</p>
-          {res.fileUrl && <a href={res.fileUrl} download={res.fileName} className="mt-2 inline-block font-semibold underline">Download {res.fileName}</a>}
+          {res.fileUrl && <a href={res.fileUrl} download={res.fileName} rel="noopener" className="mt-2 inline-block break-all font-semibold underline">{res.report ? "Download again" : "Download"} {res.fileName}</a>}
           {res.text && <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-[10px] bg-surface p-3 font-mono text-[12px] leading-5 text-ink">{res.text}</pre>}
         </div>
       )}

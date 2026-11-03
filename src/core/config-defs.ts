@@ -1,6 +1,6 @@
 // The settings the admin page can keep, and the checks on what is typed. No server-only imports, so it can be tested.
 
-export type SettingGroup = "Slack: daily posts" | "Slack: escalated cases" | "Scheduler" | "Robylon" | "AI";
+export type SettingGroup = "Slack: daily posts" | "Slack: escalated cases" | "Scheduler" | "Robylon" | "AI" | "Wint APIs";
 export type SettingDef = {
   /** Also the name of the environment variable it overrides. */
   key: string;
@@ -26,6 +26,7 @@ export const SETTINGS: SettingDef[] = [
   { key: "DAILY_CRON_TOKEN", label: "Cron token", group: "Scheduler", secret: true, hint: "The scheduler sends this as a Bearer token to /api/slack/morning and /api/slack/evening. 16+ characters.", check: longKey },
   { key: "ROBYLON_SYNC_USER", label: "Robylon sign-in to use", group: "Robylon", secret: false, hint: "Portal name of the person whose saved Robylon sign-in the 6:30 PM check uses. Blank: the only saved sign-in." },
   { key: "ROBYLON_WORKSPACE_ID", label: "Workspace ID", group: "Robylon", secret: false, hint: "Robylon workspace (org) ID. Blank: wintwealth.", check: (v) => (/^[0-9a-f-]{36}$/i.test(v) ? null : "A workspace ID looks like 869519a6-ac5d-…") },
+  { key: "WINT_ADMIN_API_SECRET", label: "Admin API secret", group: "Wint APIs", secret: true, hint: "Sent as the admin-api-secret header by Account reactivation. Shared by every TL; they never see it.", check: longKey },
   { key: "OPENROUTER_API_KEY", label: "OpenRouter key", group: "AI", secret: true, hint: "Names escalated cases (free-models router).", check: longKey },
   { key: "OPENROUTER_MODEL", label: "OpenRouter model", group: "AI", secret: false, hint: "Blank: openrouter/free." },
   { key: "OLLAMA_API_KEY", label: "Ollama key (shared)", group: "AI", secret: true, hint: "Used for anyone who has not saved a key of their own under Settings > API Keys.", check: longKey },

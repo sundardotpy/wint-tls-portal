@@ -172,6 +172,31 @@ export function RobylonPanel({ o, name }: { o: Overview; name: string }) {
   );
 }
 
+// ---- Wint APIs ----
+export function WintPanel({ o }: { o: Overview }) {
+  return (
+    <Cols>
+      <Card title="Shared secret" blurb="Account reactivation needs a secret on top of the TL's own auth code. It is kept here, encrypted, and sent by the portal: TLs never see it. Everything else a TL needs (their agent ID and auth code) stays in their own browser.">
+        <div>{field(o, "WINT_ADMIN_API_SECRET")}</div>
+      </Card>
+      <Card title="Action log" blurb="Every action run from the Actions tab: who, what, to whom (a user ID, or the last four digits of a mobile), and how it went. It never holds an auth code or a response.">
+        {o.actions.length ? (
+          <ul className="text-[13px]">
+            {o.actions.map((a, i) => (
+              <li key={i} className="flex flex-wrap items-baseline gap-x-3 border-t border-line py-1.5 first:border-0">
+                <span className="w-24 font-medium">{a.who}</span>
+                <span className="min-w-0 flex-1 truncate">{a.action} <span className="text-ink-3">{a.target}</span></span>
+                <span className={cn("font-semibold", a.ok === null ? "text-ink-3" : a.ok ? "text-brand-700" : "text-leave")}>{a.ok === null ? "not sent" : `${a.ok ? "ok" : "failed"}${a.status ? ` ${a.status}` : ""}`}</span>
+                <span className="text-ink-3">{when(a.at)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-[13px] text-ink-3">Nothing run yet.</p>}
+      </Card>
+    </Cols>
+  );
+}
+
 // ---- AI keys ----
 export function AiPanel({ o }: { o: Overview }) {
   return (

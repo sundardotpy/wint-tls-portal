@@ -68,7 +68,7 @@ function ModulePill({ hidden }: { hidden: string[] }) {
   return (
     <GooeyNav
       aria-label="Modules" className="mx-auto" style={FRAME} theme={palette.theme} color={palette.pill} outlineColor={palette.edge} activeTextColor={palette.ink}
-      size="md" frame particleCount={10} spread={36} animationTime={600} timeVariance={300} gooeyness={0.45} wobble={0.5} hoverEffect
+      size={live.length > 7 ? "sm" : "md"} frame particleCount={10} spread={36} animationTime={600} timeVariance={300} gooeyness={0.45} wobble={0.5} hoverEffect
       activeIndex={target ?? Math.max(0, here)}
       items={live.map((m) => { const Icon = MODULE_ICON[m.icon]; return { label: m.label, href: m.href, icon: <Icon /> }; })}
       onChange={(i, item) => { setTarget(i); router.push(item.href!); }}

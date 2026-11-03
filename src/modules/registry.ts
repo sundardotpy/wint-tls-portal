@@ -18,7 +18,7 @@ export const MODULES: PortalModule[] = [
   { key: "roster", label: "Roster", href: "/roster", icon: "roster", enabled: true, pinned: true },
   { key: "slots", label: "TL Slots", href: "/slots", icon: "clock", enabled: true, pinned: true },
   { key: "sql-repo", label: "SQL Repo", href: "/sql", icon: "database", enabled: true, desktopOnly: true },
-  { key: "api-repo", label: "API Repo", href: "/api-repo", icon: "code", enabled: false },
+  { key: "actions", label: "Actions", href: "/actions", icon: "code", enabled: true, desktopOnly: true },
   { key: "tools", label: "Tools", href: "/tools", icon: "link", enabled: true },
   { key: "cases", label: "Escalated", href: "/cases", icon: "chat", enabled: true },
   { key: "current-cx", label: "Current CX", href: "/people", icon: "team", enabled: true },

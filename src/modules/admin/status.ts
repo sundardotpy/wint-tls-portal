@@ -6,6 +6,7 @@ export const TABS = [
   { key: "messages", label: "Messages" },
   { key: "schedule", label: "Schedule" },
   { key: "robylon", label: "Robylon" },
+  { key: "wint", label: "Wint APIs" },
   { key: "ai", label: "AI keys" },
   { key: "database", label: "Database" },
 ] as const;

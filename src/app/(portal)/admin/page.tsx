@@ -9,7 +9,7 @@ import { Button } from "@/core/ui/Button";
 import { lock } from "@/modules/admin/actions";
 import { AdminNav } from "@/modules/admin/AdminNav";
 import { GateForm } from "@/modules/admin/components/AdminUI";
-import { AiPanel, DatabasePanel, MessagesPanel, OverviewPanel, RobylonPanel, SchedulePanel, SlackPanel } from "@/modules/admin/panels";
+import { AiPanel, DatabasePanel, MessagesPanel, OverviewPanel, RobylonPanel, SchedulePanel, SlackPanel, WintPanel } from "@/modules/admin/panels";
 import { adminOverview } from "@/modules/admin/queries";
 import { TABS, buildStatus, parseTab } from "@/modules/admin/status";
 import { KEYS } from "@/modules/slack-daily/templates";
@@ -54,6 +54,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {tab === "messages" && <MessagesPanel saved={saved} />}
           {tab === "schedule" && <SchedulePanel o={o} base={base} />}
           {tab === "robylon" && <RobylonPanel o={o} name={name} />}
+          {tab === "wint" && <WintPanel o={o} />}
           {tab === "ai" && <AiPanel o={o} />}
           {tab === "database" && <DatabasePanel o={o} />}
         </section>

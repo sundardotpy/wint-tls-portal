@@ -105,7 +105,7 @@ async function run(def: ActionDef, values: Record<string, string>, confirm: stri
   return { ok, headline: ok ? `Done (${status}). The file is ready.` : headline, fileUrl: URL.createObjectURL(blob), fileName: name };
 }
 
-function ActionCard({ def, creds }: { def: ActionDef; creds: Creds | null }) {
+function ActionCard({ def, creds, onCopied }: { def: ActionDef; creds: Creds | null; onCopied: (ok: boolean) => void }) {
   const [vals, setVals] = useState<Record<string, string>>({});
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -132,7 +132,7 @@ function ActionCard({ def, creds }: { def: ActionDef; creds: Creds | null }) {
         } else if (change && valid.ok) {
           // A line to paste into the ticket: "2300272 Nominee reset successful".
           const copied = await navigator.clipboard?.writeText(`${valid.values[def.target]} ${def.label} ${r.ok ? "successful" : "failed"}`).then(() => true, () => false);
-          if (copied) r.headline += " Copied to clipboard.";
+          if (copied) { r.headline += " Copied to clipboard."; onCopied(r.ok); }
         }
         setRes(r);
         setBusy(false); setConfirm("");
@@ -170,6 +170,8 @@ function ActionCard({ def, creds }: { def: ActionDef; creds: Creds | null }) {
 
 export function ActionsApp({ user, group }: { user: string; group: Group }) {
   const creds = useCreds(user);
+  const [toast, setToast] = useState<{ ok: boolean; n: number } | null>(null);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 3000); return () => clearTimeout(t); }, [toast]);
   return (
     <div className="flex flex-col gap-6 px-5 pb-16 md:px-8">
       <header className="pt-4 md:pt-5">
@@ -179,8 +181,14 @@ export function ActionsApp({ user, group }: { user: string; group: Group }) {
       <CredentialsCard {...creds} />
       <NavSegmented label="Action groups" value={group} items={GROUPS.map((g) => ({ value: g.key, label: g.label, href: `/actions?group=${g.key}` }))} />
       <div className="grid items-start gap-5 xl:grid-cols-2">
-        {ACTIONS.filter((a) => a.group === group).map((a) => <ActionCard key={a.key} def={a} creds={creds.creds} />)}
+        {ACTIONS.filter((a) => a.group === group).map((a) => <ActionCard key={a.key} def={a} creds={creds.creds} onCopied={(ok) => setToast((t) => ({ ok, n: (t?.n ?? 0) + 1 }))} />)}
       </div>
+      {/* Silent: no sound, no system notification. Above the phone tab bar. */}
+      {toast && (
+        <div key={toast.n} role="status" className="pointer-events-none fixed bottom-24 right-4 z-50 rounded-[14px] border border-line bg-surface px-4 py-3 text-[13px] font-medium shadow-lg md:bottom-6 md:right-6">
+          {toast.ok ? "Success" : "Failure"} response copied to clipboard
+        </div>
+      )}
     </div>
   );
 }

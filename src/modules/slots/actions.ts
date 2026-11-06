@@ -2,9 +2,8 @@
 // Server action that publishes the slot order for a day, after checking half-day TLs sit inside their half.
 
 import { revalidatePath } from "next/cache";
-import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { db, pool } from "@/core/db";
+import { pool } from "@/core/db";
 import { requireSession } from "@/core/auth";
 import { minutesToTime } from "@/core/dates";
 import { effectiveShift, type Shift } from "@/core/channels";
@@ -22,7 +21,7 @@ export async function publishSlots(input: z.input<typeof Publish>): Promise<{ ok
   const { date, order } = p.data;
   if (new Set(order).size !== order.length) return { ok: false, error: "A TL appears twice." };
   const slots = splitDay(order.length);
-  const r = await db.execute(sql`select person_id::int as id, status::text as status, availability::text as availability, shift::text as shift, team::text as team, in_slot_rotation as rot from roster_day where date = ${date}`);
+  const r = await pool.query(`select person_id::int as id, status::text as status, availability::text as availability, shift::text as shift, team::text as team, in_slot_rotation as rot from roster_day where date = $1`, [date]);
   const rows = r.rows as { id: number; status: string; availability: string; shift: Shift; team: string; rot: boolean }[];
   const grp = new Map(rows.map((x) => [x.id, slotGroup(x.status, x.availability)]));
   // TLs on 12 to 9 who are working hold the 7 to 9 PM slot, fixed. They are not part of the order that was sent.

@@ -1,14 +1,14 @@
 "use client";
-// Desktop navigation: wordmark, the gooey pill of live modules (minus the ones hidden in Settings > Tabs) and the signed-in
+// Desktop navigation: wordmark, the pill of live modules (minus the ones hidden in Settings > Tabs) and the signed-in
 // user menu.
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Bell, KeyRound, LogOut, Settings } from "lucide-react";
 import { navModules } from "@/modules/registry";
 import { cn } from "../ui/cn";
-import GooeyNav from "../ui/GooeyNav";
+import { NavSegmented } from "../ui/Segmented";
 import { Avatar } from "../ui/Avatar";
 import { Logo } from "../ui/Logo";
 import { ThemeToggle } from "./ThemeToggle";
@@ -37,42 +37,13 @@ export function TopNav({ user, avatarUrl, hidden }: { user: string; avatarUrl?: 
   );
 }
 
-/** The portal's current palette as literal colours, because the goo is drawn in WebGL and cannot read CSS variables. Follows the theme switch. */
-function usePalette() {
-  const [p, setP] = useState({ theme: "light" as "light" | "dark", pill: "#fbfaf5", ink: "#1b1a17", edge: "#cfcbbb" });
-  useEffect(() => {
-    const read = () => {
-      const root = document.documentElement, css = getComputedStyle(root);
-      setP({ theme: root.dataset.theme === "dark" ? "dark" : "light", pill: css.getPropertyValue("--bg-surface").trim() || "#fbfaf5", ink: css.getPropertyValue("--text").trim() || "#1b1a17", edge: css.getPropertyValue("--border-strong").trim() || "#cfcbbb" });
-    };
-    read();
-    const watch = new MutationObserver(read);
-    watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    return () => watch.disconnect();
-  }, []);
-  return p;
-}
-
-// The frame is the portal's sunken pill; the active pill is its surface colour.
-const FRAME = { "--gn-frame": "var(--bg-sunken)", "--gn-frame-edge": "transparent", "--gn-frame-highlight": "transparent", "--gn-frame-shadow": "none", "--gn-ink": "var(--text)", "--gn-muted": "var(--text-2)" } as React.CSSProperties;
-
-/** The module tabs. The pill breaks into goo and flows to the tab you pick, starting at the click rather than when the page arrives. */
+/** The module tabs. */
 function ModulePill({ hidden }: { hidden: string[] }) {
   const path = usePathname();
-  const router = useRouter();
   const live = navModules(hidden);
-  const [target, setTarget] = useState<number | null>(null); // the tab just clicked, until the route catches up
-  const palette = usePalette();
-  useEffect(() => { setTarget(null); }, [path]);
-  const here = live.findIndex((m) => path.startsWith(m.href));
   return (
-    <GooeyNav
-      aria-label="Modules" className="mx-auto" style={FRAME} theme={palette.theme} color={palette.pill} outlineColor={palette.edge} activeTextColor={palette.ink}
-      size={live.length > 7 ? "sm" : "md"} frame particleCount={10} spread={36} animationTime={600} timeVariance={300} gooeyness={0.45} wobble={0.5} hoverEffect
-      activeIndex={target ?? Math.max(0, here)}
-      items={live.map((m) => { const Icon = MODULE_ICON[m.icon]; return { label: m.label, href: m.href, icon: <Icon /> }; })}
-      onChange={(i, item) => { setTarget(i); router.push(item.href!); }}
-    />
+    <NavSegmented label="Modules" className="mx-auto" size={live.length > 7 ? "sm" : "md"} value={live.find((m) => path.startsWith(m.href))?.key ?? ""}
+      items={live.map((m) => { const Icon = MODULE_ICON[m.icon]; return { value: m.key, label: m.label, href: m.href, icon: <Icon className="size-4" /> }; })} />
   );
 }
 

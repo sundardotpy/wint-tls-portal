@@ -1,8 +1,7 @@
 // Loads the query templates and flags any template that fails its checks.
 import "server-only";
-import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/core/db";
+import { pool } from "@/core/db";
 import { lintRisk, lintTemplate } from "./render";
 import type { SqlTemplate } from "./types";
 
@@ -17,7 +16,7 @@ export type TemplateProblem = { key: string; problems: string[] };
 
 /** Active templates. A template that fails validation or the safety lint is held back and reported, never shown. */
 export async function getTemplates(): Promise<{ templates: SqlTemplate[]; problems: TemplateProblem[] }> {
-  const r = await db.execute(sql`
+  const r = await pool.query(`
     select id::int as id, key, title, description, category, risk::text as risk, params, sql_text as "sqlText",
            check_sql as "checkSql", notes
       from sql_templates where is_active order by position, title`);

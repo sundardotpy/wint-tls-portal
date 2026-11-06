@@ -33,7 +33,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const tiles = buildStatus(o, todayIST());
   const h = await headers();
   const base = process.env.PORTAL_BASE_URL?.replace(/\/$/, "") || `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
-  const saved = tab === "messages" ? { morning: await getSetting(KEYS.morning), evening: await getSetting(KEYS.evening) } : {};
+  const saved = tab === "messages" ? await Promise.all([getSetting(KEYS.morning), getSetting(KEYS.evening)]).then(([morning, evening]) => ({ morning, evening })) : {};
   const label = TABS.find((t) => t.key === tab)!.label;
 
   return (

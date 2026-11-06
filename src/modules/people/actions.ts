@@ -11,7 +11,7 @@ import { AddPerson, DisablePerson, EditPerson, disableBlocker, normalizeName } f
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
 const firstError = (e: z.ZodError) => e.issues[0]?.message ?? "Some fields are invalid.";
-const refresh = () => ["/people", "/roster", "/slots", "/leave-analytics/leave", "/leave-analytics/work-distribution"].forEach((p) => revalidatePath(p));
+const refresh = () => ["/people", "/roster", "/slots", "/work-distribution"].forEach((p) => revalidatePath(p));
 
 export async function addPerson(input: z.input<typeof AddPerson>): Promise<ActionResult> {
   const session = await requireSession();

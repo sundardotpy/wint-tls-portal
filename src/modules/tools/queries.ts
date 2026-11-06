@@ -1,11 +1,10 @@
 // Reads the tool collections.
 import "server-only";
-import { sql } from "drizzle-orm";
-import { db } from "@/core/db";
+import { pool } from "@/core/db";
 import type { ToolCollection } from "./types";
 
 export async function getToolCollections(): Promise<ToolCollection[]> {
-  const r = await db.execute(sql`
+  const r = await pool.query(`
     select c.id::int as "collectionId", c.name as collection,
            t.id::int as id, t.name, t.url, t.kind::text as kind, t.icon
       from tool_collections c

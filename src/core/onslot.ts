@@ -7,11 +7,6 @@ export function pickOnSlot(slots: SlotLite[], minute: number): { current: SlotLi
   return i < 0 ? null : { current: slots[i], next: slots[i + 1] ?? null };
 }
 
-/** How far through the slot it is, 0 to 100. */
-export function slotProgress(s: { start: number; end: number }, minute: number): number {
-  return Math.min(100, Math.max(0, ((minute - s.start) / (s.end - s.start)) * 100));
-}
-
 /** Minutes of warning before a slot starts. */
 export const NOTIFY_LEAD_MIN = 2;
 

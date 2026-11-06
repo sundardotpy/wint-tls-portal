@@ -20,9 +20,9 @@ export const MODULES: PortalModule[] = [
   { key: "sql-repo", label: "SQL Repo", href: "/sql", icon: "database", enabled: true, desktopOnly: true },
   { key: "actions", label: "Actions", href: "/actions", icon: "code", enabled: true, desktopOnly: true },
   { key: "tools", label: "Tools", href: "/tools", icon: "link", enabled: true },
-  { key: "cases", label: "Escalated", href: "/cases", icon: "chat", enabled: true },
+  { key: "cases", label: "Escalated", href: "/cases", icon: "chat", enabled: false },
   { key: "current-cx", label: "Current CX", href: "/people", icon: "team", enabled: true },
-  { key: "leave-analytics", label: "Analytics", href: "/leave-analytics", icon: "chart", enabled: true },
+  { key: "work-distribution", label: "Workload", href: "/work-distribution", icon: "chart", enabled: true },
   { key: "one-on-ones", label: "Team 1:1s", href: "/one-on-ones", icon: "chat", enabled: false },
 ];
 

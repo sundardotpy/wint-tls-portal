@@ -1,6 +1,6 @@
 # Wint TL Portal
 
-Internal portal for Wint Wealth's CX team leads. One place for the daily roster, the TL query slots, escalated Slack cases, leave analytics and the team's everyday tools.
+Internal portal for Wint Wealth's CX team leads. One place for the daily roster, the TL query slots, work distribution and the team's everyday tools.
 
 **Run it:** `npm install && npm run dev` with `DATABASE_URL` pointing at the Neon `dev` branch (see below), open http://localhost:3000, pick your name.
 
@@ -13,19 +13,13 @@ Internal portal for Wint Wealth's CX team leads. One place for the daily roster,
 | SQL Repo | `/sql` | Numbered SQL templates for support and ops. Fills in the user's details and builds the query; it never runs against the Wint database. Changes are listed as "Queries to run with Shashank". |
 | Tools | `/tools` | Links to the sheets, dashboards and portals the team uses. |
 | Current CX | `/people` | The people on the CX floor: add, edit, turn off. |
-| Analytics | `/leave-analytics` | Leave and late patterns, balances, TL views, and an AI write-up that uses your own Ollama key. |
-| Escalated | `/cases` | Escalated customer cases tracked from Slack threads. See below. |
+| Workload | `/work-distribution` | Pick a task and a time frame: who is trained on it and who is not getting their share. |
 
 Roster and TL Slots are always on. Everyone can hide the other tabs in Settings > Tabs.
 
-## Escalated cases in 60 seconds
+## Escalated cases
 
-1. A TL presses **Track case** and pastes the Slack link of the first message (more threads and the Robylon ticket link are optional).
-2. The bot reads the whole thread, finds the customer's mobile and email, and the AI names the case a moment later.
-3. Replies from **VIPs** (Settings > VIPs) are stored, posted once to the TL-only Slack channel, sent to every TL's browser, and flag the case **Action needed** until someone presses Mark handled. Replies from anyone else are only stored.
-4. **Run summary now** sends the whole thread, with PAN, phone, email and account numbers masked, to Ollama with the caller's own key and saves the latest summary on the case.
-
-The bot posts only in the TL channel (`SLACK_TL_CHANNEL_ID`). It never posts in escalation channels and sends no DMs. Setup of the Slack app and the env vars: [docs/DEPLOY.md](docs/DEPLOY.md). Code: `src/modules/cases/` (start with `store.ts` and `queries.ts`).
+Switched off (`enabled: false` in `src/modules/registry.ts`) while it is reworked: `/cases` only says it is under work for improvement. What is left is the Slack webhook (`/api/slack/events`), which stores and alerts on replies in tracked threads; with no tracked cases it stores nothing. Code: `src/modules/cases/`.
 
 ## Run locally
 
@@ -51,7 +45,6 @@ Copy `.env.example`. Only the first four are needed to run the roster.
 | `OLLAMA_HOST`, `OLLAMA_MODEL` | Optional: where case summaries and the analytics AI run. Each person adds their own key in Settings |
 | `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET`, `SLACK_TL_CHANNEL_ID` | Escalated cases: the bot, the check on Slack's webhook calls, and the only channel it posts in |
 | `PORTAL_BASE_URL` | The portal's own URL, for links inside Slack alerts |
-| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | Names new cases (free-models router by default) |
 
 ## How data gets in
 
@@ -65,10 +58,10 @@ db/migrations/        SQL migrations (dbmate), numbered; each rolls back cleanly
 db/seed/              tools-bookmarks.csv (source of the tools migration)
 docs/                 DEPLOY.md, ROSTER_SYNC.md, roster-sheet-sync.gs (Apps Script), slack-data-fetch-prompt.md
 scripts/              build_tools_migration.py, check_slack_export.py
-src/app/              routes: (portal) pages, (public) read-only roster, login, api (roster-sync, slack, cases feed)
+src/app/              routes: (portal) pages, (public) read-only roster, login, api (roster-sync, slack)
 src/core/             db, auth, dates (IST), channels, AI keys, app shell (nav, settings, notifiers), UI pieces
 src/modules/          one folder per module; registry.ts drives the nav
-  roster/ slots/ sql/ tools/ people/ leave-analytics/ cases/
+  roster/ slots/ sql/ tools/ people/ work-distribution/ cases/
 ```
 
 Every source file starts with a comment saying what it is. Read that first.
@@ -77,7 +70,7 @@ Every source file starts with a comment saying what it is. Read that first.
 
 ## Access
 
-No accounts in the beta. `ACCESS_KEY` is the shared team key; `SESSION_SECRET` signs a 30 day cookie. Sign in also asks who you are, so overrides, tracked cases and summaries carry a name. Wrong keys are limited to 5 tries per 10 minutes per instance.
+No accounts in the beta. `ACCESS_KEY` is the shared team key; `SESSION_SECRET` signs a 30 day cookie. Sign in also asks who you are, so overrides carry a name. Wrong keys are limited to 5 tries per 10 minutes per instance.
 
 ## Rules the roster enforces
 

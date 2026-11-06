@@ -12,7 +12,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * A temporary failure (rate limit, a Slack-side error, a dropped connection) is tried again twice after a short wait; a real refusal is not.
  */
 export async function postDaily(text: string): Promise<PostResult> {
-  const token = await getSetting("SLACK_DAILY_BOT_TOKEN"), channel = await getSetting("SLACK_DAILY_CHANNEL_ID");
+  const [token, channel] = await Promise.all([getSetting("SLACK_DAILY_BOT_TOKEN"), getSetting("SLACK_DAILY_CHANNEL_ID")]);
   if (!token || !channel) return { ok: false, error: "SLACK_DAILY_BOT_TOKEN or SLACK_DAILY_CHANNEL_ID is not set" };
   let code = "unknown_error";
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -44,7 +44,7 @@ export async function postDaily(text: string): Promise<PostResult> {
  * have channels:history (public channel) or groups:history (private channel), which posting does not.
  */
 export async function messageStillThere(ts: string): Promise<{ state: "yes" | "no" } | { state: "unknown"; why: string }> {
-  const token = await getSetting("SLACK_DAILY_BOT_TOKEN"), channel = await getSetting("SLACK_DAILY_CHANNEL_ID");
+  const [token, channel] = await Promise.all([getSetting("SLACK_DAILY_BOT_TOKEN"), getSetting("SLACK_DAILY_CHANNEL_ID")]);
   if (!token || !channel) return { state: "unknown", why: "no bot token or channel is set" };
   try {
     const q = new URLSearchParams({ channel, latest: ts, oldest: ts, inclusive: "true", limit: "1" });

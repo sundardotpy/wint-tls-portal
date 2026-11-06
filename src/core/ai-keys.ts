@@ -39,11 +39,6 @@ export async function listUserKeys(user: string): Promise<SavedKey[]> {
   return r.rows.map((x) => ({ provider: x.provider, last4: x.last4, updatedAt: new Date(x.updated_at).toISOString() }));
 }
 
-export async function getUserKey(user: string, provider: ProviderId): Promise<string | null> {
-  const r = await pool.query("select key_enc from user_ai_keys where user_name = $1 and provider = $2", [user, provider]);
-  return r.rowCount ? decryptKey(r.rows[0].key_enc) : null;
-}
-
 export async function saveUserKey(user: string, provider: ProviderId, key: string) {
   await pool.query(
     `insert into user_ai_keys (user_name, provider, key_enc, last4) values ($1, $2, $3, $4)

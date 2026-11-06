@@ -1,7 +1,6 @@
 // Route /login: the sign-in page.
 import { redirect } from "next/navigation";
-import { sql } from "drizzle-orm";
-import { db } from "@/core/db";
+import { pool } from "@/core/db";
 import { getSession } from "@/core/auth";
 import { Logo } from "@/core/ui/Logo";
 import { LoginForm } from "./LoginForm";
@@ -10,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
   if (await getSession()) redirect("/roster");
-  const r = await db.execute(sql`select name from people where team in ('tl','leadership','manager') and is_active order by name`);
+  const r = await pool.query(`select name from people where team in ('tl','leadership','manager') and is_active order by name`);
   const names = (r.rows as { name: string }[]).map((x) => x.name);
   return (
     <main className="flex min-h-dvh items-center justify-center bg-canvas p-5">

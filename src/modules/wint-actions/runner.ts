@@ -1,6 +1,6 @@
 // Runs one action: checks everything, writes the audit row, sends the request, records how it went. The database and the network are passed
 // in, so this is tested without either. Never logs or returns the auth code.
-import { ACTIONS, actionByKey, buildRequest, confirmMatches, lowerFirst, targetOf, validateAuth, validateFields } from "./registry";
+import { actionByKey, buildRequest, confirmMatches, lowerFirst, targetOf, validateAuth, validateFields } from "./registry";
 
 export type Deps = {
   fetch: typeof fetch;
@@ -51,5 +51,3 @@ export async function runAction(input: RunInput, d: Deps): Promise<RunResult> {
   if (redirected) return fail(502, "Wint redirected the request, which this page does not follow.");
   return { upstream: res };
 }
-
-export const ACTION_KEYS = ACTIONS.map((a) => a.key);

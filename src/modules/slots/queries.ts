@@ -1,7 +1,6 @@
 // Reads which TLs are on duty and the published slots for a day.
 import "server-only";
-import { sql } from "drizzle-orm";
-import { db } from "@/core/db";
+import { pool } from "@/core/db";
 import { timeToMinutes } from "@/core/dates";
 import { effectiveShift, type Shift } from "@/core/channels";
 
@@ -10,9 +9,9 @@ export type PublishedSlot = { position: number; personId: number; name: string; 
 
 /** TLs in the slot rotation who are on duty that day (working, extra day or half day). */
 export async function getDutyTLs(date: string): Promise<{ onDuty: DutyTL[]; off: DutyTL[] }> {
-  const r = await db.execute(sql`
+  const r = await pool.query(`
     select person_id::int as "personId", name, avatar_url as "avatarUrl", status::text as status, availability::text as availability, channels::text[] as channels, shift::text as shift
-      from roster_day where date = ${date} and team = 'tl' and in_slot_rotation order by name`);
+      from roster_day where date = $1 and team = 'tl' and in_slot_rotation order by name`, [date]);
   const all = (r.rows as unknown as (DutyTL & { shift: Shift })[]).map((t) => ({ ...t, evening: effectiveShift(date, t.shift) === "12_to_9" }));
   return {
     // Half day TLs are on duty too: they take a slot in their own half.
@@ -22,10 +21,10 @@ export async function getDutyTLs(date: string): Promise<{ onDuty: DutyTL[]; off:
 }
 
 export async function getPublished(date: string): Promise<PublishedSlot[]> {
-  const r = await db.execute(sql`
+  const r = await pool.query(`
     select s.position, s.tl_id as "personId", p.name, s.start_time::text as st, s.end_time::text as et,
            s.published_at as "publishedAt", s.published_by as "publishedBy", p.avatar_url as "avatarUrl"
-      from tl_slots s join people p on p.id = s.tl_id where s.date = ${date} order by s.position`);
+      from tl_slots s join people p on p.id = s.tl_id where s.date = $1 order by s.position`, [date]);
   return (r.rows as Record<string, unknown>[]).map((x) => ({
     position: Number(x.position),
     personId: Number(x.personId),

@@ -21,7 +21,6 @@ export default async function WorkDistributionPage({ searchParams }: { searchPar
     <div className="px-5 pb-10 md:px-8">
       <header className="pb-5 pt-4 md:pt-5">
         <h1 className="display text-[48px] md:text-[44px]">Work distribution</h1>
-        <p className="mt-1 text-[13px] text-ink-2">Is every trained associate getting a fair turn on each task?</p>
       </header>
       <Controls view={view} range={key} from={from} to={to} today={today}
         span={`${shortDate(from)}${dayParts(from).year === dayParts(to).year ? "" : ` ${dayParts(from).year}`} to ${shortDate(to)} ${dayParts(to).year}`} />

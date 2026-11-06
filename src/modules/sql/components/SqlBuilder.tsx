@@ -169,7 +169,6 @@ export function SqlBuilder({ templates, problems, loadError }: { templates: SqlT
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 pb-2 pt-4 lg:px-8 lg:pt-5">
         <div className="mr-auto min-w-0 flex-1">
           <h1 className="display text-[48px] lg:text-[44px]">SQL repo</h1>
-          <p className="mt-1 truncate text-[13px] text-ink-2">Query templates for fixing and checking customer data</p>
         </div>
         <label className="relative order-3 block w-full lg:order-none lg:w-80 lg:shrink-0">
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" />

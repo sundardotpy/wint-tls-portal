@@ -24,7 +24,6 @@ export default async function PublicToolsPage({ params }: { params: Promise<{ ke
         <Logo className="h-6 shrink-0" />
         <div className="mr-auto min-w-0">
           <h1 className="display text-[44px]">Tools</h1>
-          <p className="mt-1 truncate text-[13px] text-ink-2">Sheets, dashboards and portals the team uses</p>
         </div>
         <PublicNav base={`/view/${key}`} current="tools" />
         <Tag>View only</Tag>

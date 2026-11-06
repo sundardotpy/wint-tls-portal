@@ -6,6 +6,7 @@ import type { z } from "zod";
 import { pool } from "@/core/db";
 import { requireSession } from "@/core/auth";
 import { TRAINED_TASKS } from "./types";
+import { canManagePods } from "./access";
 import { AddPerson, DisablePerson, EditPerson, disableBlocker, normalizeName } from "./validate";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -137,6 +138,40 @@ export async function enablePerson(id: number): Promise<ActionResult> {
     return { ok: false, error: "Could not turn the person back on. Try again." };
   } finally {
     client.release();
+  }
+}
+
+/** Moves an associate to another TL (or none). Senior TLs and the admin area only. */
+export async function setPod(personId: number, tlId: number | null): Promise<ActionResult> {
+  const session = await requireSession();
+  if (!(await canManagePods())) return { ok: false, error: "Only a Senior TL or an admin can change this." };
+  if (!Number.isInteger(personId) || personId <= 0 || (tlId !== null && (!Number.isInteger(tlId) || tlId <= 0))) return { ok: false, error: "Invalid person or TL." };
+  try {
+    const r = await pool.query(
+      `update people set tl_id = $2 where id = $1 and team = 'ir' and is_active
+         and ($2::int is null or exists (select 1 from people t where t.id = $2 and t.team = 'tl' and t.is_active)) returning name`, [personId, tlId]);
+    if (!r.rowCount) return { ok: false, error: "Pick an active TL for an active associate." };
+    await pool.query("insert into people_log (person_id, action, detail, changed_by) values ($1, 'edited', $2, $3)", [personId, `TL ${tlId ?? "none"}`, session.name]);
+    refresh();
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Could not save. Try again." };
+  }
+}
+
+/** Sets an associate's primary channel: Calls (the calling team) or General. Senior TLs and the admin area only. */
+export async function setPrimaryChannel(personId: number, calls: boolean): Promise<ActionResult> {
+  const session = await requireSession();
+  if (!(await canManagePods())) return { ok: false, error: "Only a Senior TL or an admin can change this." };
+  if (!Number.isInteger(personId) || personId <= 0 || typeof calls !== "boolean") return { ok: false, error: "Invalid person." };
+  try {
+    const r = await pool.query("update people set is_calling_team = $2 where id = $1 and team = 'ir' and is_active returning name", [personId, calls]);
+    if (!r.rowCount) return { ok: false, error: "That associate is not active." };
+    await pool.query("insert into people_log (person_id, action, detail, changed_by) values ($1, 'edited', $2, $3)", [personId, `primary channel ${calls ? "Calls" : "General"}`, session.name]);
+    refresh();
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Could not save. Try again." };
   }
 }
 

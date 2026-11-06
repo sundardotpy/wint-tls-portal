@@ -13,7 +13,7 @@ export default async function SlotsPage({ searchParams }: { searchParams: Promis
   const slots = todaySlots ?? published;
   return (
     <>
-      <TopBar title="TL Slots" subtitle="Query duty · 10 AM to 7 PM, 7 to 9 PM for 12-9 TLs" date={date} dateLabel={longDate(date)}
+      <TopBar title="TL Slots" date={date} dateLabel={longDate(date)}
         hrefFor={(d) => `/slots?date=${d}`} slots={slots} now={{ today, minute: now }} />
       {/* key resets draft state when the date or the published board changes */}
       <SlotBoard key={`${date}-${published.map((p) => p.personId).join(".")}-${published[0]?.publishedAt ?? ""}`}

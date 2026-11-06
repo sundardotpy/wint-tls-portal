@@ -1,12 +1,13 @@
 "use client";
-// The settings dialog: Account, Preferences (slot alerts), Tabs (hide nav items), API Keys (your own Ollama key) and Robylon (your own Robylon sign-in, used by the 6:30 PM queue check).
+// The settings dialog: Account, Preferences (slot alerts), Tabs (hide nav items), Wint auth code (kept in this browser, for Actions), API Keys (your own Ollama key) and Robylon (your own Robylon sign-in, used by the 6:30 PM queue check).
 
 import { useEffect, useState, useTransition } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useRouter } from "next/navigation";
-import { Bell, ExternalLink, HelpCircle, KeyRound, PanelTop, Plug, Plus, SlidersHorizontal, Trash2, UserRound, X } from "lucide-react";
+import { Bell, ExternalLink, HelpCircle, KeyRound, PanelTop, Plug, Plus, ShieldCheck, SlidersHorizontal, Trash2, UserRound, X } from "lucide-react";
 import { HIDDEN_TABS_COOKIE, MODULES, parseHidden } from "@/modules/registry";
 import { MODULE_ICON } from "./icons";
+import { CredsForm, useCreds } from "@/modules/wint-actions/creds";
 import { cn } from "../ui/cn";
 import { logout } from "@/app/login/actions";
 import { removeAiKey, saveAiKey } from "../ai-keys-actions";
@@ -20,6 +21,7 @@ const NAV: { id: Section; label: string; icon: typeof UserRound; group: string }
   { id: "account", label: "Manage Account", icon: UserRound, group: "Account" },
   { id: "prefs", label: "Preferences", icon: SlidersHorizontal, group: "Workflow" },
   { id: "tabs", label: "Tabs", icon: PanelTop, group: "Workflow" },
+  { id: "wint", label: "Wint auth code", icon: ShieldCheck, group: "Connections" },
   { id: "keys", label: "API Keys (BYOK)", icon: KeyRound, group: "Connections" },
   { id: "robylon", label: "Robylon", icon: Plug, group: "Connections" },
 ];
@@ -36,6 +38,7 @@ export function SettingsDialog({ user, keys, robylon, initial }: { user: string;
   const [help, setHelp] = useState(false);
   const notify = useNotify();
   const router = useRouter();
+  const wint = useCreds(user);
   const [hidden, setHidden] = useState<string[]>(() => parseHidden(document.cookie.split("; ").find((c) => c.startsWith(HIDDEN_TABS_COOKIE + "="))?.slice(HIDDEN_TABS_COOKIE.length + 1)));
   const toggleTab = (key: string) => {
     const next = hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key];
@@ -141,6 +144,16 @@ export function SettingsDialog({ user, keys, robylon, initial }: { user: string;
                     );
                   })}
                 </div>
+              </>
+            )}
+
+            {section === "wint" && (
+              <>
+                <header className="md:pr-12">
+                  <h2 className="text-[20px] font-semibold tracking-tight md:text-[26px]"><span className="hidden text-ink-3 md:inline">Connections / </span>Wint auth code</h2>
+                  <p className="mt-1 text-[13px] text-ink-2">Used by Actions. Saved in this browser only.</p>
+                </header>
+                <CredsForm {...wint} />
               </>
             )}
 

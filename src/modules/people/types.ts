@@ -31,6 +31,8 @@ export type PersonRow = {
   reports: number;
   /** Tasks this person is trained on. */
   trained: TrainedTask[];
+  /** Primary channel Calls (the calling team) rather than General. Only the calling team can be put on Calls. */
+  callingTeam: boolean;
 };
 
 /** Tasks an associate can be trained on, and so the columns of Current CX > Tasks Trained. */

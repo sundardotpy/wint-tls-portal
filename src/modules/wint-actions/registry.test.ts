@@ -1,6 +1,6 @@
 // Checks every action builds the request in Wint's collection, and that bad input never gets as far as a request.
 import { describe, expect, it } from "vitest";
-import { ACTIONS, actionByKey, buildRequest, confirmMatches, parseGroup, targetOf, validateAuth, validateFields } from "./registry";
+import { ACTIONS, actionByKey, buildRequest, parseGroup, targetOf, validateAuth, validateFields } from "./registry";
 
 const auth = { agentId: "333", token: "tok_ABC-123" };
 function make(key: string, input: Record<string, unknown>, secret?: string) {
@@ -81,15 +81,9 @@ describe("validateFields", () => {
   });
 });
 
-describe("confirm, target and auth", () => {
-  it("makes the TL retype the user ID (or the mobile for OTP) for changes, and nothing for reports", () => {
-    const kyc = actionByKey("kyc")!;
-    expect(confirmMatches(kyc, { userId: 2690082 }, "2690082")).toBe(true);
-    expect(confirmMatches(kyc, { userId: 2690082 }, "2690083")).toBe(false);
-    expect(confirmMatches(kyc, { userId: 2690082 }, undefined)).toBe(false);
-    expect(confirmMatches(actionByKey("otp")!, { userMobileNumber: "9845465983" }, "9845465983")).toBe(true);
-    expect(confirmMatches(actionByKey("master")!, { userId: 1 }, "")).toBe(true);
-    expect(ACTIONS.filter((a) => !a.confirm).map((a) => a.key)).toEqual(["taxation", "master"]);
+describe("changes, target and auth", () => {
+  it("marks every action as a change except the two reports", () => {
+    expect(ACTIONS.filter((a) => !a.changes).map((a) => a.key)).toEqual(["taxation", "master"]);
   });
   it("logs the user ID, but only the last four digits of a mobile number", () => {
     expect(targetOf(actionByKey("kyc")!, { userId: 2690082 })).toBe("2690082");

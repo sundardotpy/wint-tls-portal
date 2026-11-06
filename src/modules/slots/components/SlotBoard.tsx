@@ -99,7 +99,6 @@ function Side({ onDuty, off }: { onDuty: DutyTL[]; off: DutyTL[] }) {
               <Tag kind={STATUS_TAG[t.status] ?? "neutral"}>{STATUS_LABEL[t.status as Status]}</Tag>
             </li>
           ))}
-          <li className="text-[11px] text-ink-3">Neha (Senior TL) is not part of the slot rotation.</li>
         </ul>
       </section>
     </aside>
@@ -166,7 +165,6 @@ export function SlotBoard({ date, today, onDuty, off, published, nowMinute }: {
   }
 
   const n = items.length;
-  const lens = [...new Set(items.filter((i) => !i.locked).map((i) => i.end - i.start))].sort((a, b) => a - b);
   const pub = published[0];
 
   return (
@@ -174,7 +172,7 @@ export function SlotBoard({ date, today, onDuty, off, published, nowMinute }: {
       <section className="flex flex-wrap items-center gap-3 rounded-[14px] border border-line bg-surface px-4 py-3.5 md:px-5 md:py-4">
         <div className="mr-auto min-w-0">
           <p className="text-[15px] font-semibold">{n} TL{n === 1 ? "" : "s"} on duty · 10 AM to 7 PM split equally</p>
-          <p className="text-xs text-ink-3">{!n ? "Nobody in the rotation is working this day." : `${lens.length ? `${lens.join(" or ")} minutes each` : "No one on the day split"}${eveningIds.length ? ` · ${eveningIds.length} on 12 to 9 hold 7 to 9 PM, fixed` : ""}`}</p>
+          {!n && <p className="text-xs text-ink-3">Nobody in the rotation is working this day.</p>}
         </div>
         {draft ? (
           <>

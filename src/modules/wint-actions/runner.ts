@@ -1,6 +1,6 @@
 // Runs one action: checks everything, writes the audit row, sends the request, records how it went. The database and the network are passed
 // in, so this is tested without either. Never logs or returns the auth code.
-import { actionByKey, buildRequest, confirmMatches, lowerFirst, targetOf, validateAuth, validateFields } from "./registry";
+import { actionByKey, buildRequest, targetOf, validateAuth, validateFields } from "./registry";
 
 export type Deps = {
   fetch: typeof fetch;
@@ -10,7 +10,7 @@ export type Deps = {
   /** The shared admin API secret, for the actions that need it. */
   secret: () => Promise<string | undefined>;
 };
-export type RunInput = { who: string; action: string; fields: Record<string, unknown>; confirm: unknown; auth: { agentId?: unknown; token?: unknown } };
+export type RunInput = { who: string; action: string; fields: Record<string, unknown>; auth: { agentId?: unknown; token?: unknown } };
 export type RunResult = { error: string; status: number } | { upstream: Response };
 
 const fail = (status: number, error: string): RunResult => ({ error, status });
@@ -23,10 +23,6 @@ export async function runAction(input: RunInput, d: Deps): Promise<RunResult> {
   if (!auth.ok) return fail(400, auth.error);
   const v = validateFields(def, input.fields);
   if (!v.ok) return fail(400, v.error);
-  if (!confirmMatches(def, v.values, input.confirm)) {
-    const f = def.fields.find((x) => x.key === def.confirm)!;
-    return fail(400, `Retype the ${lowerFirst(f.label)} exactly to confirm.`);
-  }
   let secret: string | undefined;
   if (def.secret) {
     secret = await d.secret();
@@ -35,7 +31,7 @@ export async function runAction(input: RunInput, d: Deps): Promise<RunResult> {
 
   // A changing action leaves a trace first, and does not run without one.
   const id = await d.begin({ who: input.who, action: def.key, target: targetOf(def, v.values) });
-  if (id === null && def.confirm) return fail(503, "The audit log could not be written, so nothing was sent. Try again.");
+  if (id === null && def.changes) return fail(503, "The audit log could not be written, so nothing was sent. Try again.");
 
   const req = buildRequest(def, v.values, auth.auth, secret);
   let res: Response;

@@ -13,7 +13,7 @@ function deps(over: Partial<Deps> = {}) {
   };
   return { d, calls };
 }
-const input = (o: Partial<RunInput> = {}): RunInput => ({ who: "Sundar", action: "kyc", fields: { userId: "2690082" }, confirm: "2690082", auth: { agentId: "333", token: "tok-SECRET" }, ...o });
+const input = (o: Partial<RunInput> = {}): RunInput => ({ who: "Sundar", action: "kyc", fields: { userId: "2690082" }, auth: { agentId: "333", token: "tok-SECRET" }, ...o });
 
 describe("runAction", () => {
   it("logs first, sends the request, then records the status, and returns the upstream answer", async () => {
@@ -31,8 +31,8 @@ describe("runAction", () => {
     expect(JSON.stringify([calls.begin, calls.finish])).not.toContain("tok-SECRET");
     expect(calls.fetch[0][1].redirect).toBe("manual");
   });
-  it("sends nothing on bad input, a wrong retype, a missing auth code, or an unknown action", async () => {
-    for (const bad of [input({ fields: { userId: "1x" } }), input({ confirm: "2690083" }), input({ confirm: undefined }), input({ auth: { agentId: "333", token: "" } }), input({ action: "drop-table" })]) {
+  it("sends nothing on bad input, a missing auth code, or an unknown action", async () => {
+    for (const bad of [input({ fields: { userId: "1x" } }), input({ auth: { agentId: "333", token: "" } }), input({ action: "drop-table" })]) {
       const { d, calls } = deps();
       const r = await runAction(bad, d);
       expect("error" in r).toBe(true);
@@ -45,10 +45,10 @@ describe("runAction", () => {
     expect(await runAction(input(), a.d)).toMatchObject({ status: 503 });
     expect(a.calls.fetch).toHaveLength(0);
     const b = deps({ begin: async () => null });
-    expect("upstream" in (await runAction(input({ action: "master", fields: { userId: "1" }, confirm: undefined }), b.d))).toBe(true);
+    expect("upstream" in (await runAction(input({ action: "master", fields: { userId: "1" } }), b.d))).toBe(true);
   });
   it("needs the shared secret for reactivation and sends it", async () => {
-    const reactivate = input({ action: "reactivate", fields: { userId: "1", mobileNumber: "9008226810", email: "a@b.co" }, confirm: "1" });
+    const reactivate = input({ action: "reactivate", fields: { userId: "1", mobileNumber: "9008226810", email: "a@b.co" } });
     const none = deps({ secret: async () => undefined });
     expect(await runAction(reactivate, none.d)).toMatchObject({ status: 503 });
     expect(none.calls.fetch).toHaveLength(0);

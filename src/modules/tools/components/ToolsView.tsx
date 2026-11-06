@@ -1,8 +1,11 @@
 "use client";
-// Tools page: searchable collections of sheets, docs, drives and websites.
+// Tools page: searchable collections of sheets, docs, drives and websites. In the portal a TL can add a link, and remove the ones added that way.
 
-import { useMemo, useState } from "react";
-import { ArrowUpRight, BookOpen, Folder, Globe, Link2Off, Search } from "lucide-react";
+import { useMemo, useState, useTransition } from "react";
+import { ArrowUpRight, BookOpen, Folder, Globe, Link2Off, Plus, Search, Trash2 } from "lucide-react";
+import { Button } from "@/core/ui/Button";
+import { Select } from "@/core/ui/Select";
+import { addTool, removeTool } from "../actions";
 import { cn } from "@/core/ui/cn";
 import { Segmented } from "@/core/ui/Segmented";
 import type { Tool, ToolCollection, ToolKind } from "../types";
@@ -28,7 +31,23 @@ function ToolIcon({ tool }: { tool: Tool }) {
   );
 }
 
-function ToolRow({ tool }: { tool: Tool }) {
+function ToolRow({ tool, editable }: { tool: Tool; editable?: boolean }) {
+  const [pending, start] = useTransition();
+  const row = <ToolLink tool={tool} />;
+  if (!editable || !tool.addedBy) return row;
+  return (
+    <div className="group/row relative">
+      {row}
+      <button type="button" disabled={pending} aria-label={`Remove ${tool.name}`} title={`Added by ${tool.addedBy}. Remove`}
+        onClick={() => { if (window.confirm(`Remove “${tool.name}” from Tools?`)) start(async () => { const r = await removeTool(tool.id); if (!r.ok) window.alert(r.error); }); }}
+        className="absolute right-10 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-ink-3 opacity-0 transition-opacity hover:bg-sunken hover:text-leave focus-visible:opacity-100 group-hover/row:opacity-100 disabled:opacity-40 [@media(hover:none)]:opacity-100">
+        <Trash2 className="size-4" />
+      </button>
+    </div>
+  );
+}
+
+function ToolLink({ tool }: { tool: Tool }) {
   const body = (
     <>
       <ToolIcon tool={tool} />
@@ -47,7 +66,31 @@ function ToolRow({ tool }: { tool: Tool }) {
   );
 }
 
-export function ToolsView({ collections }: { collections: ToolCollection[] }) {
+const field = "min-h-11 w-full rounded-lg border border-line bg-canvas px-3 text-base outline-none focus:border-brand-600 md:min-h-10 md:text-sm";
+
+/** Name, link and collection. Closes itself when the link is added. */
+function AddLinkForm({ collections, onDone }: { collections: ToolCollection[]; onDone: () => void }) {
+  const [name, setName] = useState(""), [url, setUrl] = useState("");
+  const [collectionId, setCollectionId] = useState(String(collections[0]?.id ?? ""));
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <form className="grid gap-3 border-t border-line pt-3.5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_12rem_auto] md:items-end" onSubmit={(e) => {
+      e.preventDefault(); setError(null);
+      start(async () => { const r = await addTool({ name, url, collectionId: Number(collectionId) }); if (r.ok) onDone(); else setError(r.error); });
+    }}>
+      <label className="flex flex-col gap-1.5"><span className="text-xs font-semibold text-ink-2">Name</span><input value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} autoFocus className={field} /></label>
+      <label className="flex flex-col gap-1.5"><span className="text-xs font-semibold text-ink-2">Link</span><input value={url} onChange={(e) => setUrl(e.target.value)} required type="url" inputMode="url" placeholder="https://" autoComplete="off" spellCheck={false} className={field} /></label>
+      <label className="flex flex-col gap-1.5"><span className="text-xs font-semibold text-ink-2">Collection</span>
+        <Select aria-label="Collection" size="sm" value={collectionId} onChange={setCollectionId} options={collections.map((c) => ({ value: String(c.id), label: c.name }))} /></label>
+      <div className="flex gap-2"><Button variant="primary" disabled={pending}>{pending ? "Adding…" : "Add"}</Button><Button type="button" onClick={onDone}>Cancel</Button></div>
+      {error && <p role="alert" className="text-[13px] font-medium text-leave md:col-span-4">{error}</p>}
+    </form>
+  );
+}
+
+export function ToolsView({ collections, editable }: { collections: ToolCollection[]; editable?: boolean }) {
+  const [adding, setAdding] = useState(false);
   const [q, setQ] = useState("");
   const [active, setActive] = useState<number | "all">("all");
   const total = collections.reduce((n, c) => n + c.tools.length, 0);
@@ -67,6 +110,7 @@ export function ToolsView({ collections }: { collections: ToolCollection[] }) {
           <p className="mr-auto text-[15px] font-semibold">
             {total} tools <span className="font-normal text-ink-3">in {collections.length} collections</span>
           </p>
+          {editable && !adding && <Button onClick={() => setAdding(true)} className="min-h-10"><Plus className="size-4" />Add link</Button>}
           <label className="relative block w-full sm:w-72">
             <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
             <input
@@ -75,6 +119,7 @@ export function ToolsView({ collections }: { collections: ToolCollection[] }) {
             />
           </label>
         </div>
+        {adding && <AddLinkForm collections={collections.filter((c) => c.id > 0)} onDone={() => setAdding(false)} />}
         <div className="no-scrollbar overflow-x-auto">
           <Segmented label="Collections" value={String(active)} onChange={(v) => setActive(v === "all" ? "all" : Number(v))}
             items={[{ id: "all" as const, name: "All tools", n: total }, ...collections.map((c) => ({ id: c.id, name: c.name, n: c.tools.length }))]
@@ -96,7 +141,7 @@ export function ToolsView({ collections }: { collections: ToolCollection[] }) {
                 <span className="rounded-full bg-sunken px-[7px] py-px text-[11px] font-semibold text-ink-2">{c.tools.length}</span>
               </header>
               {c.tools.length === 0 && <p className="px-2 py-3 text-xs text-ink-3">No tools in this collection yet.</p>}
-              {c.tools.map((t) => <ToolRow key={t.id} tool={t} />)}
+              {c.tools.map((t) => <ToolRow key={t.id} tool={t} editable={editable} />)}
             </section>
           ))}
         </div>

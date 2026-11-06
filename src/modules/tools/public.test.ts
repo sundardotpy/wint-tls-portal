@@ -14,6 +14,10 @@ describe("publicCollections", () => {
     const names = out.flatMap((c) => c.tools.map((x) => x.name));
     expect(names).toEqual(["CX Wiki", "Roaster", "Finder", "Razorpay"]);
   });
+  it("hides links a TL added from the Tools page", () => {
+    const added = publicCollections([{ id: 1, name: "Payments", tools: [{ ...t(9, "Team tracker"), addedBy: "Neha" }, t(6, "Razorpay")] }]);
+    expect(added[0].tools.map((x) => x.name)).toEqual(["Razorpay"]);
+  });
   it("lists CX Wiki first in CX as coming soon, with no link", () => {
     expect(out[0].tools[0]).toMatchObject({ name: "CX Wiki", url: null, soon: true });
   });

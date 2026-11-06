@@ -1,4 +1,4 @@
-// The Wint admin API actions a TL can run, described as data: where each goes, which fields the TL types, and which must be confirmed.
+// The Wint admin API actions a TL can run, described as data: where each goes, which fields the TL types, and which change data.
 // Pure (no secrets, no network), so the browser can build the forms from it and the server can build the request from it.
 
 export type Host = "elb" | "api" | "liquid";
@@ -28,8 +28,8 @@ export type ActionDef = {
   fields: Field[];
   /** Fixed query parameters besides agentId. */
   query?: Record<string, string>;
-  /** The field the TL must retype before the action runs. Read-only actions have none. */
-  confirm?: string;
+  /** Changes the customer's data (the button is red, and it does not run without an audit row). Reports have none. */
+  changes?: true;
   /** Sends the shared admin API secret (kept on the admin page) as the admin-api-secret header. */
   secret?: boolean;
   /** The field recorded in the audit log as who it was done to. */
@@ -45,25 +45,25 @@ export const ACTIONS: ActionDef[] = [
   { key: "master", group: "reports", label: "Master report", blurb: "The user's master report.", method: "GET", host: "elb", path: "/admin/users/{userId}/master-report", fields: [userId], target: "userId" },
 
   { key: "acf", group: "kyc", label: "Account closing form link", blurb: "Creates the account closing form for a user.", method: "POST", host: "api", path: "/admin/kyc/account-closing-form",
-    fields: [inBody({ ...userId }), { key: "accountClosureReason", label: "Closure reason", kind: "text", to: "body", placeholder: "Demat Account not required" }], confirm: "userId", target: "userId" },
-  { key: "nominee", group: "kyc", label: "Nominee reset", blurb: "Deletes the user's nominee (product OBP) so they can add it again.", method: "DELETE", host: "elb", path: "/admin/kyc/users/{userId}/delete-nominee", query: { product: "OBP" }, fields: [userId], confirm: "userId", target: "userId" },
-  { key: "kyc", group: "kyc", label: "KYC reset", blurb: "Deletes the user's KYC so they can start it again.", method: "DELETE", host: "elb", path: "/admin/kyc/users/{userId}/delete", fields: [userId], confirm: "userId", target: "userId" },
+    fields: [inBody({ ...userId }), { key: "accountClosureReason", label: "Closure reason", kind: "text", to: "body", placeholder: "Demat Account not required" }], changes: true, target: "userId" },
+  { key: "nominee", group: "kyc", label: "Nominee reset", blurb: "Deletes the user's nominee (product OBP) so they can add it again.", method: "DELETE", host: "elb", path: "/admin/kyc/users/{userId}/delete-nominee", query: { product: "OBP" }, fields: [userId], changes: true, target: "userId" },
+  { key: "kyc", group: "kyc", label: "KYC reset", blurb: "Deletes the user's KYC so they can start it again.", method: "DELETE", host: "elb", path: "/admin/kyc/users/{userId}/delete", fields: [userId], changes: true, target: "userId" },
   { key: "form121", group: "kyc", label: "Form 121 reset", blurb: "Deletes a submitted form so the user can submit it again.", method: "DELETE", host: "elb", path: "/admin/form15-submissions",
-    fields: [inQuery({ ...userId }), { key: "formId", label: "Form ID", kind: "id", to: "query", placeholder: "173660" }], confirm: "userId", target: "userId" },
+    fields: [inQuery({ ...userId }), { key: "formId", label: "Form ID", kind: "id", to: "query", placeholder: "173660" }], changes: true, target: "userId" },
 
   { key: "sipDate", group: "sip", label: "SIP date change", blurb: "Moves a SIP to another day of the month.", method: "POST", host: "elb", path: "/admin/sip/modify",
-    fields: [inBody({ ...userId }), { key: "sipId", label: "SIP ID", kind: "id", to: "body", placeholder: "29135" }, { key: "dayOfMonth", label: "Day of month", kind: "int", to: "body", min: 1, max: 31, placeholder: "10" }], confirm: "userId", target: "userId" },
+    fields: [inBody({ ...userId }), { key: "sipId", label: "SIP ID", kind: "id", to: "body", placeholder: "29135" }, { key: "dayOfMonth", label: "Day of month", kind: "int", to: "body", min: 1, max: 31, placeholder: "10" }], changes: true, target: "userId" },
   { key: "sipAmount", group: "sip", label: "SIP amount change", blurb: "Changes what a SIP invests each time.", method: "POST", host: "elb", path: "/admin/sip/modify",
-    fields: [inBody({ ...userId }), { key: "sipId", label: "SIP ID", kind: "id", to: "body", placeholder: "39272" }, { key: "amount", label: "Amount (Rs)", kind: "int", to: "body", min: 1, max: 100_000_000, placeholder: "30000" }], confirm: "userId", target: "userId" },
+    fields: [inBody({ ...userId }), { key: "sipId", label: "SIP ID", kind: "id", to: "body", placeholder: "39272" }, { key: "amount", label: "Amount (Rs)", kind: "int", to: "body", min: 1, max: 100_000_000, placeholder: "30000" }], changes: true, target: "userId" },
   { key: "sipCancel", group: "sip", label: "SIP cancel", blurb: "Cancels a SIP.", method: "POST", host: "elb", path: "/admin/sip/cancel",
-    fields: [inQuery({ ...userId }), { key: "sipId", label: "SIP ID", kind: "id", to: "query" }], confirm: "userId", target: "userId" },
+    fields: [inQuery({ ...userId }), { key: "sipId", label: "SIP ID", kind: "id", to: "query" }], changes: true, target: "userId" },
   { key: "sipOrder", group: "sip", label: "SIP order cancel", blurb: "Cancels one order of a SIP.", method: "PATCH", host: "elb", path: "/admin/orders/cancel",
-    fields: [inQuery({ ...userId }), { key: "orderId", label: "Order ID", kind: "id", to: "query", placeholder: "3132529" }], confirm: "userId", target: "userId" },
+    fields: [inQuery({ ...userId }), { key: "orderId", label: "Order ID", kind: "id", to: "query", placeholder: "3132529" }], changes: true, target: "userId" },
 
   { key: "otp", group: "account", label: "OTP reset", blurb: "Unblocks a user who is locked out of OTP.", method: "PUT", host: "elb", path: "/admin/users/otp/unblock",
-    fields: [{ key: "userMobileNumber", label: "Mobile number", kind: "mobile", to: "query", placeholder: "9845465983" }], confirm: "userMobileNumber", target: "userMobileNumber" },
+    fields: [{ key: "userMobileNumber", label: "Mobile number", kind: "mobile", to: "query", placeholder: "9845465983" }], changes: true, target: "userMobileNumber" },
   { key: "reactivate", group: "account", label: "Account reactivation", blurb: "Reactivates a closed account.", method: "PUT", host: "liquid", path: "/admin/users/reactivate-user", secret: true,
-    fields: [inBody({ ...userId }), { key: "mobileNumber", label: "Mobile number", kind: "mobile", to: "body" }, { key: "email", label: "Email", kind: "email", to: "body" }], confirm: "userId", target: "userId" },
+    fields: [inBody({ ...userId }), { key: "mobileNumber", label: "Mobile number", kind: "mobile", to: "body" }, { key: "email", label: "Email", kind: "email", to: "body" }], changes: true, target: "userId" },
 ];
 
 export const actionByKey = (key: string) => ACTIONS.find((a) => a.key === key);
@@ -92,13 +92,6 @@ export function validateFields(def: ActionDef, input: Record<string, unknown>): 
   }
   return { ok: true, values };
 }
-
-/** "User ID" -> "user ID", for a sentence. */
-export const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
-
-/** The retype check: a changing action only runs when the typed text equals the confirm field's value. */
-export const confirmMatches = (def: ActionDef, values: Record<string, string | number>, typed: unknown) =>
-  !def.confirm || String(typed ?? "").trim() === String(values[def.confirm]);
 
 /** What goes in the audit log as the target: the ID, or the last four digits of a mobile number. */
 export function targetOf(def: ActionDef, values: Record<string, string | number>): string {

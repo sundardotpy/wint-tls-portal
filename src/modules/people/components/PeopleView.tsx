@@ -14,6 +14,7 @@ import { Segmented } from "@/core/ui/Segmented";
 import { DEPARTMENTS, LEVELS, TEAM_NAME, TRAINED_TASKS, type PersonRow, type TrainedTask } from "../types";
 import { CHANNEL_SHORT } from "@/core/channels";
 import { disableBlocker } from "../validate";
+import { PodsEditor } from "./PodsEditor";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const fmtDate = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); return `${d} ${MONTHS[m - 1]} ${y}`; };
@@ -32,8 +33,9 @@ export function tenure(joinedOn: string | null, today: string): string | null {
 
 type Modal = { kind: "add" } | { kind: "edit"; p: PersonRow } | null;
 
-export function PeopleView({ people, today }: { people: PersonRow[]; today: string }) {
-  const [mode, setMode] = useState<"team" | "trained">("team");
+/** canManage: a Senior TL (or the admin area is unlocked), who also gets the TLs & channels view. */
+export function PeopleView({ people, today, canManage }: { people: PersonRow[]; today: string; canManage?: boolean }) {
+  const [mode, setMode] = useState<"team" | "trained" | "pods">("team");
   const [tab, setTab] = useState<"active" | "inactive">("active");
   const [q, setQ] = useState("");
   const [modal, setModal] = useState<Modal>(null);
@@ -67,7 +69,6 @@ export function PeopleView({ people, today }: { people: PersonRow[]; today: stri
       <header className="flex flex-wrap items-end gap-x-6 gap-y-3 pb-5 pt-4 md:pt-5">
         <div className="mr-auto">
           <h1 className="display text-[48px] md:text-[44px]">Current CX</h1>
-          <p className="mt-1 text-[13px] text-ink-2">Who is on the floor. Turn someone off when they leave or move teams, and the roster follows.</p>
         </div>
         <Button variant="primary" onClick={() => { setError(null); setModal({ kind: "add" }); }}><Plus className="size-4" />Add a person</Button>
       </header>
@@ -82,7 +83,8 @@ export function PeopleView({ people, today }: { people: PersonRow[]; today: stri
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Segmented label="Current CX view" value={mode} onChange={(v) => setMode(v as "team" | "trained")} items={[{ value: "team", label: "Team" }, { value: "trained", label: "Tasks Trained" }]} />
+        <Segmented label="Current CX view" value={mode} onChange={(v) => setMode(v as typeof mode)}
+          items={[{ value: "team", label: "Team" }, { value: "trained", label: "Tasks Trained" }, ...(canManage ? [{ value: "pods", label: "TLs & channels" }] : [])]} />
         {mode === "team" && (
           <Select aria-label="Show" size="sm" value={tab} onChange={(v) => setTab(v as "active" | "inactive")} className="w-44"
             options={[{ value: "active", label: `Active · ${active.length}` }, { value: "inactive", label: `Inactive · ${inactive.length}` }]} />
@@ -95,6 +97,7 @@ export function PeopleView({ people, today }: { people: PersonRow[]; today: stri
       </div>
 
       {mode === "trained" && <TrainedView people={active.filter((p) => p.team === "ir")} q={q.trim().toLowerCase()} />}
+      {mode === "pods" && <PodsEditor people={people} q={q.trim().toLowerCase()} />}
       {mode === "team" && groups.length === 0 && <p className="rounded-[14px] bg-sunken px-4 py-8 text-center text-sm text-ink-2">{q ? `No one called “${q}”.` : tab === "inactive" ? "Nobody has been turned off." : "No active people."}</p>}
       <div className="flex flex-col gap-5">
         {mode === "team" && groups.map(([title, rows]) => (
@@ -160,7 +163,6 @@ function TrainedView({ people, q }: { people: PersonRow[]; q: string }) {
   const chip = "min-h-9 rounded-full border px-3.5 text-[13px] font-medium transition-colors active:scale-[0.97]";
   return (
     <div className="flex max-w-4xl flex-col gap-5">
-      <p className="px-1 text-[13px] text-ink-2">Tap a task to mark an associate as trained on it. Work distribution only compares people trained on a task, so keep this up to date.</p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {TRAINED_TASKS.map((t) => (
           <div key={t} className="rounded-[18px] border border-line bg-surface px-4 py-3">

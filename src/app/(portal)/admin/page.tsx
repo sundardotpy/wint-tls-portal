@@ -13,6 +13,8 @@ import { AiPanel, DatabasePanel, MessagesPanel, OverviewPanel, RobylonPanel, Sch
 import { adminOverview } from "@/modules/admin/queries";
 import { TABS, buildStatus, parseTab } from "@/modules/admin/status";
 import { KEYS } from "@/modules/slack-daily/templates";
+import { getPeople } from "@/modules/people/queries";
+import { PodsEditor } from "@/modules/people/components/PodsEditor";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +36,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const h = await headers();
   const base = process.env.PORTAL_BASE_URL?.replace(/\/$/, "") || `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
   const saved = tab === "messages" ? await Promise.all([getSetting(KEYS.morning), getSetting(KEYS.evening)]).then(([morning, evening]) => ({ morning, evening })) : {};
+  const people = tab === "people" ? await getPeople() : [];
   const label = TABS.find((t) => t.key === tab)!.label;
 
   return (
@@ -54,6 +57,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {tab === "messages" && <MessagesPanel saved={saved} />}
           {tab === "schedule" && <SchedulePanel o={o} base={base} />}
           {tab === "robylon" && <RobylonPanel o={o} name={name} />}
+          {tab === "people" && <PodsEditor people={people} />}
           {tab === "wint" && <WintPanel o={o} />}
           {tab === "ai" && <AiPanel o={o} />}
           {tab === "database" && <DatabasePanel o={o} />}

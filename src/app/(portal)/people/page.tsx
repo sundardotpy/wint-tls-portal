@@ -2,10 +2,11 @@
 import { todayIST } from "@/core/dates";
 import { getPeople } from "@/modules/people/queries";
 import { PeopleView } from "@/modules/people/components/PeopleView";
+import { canManagePods } from "@/modules/people/access";
 
 export const dynamic = "force-dynamic";
 
 export default async function PeoplePage() {
-  const people = await getPeople();
-  return <PeopleView people={people} today={todayIST()} />;
+  const [people, canManage] = await Promise.all([getPeople(), canManagePods()]);
+  return <PeopleView people={people} today={todayIST()} canManage={canManage} />;
 }

@@ -15,7 +15,7 @@ export function TopBar({
   title, subtitle, date, hrefFor, slots, now, dateLabel, step = 1,
 }: {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   date: string;
   hrefFor: (date: string) => string;
   /** Today's published slots and the server's clock; the browser keeps "on slot now" current from here. */
@@ -32,7 +32,7 @@ export function TopBar({
       <header className="sticky top-0 z-20 hidden items-center gap-3 bg-canvas/90 px-8 pb-4 pt-5 backdrop-blur md:flex">
         <div className="mr-auto">
           <h1 className="display text-[44px]">{title}</h1>
-          <p className="mt-1 text-[13px] text-ink-2">{subtitle}</p>
+          {subtitle && <p className="mt-1 text-[13px] text-ink-2">{subtitle}</p>}
         </div>
         <div className="flex items-center gap-1 rounded-[14px] border border-line bg-surface px-1.5 py-1">
           <Link aria-label={step === 7 ? "Previous week" : "Previous day"} href={hrefFor(addDays(date, -step))} className="flex size-8 items-center justify-center rounded-md hover:bg-sunken"><ChevronLeft className="size-5 text-ink-2" /></Link>
@@ -54,7 +54,7 @@ export function TopBar({
         </div>
         <div className="px-5 pb-1 pt-3">
           <h1 className="display text-[48px]">{title}</h1>
-          <p className="mt-1 text-[13px] text-ink-2">{subtitle}</p>
+          {subtitle && <p className="mt-1 text-[13px] text-ink-2">{subtitle}</p>}
         </div>
         <div className="flex items-center gap-2 px-4 py-3">
           <Link aria-label={step === 7 ? "Previous week" : "Previous day"} href={hrefFor(addDays(date, -step))} className="flex size-11 items-center justify-center rounded-[14px] border border-line bg-surface"><ChevronLeft className="size-5 text-ink-2" /></Link>

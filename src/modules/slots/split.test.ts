@@ -1,12 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { arrange, outsideHalf, slotGroup, splitDay, splitEvening, type SlotGroup } from "./split";
+import { arrange, outsideHalf, slotGroup, splitDay, type SlotGroup } from "./split";
 
 const hhmm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
 
-describe("splitEvening", () => {
-  it("one 12 to 9 TL holds 7 to 9 PM", () => expect(splitEvening(1)).toEqual([{ start: 1140, end: 1260 }]));
-  it("two split it in half", () => expect(splitEvening(2).map((s) => `${hhmm(s.start)}-${hhmm(s.end)}`)).toEqual(["19:00-20:00", "20:00-21:00"]));
-  it("none, no slots", () => expect(splitEvening(0)).toEqual([]));
+describe("with 12 to 9 TLs", () => {
+  const fmt = (d: number, e: number) => splitDay(d, e).map((s) => `${hhmm(s.start)}-${hhmm(s.end)}`);
+  it("3 + one 12 to 9 TL split 10 AM to 9 PM equally, 12 to 9 last", () => {
+    expect(fmt(3, 1)).toEqual(["10:00-12:45", "12:45-15:30", "15:30-18:15", "18:15-21:00"]);
+  });
+  it("two 12 to 9 TLs take the last two slots", () => {
+    expect(fmt(3, 2)).toEqual(["10:00-12:12", "12:12-14:24", "14:24-16:36", "16:36-18:48", "18:48-21:00"]);
+  });
+  it("4 + one 12 to 9 TL still split equally, 10 to 7 TLs done by 6:48", () => {
+    expect(fmt(4, 1).at(-1)).toBe("18:48-21:00");
+  });
+  it("5 + one 12 to 9 TL would run past 7 PM, so 12 to 9 takes 7 to 9 and the rest split 10 to 7", () => {
+    expect(fmt(5, 1)).toEqual(["10:00-11:48", "11:48-13:36", "13:36-15:24", "15:24-17:12", "17:12-19:00", "19:00-21:00"]);
+  });
+  it("no 12 to 9 TL keeps the 10 to 7 window", () => expect(fmt(2, 0)).toEqual(["10:00-14:30", "14:30-19:00"]));
 });
 
 describe("splitDay", () => {

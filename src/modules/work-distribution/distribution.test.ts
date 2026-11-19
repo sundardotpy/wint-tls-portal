@@ -1,6 +1,6 @@
 // Checks the even-split maths and status rules of Work distribution.
 import { describe, expect, it } from "vitest";
-import { analyse, type AgentDays } from "./distribution";
+import { analyse, todayFor, type AgentDays } from "./distribution";
 
 const agent = (id: number, email: number, worked: number, trained: AgentDays["trained"] = ["email"], callingTeam = false): AgentDays => ({
   id, name: `A${id}`, pod: "P", daysWorked: worked, callingTeam, trained, days: { chat: 0, email, calls: 0, orm: 0 },
@@ -33,5 +33,19 @@ describe("analyse", () => {
     expect(analyse([agent(1, 1, 20), agent(2, 0, 20)], "email").rows.map((r) => r.status)).toEqual(["few", "few"]);
     const calls = (n: number, team: boolean): AgentDays => ({ ...agent(n, 0, 20, ["calls"], team), days: { chat: 0, email: 0, calls: n, orm: 0 } });
     expect(analyse([calls(5, true), calls(0, false)], "calls").trainedCount).toBe(1);
+  });
+  it("says where each person stands today: on it, the 9 AM pick, busy elsewhere, free or off", () => {
+    const rows = analyse([agent(1, 0, 20), agent(2, 0, 20), agent(3, 9, 20), agent(4, 0, 20), agent(5, 0, 20), agent(6, 0, 20)], "email").rows;
+    const row = (id: number) => rows.find((r) => r.agent.id === id)!;
+    const on = new Map([[1, ["email"]], [2, []], [3, ["chat"]], [4, ["orm"]], [6, []]]);
+    const picked = new Map([["A2", "email"], ["A3", "calls"]]);
+    expect(todayFor(row(1), "email", on, picked)).toEqual({ kind: "on" });
+    expect(todayFor(row(2), "email", on, picked)).toEqual({ kind: "suggested" });
+    expect(todayFor(row(3), "email", on, picked)).toEqual({ kind: "elsewhere", task: "calls", picked: true });
+    expect(todayFor(row(4), "email", on, picked)).toEqual({ kind: "elsewhere", task: "orm", picked: false });
+    expect(todayFor(row(5), "email", on, picked)).toEqual({ kind: "off" });
+    expect(todayFor(row(6), "email", on, picked)).toEqual({ kind: "free" });
+    // Chat has no 9 AM pick: a free associate behind on it is suggested.
+    expect(todayFor({ ...row(6), gap: 2 }, "chat", on, picked)).toEqual({ kind: "suggested" });
   });
 });

@@ -6,7 +6,7 @@ import { CHANNEL_SHORT } from "@/core/channels";
 import { cn } from "@/core/ui/cn";
 import { Card, Empty } from "./ui";
 import type { TrainedTask } from "@/modules/people/types";
-import { analyse, analyseAll, type AgentDays, type Status, type TaskAnalysis, type TaskRow } from "../distribution";
+import { analyse, analyseAll, todayFor, type AgentDays, type Status, type TaskAnalysis, type TaskRow, type Today } from "../distribution";
 
 /** The five groups a trained associate can fall in, most urgent first. "None yet" and "under half" read as one: well behind. */
 const GROUPS = [
@@ -108,8 +108,18 @@ export function Overview({ agents, qs }: { agents: AgentDays[]; qs: string }) {
   );
 }
 
-export function TaskView({ agents, task }: { agents: AgentDays[]; task: TrainedTask }) {
+/** The Today column: on this task already, suggested for it, busy elsewhere, free or off. */
+function TodayCell({ t }: { t: Today }) {
+  if (t.kind === "suggested") return <span className="whitespace-nowrap rounded-full bg-brand-50 px-2 py-0.5 text-[12px] font-semibold text-brand-700">Suggested</span>;
+  if (t.kind === "on") return <span className="whitespace-nowrap text-[12px] font-semibold text-ink">On it</span>;
+  if (t.kind === "elsewhere") return <span className="whitespace-nowrap text-[12px] text-ink-2">{t.picked ? `Suggested ${CHANNEL_SHORT[t.task as TrainedTask] ?? t.task}` : `On ${CHANNEL_SHORT[t.task as TrainedTask] ?? t.task}`}</span>;
+  return <span className="whitespace-nowrap text-[12px] text-ink-3">{t.kind === "free" ? "Free" : "Off"}</span>;
+}
+
+export function TaskView({ agents, task, onToday, picked }: { agents: AgentDays[]; task: TrainedTask; onToday: Map<number, string[]>; picked: Map<string, string> }) {
   const a = analyse(agents, task);
+  // Hidden until today's roster is in, so it never reads "Off" for everyone.
+  const showToday = onToday.size > 0;
   const label = CHANNEL_SHORT[task];
   if (!a.trainedCount) return <Empty>Nobody is trained on {label} yet. Tick it in <Link href="/people" className="font-semibold underline">Current CX › Tasks Trained</Link>.</Empty>;
   const scale = Math.max(1, ...a.rows.map((r) => Math.max(r.days, r.expected)));
@@ -135,6 +145,7 @@ export function TaskView({ agents, task }: { agents: AgentDays[]; task: TrainedT
           <p className="flex items-center gap-3 text-[12px] text-ink-2">
             <span className="flex items-center gap-1.5"><span className="h-2 w-5 rounded-full bg-ink-3" />days they got</span>
             <span className="flex items-center gap-1.5"><span className="h-3 w-0.5 rounded bg-ink" />even-split target</span>
+            {showToday && <span title="Suggested is the same pick as the 9 AM Slack post, from today's roster as it stands now">Today: <b className="font-semibold text-brand-700">Suggested</b> for {label}</span>}
           </p>
         </header>
         {GROUPS.map((g) => {
@@ -147,7 +158,8 @@ export function TaskView({ agents, task }: { agents: AgentDays[]; task: TrainedT
               </h3>
               <ul>
                 {rows.map((r) => (
-                  <li key={r.agent.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-line px-5 py-2.5 last:border-0 md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_6.5rem_3rem] md:px-6">
+                  <li key={r.agent.id} className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-line px-5 py-2.5 last:border-0 md:px-6",
+                    showToday ? "md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_6.5rem_3rem_7rem]" : "md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_6.5rem_3rem]")}>
                     <span className="col-start-1 row-start-1 min-w-0">
                       <span className="block truncate text-[14px] font-semibold">{r.agent.name}</span>
                       <span className="block truncate text-[12px] text-ink-2">Team {r.agent.pod} · {plural(r.agent.daysWorked, "day", "days")} worked</span>
@@ -158,6 +170,7 @@ export function TaskView({ agents, task }: { agents: AgentDays[]; task: TrainedT
                     </span>
                     <span className="col-start-2 row-start-1 text-right text-[13px] md:col-start-3"><b className="font-semibold">{r.days}</b> <span className="text-ink-2">of {target(r.expected)}</span>{r.gap ? <b className={cn("ml-2 font-semibold md:hidden", g.text)}>+{r.gap}</b> : null}</span>
                     <span className={cn("hidden text-right text-[13px] font-semibold md:col-start-4 md:row-start-1 md:block", g.text)}>{r.gap ? `+${r.gap}` : ""}</span>
+                    {showToday && <span className="col-span-2 row-start-3 md:col-span-1 md:col-start-5 md:row-start-1 md:text-right"><TodayCell t={todayFor(r, task, onToday, picked)} /></span>}
                   </li>
                 ))}
               </ul>

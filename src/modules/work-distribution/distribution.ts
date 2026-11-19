@@ -61,3 +61,25 @@ export function analyse(agents: AgentDays[], task: TrainedTask): TaskAnalysis {
 }
 
 export const analyseAll = (agents: AgentDays[]) => TRAINED_TASKS.map((t) => analyse(agents, t));
+
+/** Where a trained associate stands today on one task. */
+export type Today =
+  | { kind: "off" | "on" | "suggested" | "free" }
+  | { kind: "elsewhere"; task: string; picked: boolean };
+
+/**
+ * `onToday`: the tasks the roster gives each associate working today (missing = not working). `picked`: name → task from
+ * the 9 AM "who to consider" picker (ORM, SIP, Calls, Emails). Chat has no pick, so a free associate behind on Chat is suggested.
+ */
+export function todayFor(row: TaskRow, task: TrainedTask, onToday: Map<number, string[]>, picked: Map<string, string>): Today {
+  const on = onToday.get(row.agent.id);
+  if (!on) return { kind: "off" };
+  if (on.includes(task)) return { kind: "on" };
+  const pick = picked.get(row.agent.name);
+  if (pick === task) return { kind: "suggested" };
+  const other = on.find((c) => c !== "chat");
+  if (other) return { kind: "elsewhere", task: other, picked: false };
+  if (pick) return { kind: "elsewhere", task: pick, picked: true };
+  if (on.length) return { kind: "elsewhere", task: on[0], picked: false };
+  return task === "chat" && row.gap > 0 ? { kind: "suggested" } : { kind: "free" };
+}

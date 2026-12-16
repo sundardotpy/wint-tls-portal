@@ -1,0 +1,158 @@
+// Reads one week of the roster sheet through Composio, has OpenCode Go read the cells, previews the changes and writes
+// them. Rows a TL edited in the portal are never touched.
+import "server-only";
+import { createHash } from "node:crypto";
+import { pool } from "@/core/db";
+import { getSetting } from "@/core/config";
+import { mondayOf, addDays, todayIST } from "@/core/dates";
+import { openComposioLive } from "@/modules/composio/live";
+import { readTool } from "@/modules/composio/read";
+import { DEFAULT_MODEL, interpretCells } from "./ai";
+import { parseSheet, sheetNotes, type SheetCell } from "./grid";
+import type { ParsedCell, PersonRef } from "./parse";
+import { buildDay, combos, fingerprint, type Entry } from "./plan";
+import { tlChanges, type TeamPerson, type TlChange } from "./teams";
+
+const SHEET = "1NTpBPmdpcwfTjBXJFbnpyZ-v1Nzd7q85yndn-d4fBvQ"; // CX Team Essentials
+const RANGE = "'Roster CX Team'!A1:AF700"; // the newest months sit on the left
+const MIN_PEOPLE = 20; // a day with fewer matches is a broken read, not a real roster
+
+/** Only what is needed, as Composio cuts command output at 40,000 characters: the week block holding `date`, its month's "New Team" table, and typed notes. */
+function weekJq(date: string) {
+  const [y, m, d] = date.split("-").map(Number);
+  const is = `test("^0?${d}[-/.]0?${m}[-/.]${y}$")`;
+  const dated = `test("^[0-9]{1,2}[-/.][0-9]{1,2}[-/.][0-9]{4}$")`;
+  return `[.sheets[0].data[0].rowData | to_entries[] | .key as $r | (.value.values // []) | to_entries[] | select(.value.formattedValue) | [$r, .key, .value.formattedValue, (.value.effectiveFormat.backgroundColor // {} | [(.red//0),(.green//0),(.blue//0)] | map(.*255|round))]] as $c
+    | ([$c[] | select(.[2] | ${is})] | first) as $h
+    | if $h == null then [] else
+        ([$c[] | select(.[0] == $h[0] and (.[2] | ${dated})) | .[1]]) as $cols
+        | (reduce range(6) as $i ($h[1]; . as $x | if $x > 0 and ($cols | index([$x - 1])) != null then $x - 1 else $x end)) as $lo
+        | ([$c[] | select(.[0] > $h[0] and .[1] >= $lo and .[1] <= $lo + 6 and (.[2] | test("^ *new team *$";"i")))] | first) as $t
+        | ([$c[] | select(.[2] | test("week off|not available| is off";"i")) | [.[0], .[1]]]) as $n
+        | [$c[] | . as $x | select(
+            ($x[1] >= $lo and $x[1] <= $lo + 6 and (($x[0] >= $h[0] and $x[0] < $h[0] + 70) or ($t != null and $x[0] >= $t[0] and $x[0] < $t[0] + 14)))
+            or any($n[]; .[0] == $x[0] and (.[1] == $x[1] or .[1] == $x[1] + 1)))]
+      end`.replace(/\s+/g, " ");
+}
+
+async function readWeek(date: string) {
+  const mcp = await openComposioLive();
+  const raw = await readTool<[number, number, string, number[]][]>(mcp, "GOOGLESHEETS_GET_SPREADSHEET_INFO",
+    { spreadsheet_id: SHEET, ranges: [RANGE], fields: "sheets.data.rowData.values(formattedValue,effectiveFormat.backgroundColor)" }, weekJq(date));
+  // ponytail: the jq only runs when Composio files the reply away, which this range always is. Fetch a smaller range if that changes.
+  if (!Array.isArray(raw)) throw new Error("Composio returned the sheet in an unexpected shape.");
+  const cells: SheetCell[] = raw.map(([r, c, v, rgb]) => [r, c, v, "#" + rgb.map((x) => x.toString(16).padStart(2, "0")).join("")]);
+  const monday = mondayOf(date);
+  const sheet = parseSheet(cells);
+  const days = sheet.days.filter((d) => d.date >= monday && d.date <= addDays(monday, 6));
+  if (!days.length) throw new Error(`The sheet has no week with ${date}.`);
+  // An old week's table is how teams were then, so it never changes who reports to whom now.
+  return { days, pods: monday >= mondayOf(todayIST()) ? sheet.pods : [], notes: sheetNotes(cells) };
+}
+
+// The same cell means the same thing, so an answer is kept: the write uses exactly what the preview showed.
+// ponytail: per server instance. If a restart changes an answer, the hash check asks for a new preview.
+const answers = new Map<string, Omit<ParsedCell, "note">>();
+
+async function plan(date: string) {
+  const [{ days, pods, notes }, p] = await Promise.all([readWeek(date), pool.query('select id::int as id, name, team::text as team, aliases, tl_id::int as "tlId" from people where is_active')]);
+  const people = p.rows as TeamPerson[];
+  const all = combos(days, people);
+  const asked = [...all].filter(([k]) => !answers.has(k));
+  let aiNote: string | null = null;
+  if (asked.length) {
+    const [key, model] = await Promise.all([getSetting("OPENCODE_API_KEY"), getSetting("OPENCODE_MODEL")]);
+    if (!key) aiNote = "No OpenCode Go key is set, so the cells were read by the written rules only.";
+    else try {
+      const got = await interpretCells(asked.map(([, c]) => c), { key, model: model || DEFAULT_MODEL });
+      got.forEach((v, i) => { if (v) answers.set(asked[i][0], v); });
+      const missed = got.filter((v) => !v).length;
+      if (missed) aiNote = `OpenCode Go gave no usable answer for ${missed} ${missed === 1 ? "kind of cell; the written rules read it" : "kinds of cell; the written rules read those"}.`;
+    } catch (e) {
+      aiNote = `${e instanceof Error ? e.message : "OpenCode Go failed."} The written rules read the cells.`;
+    }
+  }
+  const built = days.map((d) => buildDay(d, people, answers));
+  const teams = tlChanges(pods, people);
+  const hash = createHash("sha256").update(JSON.stringify([teams, built.map((d) => [d.date, d.entries.map((e) => [e.person.id, fingerprint(e.parsed)])])])).digest("hex").slice(0, 16);
+  return { built, hash, aiNote, kinds: all.size, teams, notes };
+}
+
+async function diff(date: string, entries: Entry[]) {
+  const r = await pool.query(`
+    select p.id::int as id, p.name, e.source::text as source, e.status::text as status, e.shift::text as shift, e.availability::text as availability, e.is_late as late,
+           coalesce(array_agg(a.channel::text order by a.channel::text) filter (where a.id is not null), '{}') as channels
+      from roster_entries e join people p on p.id = e.person_id
+      left join roster_assignments a on a.entry_id = e.id
+     where e.date = $1 group by p.id, p.name, e.id`, [date]);
+  const before = new Map((r.rows as { id: number; name: string; source: string; status: string; shift: string; availability: string; late: boolean; channels: string[] }[])
+    .map((x) => [x.id, { ...x, fp: [x.status, x.shift, x.availability, x.late ? "L" : "", x.channels.join(",")].join("|") }]));
+  const kept = [...before.values()].filter((x) => x.source === "app");
+  const write = entries.filter((e) => before.get(e.person.id)?.source !== "app");
+  const changed = write.filter((e) => before.get(e.person.id)?.fp !== fingerprint(e.parsed)).map((e) => e.person.name);
+  return { write, changed, kept: kept.map((x) => x.name) };
+}
+
+export async function previewWeek(date: string) {
+  const { built, hash, aiNote, kinds, teams, notes } = await plan(date);
+  const days = await Promise.all(built.map(async (d) => {
+    const x = await diff(d.date, d.entries);
+    return { date: d.date, people: d.entries.length, changed: x.changed.length, kept: x.kept.length, skipped: d.entries.length < MIN_PEOPLE };
+  }));
+  const unknown = [...new Set(built.flatMap((d) => d.unknown))];
+  const differences = [...new Map(built.flatMap((d) => d.differences).map((x) => [JSON.stringify(x), x])).values()];
+  return { days, unknown, differences, aiNote, kinds, hash, teams: teams.map((x) => `${x.name} → ${x.tl}`), notes };
+}
+
+export async function applyWeek(date: string, hash: string) {
+  const p = await plan(date);
+  if (p.hash !== hash) return { ok: false as const, message: "The sheet or the reading changed since the preview. Preview again." };
+  let written = 0;
+  for (const day of p.built) {
+    if (day.entries.length < MIN_PEOPLE) continue;
+    const { write, changed, kept } = await diff(day.date, day.entries);
+    await writeDay(day.date, write);
+    written += write.length;
+    await pool.query(`insert into roster_sync_runs (source, date, dry_run, written, changed, unknown, statuses, skipped) values ('composio', $1, false, $2, $3, $4, '{}', $5)`,
+      [day.date, write.length, changed.length, day.unknown, kept.length ? `${kept.length} rows edited in the portal were kept` : null]);
+  }
+  await writeTls(p.teams);
+  return { ok: true as const, message: `Wrote ${written} roster rows${p.teams.length ? ` and moved ${p.teams.length} people to a new TL` : ""}.` };
+}
+
+async function writeTls(changes: TlChange[]) {
+  for (const c of changes) {
+    await pool.query("update people set tl_id = $2 where id = $1", [c.id, c.tlId]);
+    await pool.query("insert into people_log (person_id, action, detail, changed_by) values ($1, 'edited', $2, 'roster sheet')", [c.id, `TL ${c.tl} (from the roster sheet)`]);
+  }
+}
+
+/** Replaces the rows of the people read from the sheet, in one transaction. Rows with source 'app' stay as the TL left them, and so does anyone whose name did not match. */
+async function writeDay(date: string, entries: Entry[]) {
+  const db = await pool.connect();
+  try {
+    await db.query("begin");
+    await db.query("delete from roster_entries where date = $1 and source <> 'app' and person_id = any($2::int[])", [date, entries.map((e) => e.person.id)]);
+    const ins = await db.query(
+      `insert into roster_entries (person_id, date, shift, status, availability, is_late, note, synced_at)
+       select u.p, $1::date, u.s::shift_kind, u.st::day_status, u.a::half_kind, u.l, u.n, now()
+         from unnest($2::int[], $3::text[], $4::text[], $5::text[], $6::bool[], $7::text[]) as u(p, s, st, a, l, n)
+       on conflict (person_id, date) do nothing
+       returning id, person_id`,
+      [date, entries.map((e) => e.person.id), entries.map((e) => e.parsed.shift), entries.map((e) => e.parsed.status),
+        entries.map((e) => e.parsed.availability), entries.map((e) => e.parsed.isLate), entries.map((e) => e.parsed.note)],
+    );
+    const idOf = new Map((ins.rows as { id: string; person_id: number }[]).map((r) => [Number(r.person_id), r.id]));
+    const links = entries.flatMap((e) => (idOf.has(e.person.id) ? e.parsed.channels.map((c) => [idOf.get(e.person.id)!, c] as const) : []));
+    if (links.length) {
+      await db.query(`insert into roster_assignments (entry_id, date, channel) select u.e, $1::date, u.c::channel_kind from unnest($2::bigint[], $3::text[]) as u(e, c)`,
+        [date, links.map((x) => x[0]), links.map((x) => x[1])]);
+    }
+    await db.query("commit");
+  } catch (err) {
+    await db.query("rollback").catch(() => {});
+    throw err;
+  } finally {
+    db.release();
+  }
+}

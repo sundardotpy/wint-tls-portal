@@ -4,8 +4,10 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { SETTINGS } from "@/core/config-defs";
 import { cn } from "@/core/ui/cn";
-import { checkDatabase, checkOllama, checkOpenRouter, fillTrainingFromRoster, giveEveryoneChatAndCalls } from "./actions";
+import { todayIST } from "@/core/dates";
+import { checkDatabase, checkOllama, checkOpenCode, checkOpenRouter, fillTrainingFromRoster, giveEveryoneChatAndCalls } from "./actions";
 import { ComposioTester } from "./components/ComposioTester";
+import { RosterSync } from "./components/RosterSync";
 import { Runs, SettingField } from "./components/AdminUI";
 import type { AdminOverview } from "./queries";
 import { tabHref, type Tile, type Tone } from "./status";
@@ -64,6 +66,9 @@ export function ComposioPanel({ o }: { o: Overview }) {
       <Card title="Test" blurb="Connects over MCP, lists the tools the server exposes, and lets you run one to check the result.">
         <ComposioTester />
       </Card>
+      <Card title="Roster from the sheet" blurb="Reads one week of the Roster CX Team tab through Google Sheets on Composio. OpenCode Go (key under AI keys) reads each kind of cell; it gets the tags, colour and team, not names. Nothing is written until you press Write.">
+        <RosterSync today={todayIST()} />
+      </Card>
     </Col>
   );
 }
@@ -97,6 +102,10 @@ export function WintPanel({ o }: { o: Overview }) {
 export function AiPanel({ o }: { o: Overview }) {
   return (
     <Cols>
+      <Card title="OpenCode Go" blurb="Reads roster cells when you sync from the sheet (Composio tab).">
+        <div>{["OPENCODE_API_KEY", "OPENCODE_MODEL"].map((k) => field(o, k))}</div>
+        <Runs actions={[{ label: "Check the key", run: checkOpenCode }]} />
+      </Card>
       <Card title="OpenRouter" blurb="Free-models router for AI write-ups.">
         <div>{["OPENROUTER_API_KEY", "OPENROUTER_MODEL"].map((k) => field(o, k))}</div>
         <Runs actions={[{ label: "Check the key", run: checkOpenRouter }]} />

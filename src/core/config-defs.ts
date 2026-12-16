@@ -20,6 +20,8 @@ export const SETTINGS: SettingDef[] = [
   { key: "COMPOSIO_MCP_URL", label: "MCP server URL", group: "Composio", secret: false, hint: "The MCP server URL from dashboard.composio.dev. The portal connects to it with the API key below.", check: url },
   { key: "COMPOSIO_API_KEY", label: "API key", group: "Composio", secret: true, hint: "API key (ck_…) from dashboard.composio.dev > Sessions & API Key. Sent as the x-consumer-api-key header.", check: longKey },
   { key: "WINT_ADMIN_API_SECRET", label: "Admin API secret", group: "Wint APIs", secret: true, hint: "Sent as the admin-api-secret header by Account reactivation. Shared by every TL; they never see it.", check: longKey },
+  { key: "OPENCODE_API_KEY", label: "OpenCode Go key", group: "AI", secret: true, hint: "Reads roster cells when syncing from the sheet. From opencode.ai.", check: longKey },
+  { key: "OPENCODE_MODEL", label: "OpenCode Go model", group: "AI", secret: false, hint: "Blank: hy4-flash." },
   { key: "OPENROUTER_API_KEY", label: "OpenRouter key", group: "AI", secret: true, hint: "Free-models router for AI write-ups.", check: longKey },
   { key: "OPENROUTER_MODEL", label: "OpenRouter model", group: "AI", secret: false, hint: "Blank: openrouter/free." },
   { key: "OLLAMA_API_KEY", label: "Ollama key (shared)", group: "AI", secret: true, hint: "Used for anyone who has not saved a key of their own under Settings > API Keys.", check: longKey },

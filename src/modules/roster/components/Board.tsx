@@ -9,7 +9,7 @@ import { cn } from "@/core/ui/cn";
 import { PersonCard } from "./PersonCard";
 import type { RosterRow, Staffing } from "../types";
 
-const ORDER: Channel[] = ["email", "chat", "calls", "orm", "sip", "repayment"];
+const ORDER: Channel[] = ["email", "chat", "calls", "orm", "sip", "repayment", "mld"];
 
 /** A person chip in the availability lists: a button when the roster is editable, plain text when it is read-only. */
 function Pill({ row, onOpen, children }: { row: RosterRow; onOpen?: (r: RosterRow) => void; children: React.ReactNode }) {

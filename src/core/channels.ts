@@ -1,6 +1,6 @@
 import { isWeekend } from "./dates";
 // Channel and status vocabulary, shared by every module. Values match the DB enums.
-export const CHANNELS = ["chat", "email", "calls", "orm", "sip", "repayment"] as const;
+export const CHANNELS = ["chat", "email", "calls", "orm", "sip", "repayment", "mld"] as const;
 export type Channel = (typeof CHANNELS)[number];
 
 export const CHANNEL_LABEL: Record<Channel, string> = {
@@ -10,6 +10,7 @@ export const CHANNEL_LABEL: Record<Channel, string> = {
   orm: "ORM",
   sip: "SIP",
   repayment: "Repayment",
+  mld: "MLD calls",
 };
 
 export const CHANNEL_SHORT: Record<Channel, string> = {
@@ -19,6 +20,7 @@ export const CHANNEL_SHORT: Record<Channel, string> = {
   orm: "ORM",
   sip: "SIP",
   repayment: "Repay",
+  mld: "MLD",
 };
 
 export const STATUSES = ["working", "leave", "half_day", "extra_day", "sabbatical", "maternity", "week_off"] as const;

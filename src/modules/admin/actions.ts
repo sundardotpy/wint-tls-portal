@@ -9,6 +9,7 @@ import { clearSetting, getSetting, setSetting } from "@/core/config";
 import { settingDef, validateSetting } from "@/core/config-defs";
 import { openComposioLive } from "@/modules/composio/live";
 import { parseConnectors, type Connector } from "@/modules/composio/connectors";
+import { applyWeek, previewWeek } from "@/modules/roster/sheet/sync";
 
 export type Res = { ok: boolean; message: string; text?: string };
 export type ComposioTest = { ok: true; message: string; tools: { name: string; description: string }[] } | { ok: false; message: string };
@@ -120,6 +121,45 @@ export async function checkOllama(): Promise<Res> {
     return r.status === 401 || r.status === 403 ? fail("Ollama did not accept that key.") : { ok: true, message: `Ollama answered (${r.status}).` };
   } catch {
     return fail("Could not reach Ollama.");
+  }
+}
+
+export async function checkOpenCode(): Promise<Res> {
+  await requireAdmin();
+  const key = await getSetting("OPENCODE_API_KEY");
+  if (!key) return fail("No OpenCode Go key is set.");
+  try {
+    const r = await fetch("https://opencode.ai/inference/go/v1/usage", { headers: { Authorization: `Bearer ${key}`, "User-Agent": "wint-tls-portal/0.1" }, cache: "no-store", signal: AbortSignal.timeout(10_000) });
+    return r.ok ? { ok: true, message: "OpenCode Go accepted the key." } : fail(`OpenCode Go said ${r.status}. Check the key.`);
+  } catch {
+    return fail("Could not reach OpenCode Go.");
+  }
+}
+
+// ---- Roster sheet ----
+export type RosterPreview = ({ ok: true } & Awaited<ReturnType<typeof previewWeek>>) | { ok: false; message: string };
+const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+const why = (e: unknown) => (e instanceof Error ? e.message : "Could not read the sheet.");
+
+export async function previewRoster(date: string): Promise<RosterPreview> {
+  await requireAdmin();
+  if (!isDay(date)) return { ok: false, message: "Pick a date." };
+  try {
+    return { ok: true, ...(await previewWeek(date)) };
+  } catch (e) {
+    return { ok: false, message: why(e) };
+  }
+}
+
+export async function writeRoster(date: string, hash: string): Promise<Res> {
+  await requireAdmin();
+  if (!isDay(date)) return fail("Pick a date.");
+  try {
+    const r = await applyWeek(date, String(hash));
+    if (r.ok) for (const p of ["/roster", "/slots", "/analytics"]) revalidatePath(p);
+    return r;
+  } catch (e) {
+    return fail(why(e));
   }
 }
 

@@ -52,7 +52,7 @@ export function OverridePanel({ row, onClose }: { row: RosterRow | null; onClose
         channels: takesChannels ? channels : [],
         status,
         shift,
-        availability: status === "half_day" ? half : "full",
+        availability: status === "half_day" || status === "extra_day" ? half : "full",
         isLate: late,
         note: note || null,
       });
@@ -99,11 +99,11 @@ export function OverridePanel({ row, onClose }: { row: RosterRow | null; onClose
                   </div>
                 </div>
 
-                {status === "half_day" && (
+                {(status === "half_day" || status === "extra_day") && (
                   <div className="flex flex-col gap-2">
                     <span className="text-xs font-semibold text-ink-2">Available in</span>
                     <Choice label="Available half" value={half} onChange={setHalf}
-                      options={[{ v: "first_half", l: "1st half" }, { v: "second_half", l: "2nd half" }, { v: "full", l: "Not sure" }]} />
+                      options={[{ v: "first_half", l: "1st half" }, { v: "second_half", l: "2nd half" }, { v: "full", l: status === "extra_day" ? "Full day" : "Not sure" }]} />
                   </div>
                 )}
 

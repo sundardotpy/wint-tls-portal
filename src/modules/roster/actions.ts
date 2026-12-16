@@ -25,7 +25,7 @@ export async function saveOverride(input: z.input<typeof Override>): Promise<Sav
   const parsed = Override.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Some fields are invalid." };
   const v = parsed.data;
-  const availability = v.status === "half_day" ? v.availability : "full";
+  const availability = v.status === "half_day" || v.status === "extra_day" ? v.availability : "full";
 
   const client = await pool.connect();
   try {

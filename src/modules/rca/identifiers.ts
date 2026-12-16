@@ -16,9 +16,10 @@ const SLACK_LINK = /slack\.com\/archives\/([A-Z0-9]+)\/p(\d+)/i;
 
 /**
  * The identifiers in what the TL typed. The first one found is the primary handle; the rest are secondary.
- * Each handle carries a label that is safe to put in front of the model.
+ * Each handle carries a label that is safe to put in front of the model. `start` is the number of handles
+ * already in use, so a second batch of identifiers does not reuse a handle.
  */
-export function parseIdentifiers(text: string): Identifiers {
+export function parseIdentifiers(text: string, start = 0): Identifiers {
   const found: { kind: IdKind; value: string; label: string }[] = [];
   const add = (kind: IdKind, value: string, label: string) => {
     if (value && !found.some((f) => f.value === value)) found.push({ kind, value, label });
@@ -35,14 +36,15 @@ export function parseIdentifiers(text: string): Identifiers {
   const robylon = text.match(ROBYLON_LINK);
   if (robylon) add("robylon_ticket", robylon[1], `#${robylon[1]}`);
   const slack = text.match(SLACK_LINK);
-  if (slack) add("slack_thread", `${slack[1]}/${slack[2]}`, `${slack[1]} · p${slack[2].slice(-6)}`);
+  if (slack) add("slack_thread", `${slack[1]}/${slack[2]}`, `${slack[1]} ${slack[2]}`);
   const ticket = text.match(ROBYLON_TICKET);
   if (ticket) add("robylon_ticket", ticket[1], `#${ticket[1]}`);
 
   const ids: IdHandle[] = [];
   const values: Record<string, string> = {};
   found.forEach((f, i) => {
-    const handle = i === 0 ? "primary" : `secondary_${i}`;
+    const g = start + i;
+    const handle = g === 0 ? "primary" : `secondary_${g}`;
     ids.push({ handle, kind: f.kind, label: f.label });
     values[handle] = f.value;
   });
@@ -53,4 +55,18 @@ export function parseIdentifiers(text: string): Identifiers {
 export function caseKey(text: string): string {
   const { ids } = parseIdentifiers(text);
   return ids.map((i) => i.label).join(" · ");
+}
+
+/**
+ * The line the model gets about the identifiers. A ticket, a user id and a Slack thread are not customer
+ * data, so the model can use them directly; a phone, an email and a PAN stay behind their handle.
+ */
+export function identifierHint(ids: IdHandle[]): string {
+  if (!ids.length) return "none";
+  return ids.map((i) => {
+    if (i.kind === "robylon_ticket") return `${i.handle} = Robylon ticket ${i.label.replace(/^#/, "")} (use this value)`;
+    if (i.kind === "user_id") return `${i.handle} = user id ${i.label.replace(/^user /, "")} (use this value)`;
+    if (i.kind === "slack_thread") return `${i.handle} = Slack thread ${i.label} (channel and timestamp: use this value)`;
+    return `${i.handle} = ${i.kind} (put the handle itself in the tool argument)`;
+  }).join(", ");
 }

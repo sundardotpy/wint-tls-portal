@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CAUSES, CAUSE_LABEL, HANDOFFS, HANDOFF_LABEL, JOURNEYS, JOURNEY_LABEL,
-  OUTCOMES, OUTCOME_LABEL, PATTERNS, PATTERN_LABEL, TREE_STATES, TREE_STATE_LABEL, labelOf,
+  OUTCOMES, OUTCOME_LABEL, PATTERNS, PATTERN_LABEL, TREE_STAGES, TREE_STATES, TREE_STATE_LABEL, labelOf, normaliseStage,
 } from "./framework";
 
 describe("the RCA vocabulary", () => {
@@ -31,4 +31,24 @@ describe("the RCA vocabulary", () => {
 describe("labelOf", () => {
   it("gives the label for a known value", () => expect(labelOf(CAUSE_LABEL, "bot")).toBe("Bot"));
   it("gives the value back when it is not on the list", () => expect(labelOf(CAUSE_LABEL, "weather")).toBe("weather"));
+});
+
+describe("normaliseStage", () => {
+  it("leaves a stage that is already on the list", () => {
+    expect(normaliseStage("bot_to_agent")).toBe("bot_to_agent");
+    expect(normaliseStage("customer_to_bot")).toBe("customer_to_bot");
+  });
+  it("puts the words a model uses back onto the list", () => {
+    expect(normaliseStage("Customer → bot")).toBe("customer_to_bot");
+    expect(normaliseStage("bot to human agent")).toBe("bot_to_agent");
+    expect(normaliseStage("agent to internal team")).toBe("agent_to_internal_team");
+    expect(normaliseStage("internal team to issuer")).toBe("internal_to_issuer");
+    expect(normaliseStage("back to customer")).toBe("back_to_customer");
+  });
+  it("does not guess when it cannot name the stage", () => {
+    expect(normaliseStage("somewhere in the middle")).toBe("unknown");
+  });
+  it("has unknown on the list of stages", () => {
+    expect(TREE_STAGES).toContain("unknown");
+  });
 });

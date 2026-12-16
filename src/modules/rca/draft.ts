@@ -1,6 +1,6 @@
 // The JSON the agent answers with, and the parser that turns a model reply into it.
 import { z } from "zod";
-import { BREAK_POINTS, CAUSES, JOURNEYS, OUTCOMES, PATTERNS, TREE_STATES } from "./framework";
+import { BREAK_POINTS, CAUSES, JOURNEYS, OUTCOMES, PATTERNS, TREE_STAGES, TREE_STATES, normaliseStage } from "./framework";
 
 /** One node of the cause tree, as the agent writes it. */
 export type DraftNode = {
@@ -16,7 +16,7 @@ export type DraftNode = {
 
 const NodeSchema: z.ZodType<DraftNode> = z.lazy(() => z.object({
   id: z.string().min(1),
-  stage: z.enum([...BREAK_POINTS, "customer", "issuer"]),
+  stage: z.preprocess((v) => (typeof v === "string" ? normaliseStage(v) : v), z.enum(TREE_STAGES)),
   label: z.string().min(1),
   state: z.enum(TREE_STATES),
   owner: z.string().nullish(),
@@ -24,6 +24,14 @@ const NodeSchema: z.ZodType<DraftNode> = z.lazy(() => z.object({
   ref: z.string().optional(),
   children: z.array(NodeSchema).optional(),
 }));
+
+/** A due date the database will accept: a date the model wrote, or nothing. "Not established" is nothing. */
+const dateOrNull = z.union([z.string(), z.null(), z.undefined()]).transform((v) => {
+  const s = String(v ?? "").trim();
+  if (!s) return null;
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+});
 
 export const DraftSchema = z.object({
   journey: z.enum(JOURNEYS),
@@ -36,7 +44,7 @@ export const DraftSchema = z.object({
   escalationTrigger: z.string(),
   action: z.string(),
   actionOwner: z.string(),
-  actionDue: z.string().nullish(),
+  actionDue: dateOrNull,
   outcome: z.enum(OUTCOMES),
   confidence: z.enum(["high", "medium", "low"]),
   confidenceReason: z.string(),

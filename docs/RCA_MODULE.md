@@ -274,13 +274,22 @@ against real schemas instead of guessing.
 
 The TL types a phone number. The model must not see it, and the model must still be able to search with it.
 
-1. The server parses the typed text into identifiers: `Identifiers = { handles: Record<Handle, Kind>, values: Record<Handle, string> }`
-   where a handle is `primary` / `secondary` and a kind is `phone` | `email` | `robylon_ticket` | `slack_thread` | `user_id` | `pan`.
-2. The model receives the handles and their kinds only — "primary: phone" — and asks for tools by handle.
+1. The server parses the typed text into identifiers: `Identifiers = { ids: IdHandle[], values: Record<string, string> }`
+   where a handle is `primary` / `secondary_1` / … and a kind is `phone` | `email` | `pan` | `user_id` |
+   `robylon_ticket` | `slack_thread`.
+2. The model receives the handles and their kinds only — "primary = phone" — and asks for tools by handle. A
+   ticket, a user id and a Slack thread are not customer data, so those are handed over as values; a phone, an
+   email and a PAN stay behind their handle.
 3. The server substitutes the real value into the tool call and masks it back out of the result before the result
    enters the context.
 4. Stored rows keep the masked form only (`…1234`). The full value lives for the life of the request, not in the
    database.
+
+**The handles grow while the run goes on.** A transcript holds the customer's mobile and email, but the model
+only ever sees the masked transcript — so it cannot search Slack by that mobile. After every tool call the server
+scans the raw (still unmasked) result for identifiers and registers them as new handles, then tells the model that
+more identifiers are available. The model searches by handle; the server substitutes. The model still never sees a
+raw phone number.
 
 ### 5.5 The agent loop
 
@@ -477,7 +486,23 @@ a call goes out, one retry when a source fails, `maxDuration` on the route, the 
 `rca_messages`, the saved-record page at `/rca/[id]`, TL-attached evidence, and `docs/RCA_MODULE.md` updated with
 what actually shipped.
 
-**Still open:** the cross-case pattern views (v2), and running the three migrations against the database.
+**Still open:** the cross-case pattern views (v2).
+
+**Applied and checked.** The three migrations were applied to the portal database on 16 Dec 2026 (44 → 47 applied
+versions, recorded in `schema_migrations`). A signed-in run against the live app drove a real case end to end:
+session, evidence attachment, the agent reading Robylon, Slack and the knowledge base, the draft, the saved record
+page and the confirmation.
+
+The first signed-in runs found three defects, all fixed:
+
+1. **The model spent every round searching.** The loop now ends with one turn that says "write the record now",
+   and the prompt carries the seven Slack channel IDs so the agent does not spend rounds finding channels.
+2. **The model's stage names did not fit the schema** (`agent_to_internal` and the like), and the record was
+   rejected whole. `normaliseStage()` now puts the words it uses back onto the list, and a stage it cannot name
+   becomes `unknown` instead of failing the record.
+3. **The model marked the cause on more than one node.** `normaliseTree()` keeps the cause on the break point,
+   drops it from the others, and puts the record's cause on the first node that did not work when the tree
+   marks none.
 
 ---
 

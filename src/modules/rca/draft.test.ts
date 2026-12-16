@@ -64,5 +64,15 @@ describe("parseDraft", () => {
   it("allows an empty pattern list and no due date", () => {
     const parsed = parseDraft(JSON.stringify({ ...good, patternTags: [], actionDue: null }));
     expect(parsed.ok).toBe(true);
+    expect(parsed.ok && parsed.draft.actionDue).toBeNull();
+  });
+  it("keeps a due date the model wrote", () => {
+    const parsed = parseDraft(JSON.stringify({ ...good, actionDue: "2026-12-18" }));
+    expect(parsed.ok && parsed.draft.actionDue).toBe("2026-12-18");
+  });
+  it("turns a due date that is not a date into nothing", () => {
+    const parsed = parseDraft(JSON.stringify({ ...good, actionDue: "not established" }));
+    expect(parsed.ok).toBe(true);
+    expect(parsed.ok && parsed.draft.actionDue).toBeNull();
   });
 });

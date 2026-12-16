@@ -98,6 +98,30 @@ export const TREE_STATE_LABEL: Record<TreeState, string> = {
   unknown: "Unknown",
 };
 
+/** The stages a tree node can sit on: the five handoffs, the two ends, and unknown. */
+export const TREE_STAGES = [...HANDOFFS, "customer", "issuer", "unknown"] as const;
+export type TreeStage = (typeof TREE_STAGES)[number];
+
+const STAGE_SET = new Set<string>(TREE_STAGES);
+
+/**
+ * The stage a model wrote, put back onto the list. A stage it cannot name becomes "unknown" rather than
+ * failing the whole record over one word.
+ */
+export function normaliseStage(value: string): TreeStage {
+  const key = value.toLowerCase().replace(/[^a-z]+/g, "_");
+  if (STAGE_SET.has(key)) return key as TreeStage;
+  const has = (...words: string[]) => words.some((w) => key.includes(w));
+  if (has("customer") && has("bot")) return "customer_to_bot";
+  if (has("bot") && has("agent", "human", "handover")) return "bot_to_agent";
+  if (has("customer") && has("agent", "human", "handover")) return "bot_to_agent";
+  if (has("agent") && has("internal", "ops", "team", "investor")) return "agent_to_internal_team";
+  if (has("internal", "ops", "team") && has("issuer", "bank", "nse", "nsdl", "partner")) return "internal_to_issuer";
+  if (has("issuer", "bank", "nse", "nsdl") && has("internal", "ops", "team")) return "internal_to_issuer";
+  if (has("back", "final", "reply", "response", "closure", "closed", "customer")) return "back_to_customer";
+  return "unknown";
+}
+
 /** The label for a value from a fixed list, or the value itself when it is not on the list. */
 export function labelOf<T extends string>(map: Record<T, string>, value: string) {
   return (map as Record<string, string>)[value] ?? value;

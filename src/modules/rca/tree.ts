@@ -1,10 +1,10 @@
 // The cause tree the agent drafts: the handoffs as a chain, the break marked, the cause attached to it.
 
-import { CAUSES, type Cause, HANDOFFS, type Handoff, TREE_STATES, type TreeState } from "./framework";
+import { CAUSES, type Cause, TREE_STAGES, TREE_STATES, type TreeState } from "./framework";
 
 export type TreeNode = {
   id: string;
-  stage: Handoff | "customer" | "issuer";
+  stage: string;
   label: string;
   state: TreeState;
   owner?: string | null;
@@ -13,7 +13,7 @@ export type TreeNode = {
   children?: TreeNode[];
 };
 
-const STAGES = new Set<string>([...HANDOFFS, "customer", "issuer"]);
+const STAGES = new Set<string>(TREE_STAGES);
 const CAUSE_SET = new Set<string>(CAUSES);
 const STATE_SET = new Set<string>(TREE_STATES);
 
@@ -67,4 +67,28 @@ export function breakNode(root: TreeNode | null | undefined): TreeNode | null {
 export function flatten(root: TreeNode | null | undefined): TreeNode[] {
   if (!root) return [];
   return [root, ...(root.children ?? []).flatMap(flatten)];
+}
+
+/**
+ * The tree with one cause on it. A model often marks the cause on more than one node; the break point keeps
+ * it, the others lose it, and a record that names a cause but marks none puts it on the first node that did
+ * not work.
+ */
+export function normaliseTree(root: TreeNode | null | undefined, cause?: Cause | null): TreeNode | null {
+  if (!root) return null;
+  const marked = flatten(root).filter((n) => n.cause);
+  const preferred = marked.find((n) => cause && n.cause === cause) ?? marked[0] ?? null;
+
+  const walk = (node: TreeNode): TreeNode => ({
+    ...node,
+    cause: node === preferred ? node.cause : undefined,
+    children: node.children?.map(walk),
+  });
+  const out = walk(root);
+
+  if (!preferred && cause) {
+    const target = flatten(out).find((n) => n.state !== "ok" && n.stage !== "customer");
+    if (target) target.cause = cause;
+  }
+  return out;
 }

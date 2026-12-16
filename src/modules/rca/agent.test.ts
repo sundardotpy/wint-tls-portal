@@ -73,12 +73,23 @@ describe("runAgent", () => {
     expect(run.draft).toBeNull();
     expect(run.error).toBe("no key");
   });
-  it("stops at the round limit and says so", async () => {
+  it("stops at the round limit and asks once more for the record", async () => {
     const m = model(...Array.from({ length: 8 }, () => JSON.stringify({ calls: [{ tool: "SEARCH_KB" }] })));
     const run = await runAgent("…5983", "SYSTEM", m.complete, async () => ok("SEARCH_KB"), 3);
     expect(run.draft).toBeNull();
-    expect(run.error).toContain("ran out of rounds");
-    expect(run.rounds).toBe(3);
+    expect(run.error).toBeTruthy();
+    expect(run.rounds).toBe(4);
+  });
+  it("takes the record from the turn after the round limit", async () => {
+    const m = model(
+      JSON.stringify({ calls: [{ tool: "SEARCH_KB" }] }),
+      JSON.stringify({ calls: [{ tool: "SEARCH_KB" }] }),
+      JSON.stringify({ calls: [{ tool: "SEARCH_KB" }] }),
+      JSON.stringify(record),
+    );
+    const run = await runAgent("…5983", "SYSTEM", m.complete, async () => ok("SEARCH_KB"), 3);
+    expect(run.draft?.cause).toBe("partner");
+    expect(run.rounds).toBe(4);
   });
   it("keeps every tool call it made", async () => {
     const m = model(

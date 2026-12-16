@@ -23,7 +23,7 @@ export async function runAgent(
   system: string,
   complete: Completer,
   runTool: (call: ToolCall) => Promise<ToolResult>,
-  maxRounds = 6,
+  maxRounds = 8,
   onCall?: (result: ToolResult) => void,
 ): Promise<AgentRun> {
   const messages: ModelMessage[] = [{ role: "system", content: system }, { role: "user", content: input }];
@@ -55,5 +55,22 @@ export async function runAgent(
     return { calls, draft: draft.ok ? draft.draft : null, answer: raw, rounds: round, error: draft.ok ? undefined : draft.error };
   }
 
-  return { calls, draft: null, answer, rounds: maxRounds, error: "The agent ran out of rounds before it wrote the record." };
+  // The search limit is not the end of the run: one last turn asks for the record with what we have.
+  let final = "";
+  try {
+    final = await complete([...messages, {
+      role: "user",
+      content: "You have used your searches. Write the record now with what you have. Where the record is silent, say \"not established\" and set the confidence to low.",
+    }]);
+  } catch (e) {
+    return { calls, draft: null, answer, rounds: maxRounds, error: e instanceof Error ? e.message : String(e) };
+  }
+  const draft = parseDraft(final);
+  return {
+    calls,
+    draft: draft.ok ? draft.draft : null,
+    answer: final,
+    rounds: maxRounds + 1,
+    error: draft.ok ? undefined : (draft.error ?? "The agent did not write the record."),
+  };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { caseKey, parseIdentifiers } from "./identifiers";
+import { caseKey, identifierHint, parseIdentifiers } from "./identifiers";
 
 describe("parseIdentifiers", () => {
   it("reads a phone number and keeps only the last four", () => {
@@ -33,10 +33,32 @@ describe("parseIdentifiers", () => {
   it("gives back an empty set when nothing was typed", () => {
     expect(parseIdentifiers("")).toEqual({ ids: [], values: {} });
   });
+  it("carries on from the handles already in use", () => {
+    const { ids } = parseIdentifiers("9845465983", 2);
+    expect(ids[0].handle).toBe("secondary_2");
+  });
 });
 
 describe("caseKey", () => {
   it("joins the masked handles into one line", () => {
     expect(caseKey("9845465983 and #230068")).toBe("…5983 · #230068");
+  });
+});
+
+describe("identifierHint", () => {
+  it("gives a ticket number the model can use", () => {
+    const { ids } = parseIdentifiers("#230068");
+    expect(identifierHint(ids)).toBe("primary = Robylon ticket 230068 (use this value)");
+  });
+  it("keeps a phone behind its handle", () => {
+    const { ids } = parseIdentifiers("9845465983");
+    expect(identifierHint(ids)).toBe("primary = phone (put the handle itself in the tool argument)");
+  });
+  it("gives the Slack channel and the whole timestamp", () => {
+    const { ids } = parseIdentifiers("https://wint-wealth.slack.com/archives/C04GPTW0H1S/p1797415128426029");
+    expect(identifierHint(ids)).toContain("C04GPTW0H1S 1797415128426029");
+  });
+  it("says none when nothing was typed", () => {
+    expect(identifierHint([])).toBe("none");
   });
 });

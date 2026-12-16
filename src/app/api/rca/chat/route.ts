@@ -4,12 +4,13 @@ import { getSession } from "@/core/auth";
 import { pool } from "@/core/db";
 import { runAgent } from "@/modules/rca/agent";
 import { complete } from "@/modules/rca/llm";
-import { caseKey, parseIdentifiers } from "@/modules/rca/identifiers";
+import { caseKey, identifierHint, parseIdentifiers } from "@/modules/rca/identifiers";
 import { maskText } from "@/modules/rca/mask";
 import { SYSTEM_PROMPT } from "@/modules/rca/prompt";
 import { substituteHandles } from "@/modules/rca/sources/handles";
 import { readTools, runSourceTool, type SourceTool } from "@/modules/rca/sources/live";
 import { listEvidence } from "@/modules/rca/queries";
+import { normaliseTree, validateTree, type TreeNode } from "@/modules/rca/tree";
 import type { Draft } from "@/modules/rca/draft";
 
 export const runtime = "nodejs";
@@ -35,7 +36,7 @@ async function openSession(sessionId: number | undefined, name: string, title: s
 }
 
 /** Writes the draft as the record for this case, so the TL can correct and confirm it. */
-async function saveDraft(sessionId: number, draft: Draft, key: string) {
+async function saveDraft(sessionId: number, draft: Draft, key: string, tree: TreeNode | null) {
   const r = await pool.query(
     `insert into rca_cases (session_id, case_key, journey, problem, expected, actual, break_point, break_reason, cause,
         escalation_trigger, action, action_owner, action_due, outcome, confidence, confidence_reason, pattern_tags,
@@ -44,7 +45,7 @@ async function saveDraft(sessionId: number, draft: Draft, key: string) {
     [sessionId, key, draft.journey, draft.problem, draft.expected, draft.actual, draft.breakPoint, draft.breakReason,
       draft.cause, draft.escalationTrigger, draft.action, draft.actionOwner, draft.actionDue ?? null, draft.outcome,
       draft.confidence, draft.confidenceReason, draft.patternTags,
-      JSON.stringify(draft.timeline), JSON.stringify(draft.tree), JSON.stringify(draft.sources)],
+      JSON.stringify(draft.timeline), JSON.stringify(tree ?? {}), JSON.stringify(draft.sources)],
   );
   await pool.query(`update rca_sessions set status = 'draft', updated_at = now() where id = $1`, [sessionId]);
   return (r.rows[0] as { id: number }).id;
@@ -85,17 +86,32 @@ export async function POST(req: Request) {
         const input = [
           text,
           "",
-          `Identifiers: ${identifiers.ids.map((i) => `${i.handle} = ${i.kind}`).join(", ") || "none"}. Put the handle in the tool argument, not the value.`,
+          `Identifiers: ${identifierHint(identifiers.ids)}.`,
           evidenceText ? `\n\nEvidence the TL attached (it is already masked):\n${evidenceText}` : "",
         ].join("\n");
+
+        // The handles the model can use. They grow: the customer's mobile and email come out of the
+        // transcript, so the model can search by them later without ever seeing the value.
+        const values: Record<string, string> = { ...identifiers.values };
+        let used = identifiers.ids.length;
 
         const run = await runAgent(input, system, complete, async (call) => {
           const tool = tools.find((t) => t.name === call.tool);
           if (!tool) return { tool: call.tool, status: "error" as const, text: "", error: "That tool is not available." };
           try {
-            const raw = await runSourceTool(tool, substituteHandles(call.args, identifiers.values), sessionId);
+            const raw = await runSourceTool(tool, substituteHandles(call.args, values), sessionId);
+            const found = parseIdentifiers(raw, used);
+            const extra: string[] = [];
+            for (const id of found.ids) {
+              if (values[id.handle] === undefined) {
+                values[id.handle] = found.values[id.handle];
+                extra.push(`${id.handle} = ${id.kind}`);
+              }
+            }
+            used += found.ids.length;
             const masked = maskText(raw);
-            return { tool: call.tool, status: masked.text.trim() ? ("ok" as const) : ("empty" as const), text: masked.text };
+            const note = extra.length ? `\n\nMore identifiers are available now - use these handles in the next call: ${extra.join(", ")}` : "";
+            return { tool: call.tool, status: masked.text.trim() ? ("ok" as const) : ("empty" as const), text: masked.text + note };
           } catch (e) {
             return { tool: call.tool, status: "error" as const, text: "", error: e instanceof Error ? e.message : String(e) };
           }
@@ -108,10 +124,19 @@ export async function POST(req: Request) {
         });
 
         if (run.draft) {
-          const caseId = await saveDraft(rcaSessionId, run.draft, caseKey(text));
+          const tree = normaliseTree(run.draft.tree as unknown as TreeNode, run.draft.cause);
+          const check = validateTree(tree);
+          if (!check.ok) {
+            await pool.query(`insert into rca_messages (session_id, role, body) values ($1,'agent',$2)`, [rcaSessionId, `The tree could not be read: ${check.error}`]);
+            send({ type: "error", message: `The agent drew a tree the module could not read: ${check.error}` });
+            send({ type: "done", sessionId: rcaSessionId });
+            return;
+          }
+          const caseId = await saveDraft(rcaSessionId, run.draft, caseKey(text), tree);
           await pool.query(`insert into rca_messages (session_id, role, body) values ($1,'agent',$2)`, [rcaSessionId, `Drafted the record: ${run.draft.problem}`]);
-          send({ type: "draft", caseId, draft: run.draft });
+          send({ type: "draft", caseId, draft: { ...run.draft, tree } });
         } else {
+          console.warn("RCA: the agent did not write a record:", run.error, run.answer.slice(0, 400));
           await pool.query(`insert into rca_messages (session_id, role, body) values ($1,'agent',$2)`, [rcaSessionId, run.error ?? "No record."]);
           send({ type: "error", message: run.error ?? "The agent did not write a record." });
         }

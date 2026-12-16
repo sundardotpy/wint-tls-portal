@@ -38,7 +38,14 @@ export async function POST(req: Request) {
   for (const field of FIELDS) {
     if (!(field in fields)) continue;
     const column = field.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
-    values.push(field === "patternTags" ? (Array.isArray(fields[field]) ? fields[field] : []) : fields[field]);
+    let value: unknown = fields[field];
+    // A date column only takes a date: anything the TL typed that is not one is dropped, not sent.
+    if (field === "actionDue") {
+      const s = String(value ?? "").trim();
+      const d = s ? new Date(s) : null;
+      value = s && !Number.isNaN(d!.getTime()) ? d!.toISOString().slice(0, 10) : null;
+    }
+    values.push(field === "patternTags" ? (Array.isArray(fields[field]) ? fields[field] : []) : value);
     sets.push(`${column} = $${values.length}`);
   }
   if (!sets.length) return NextResponse.json({ error: "Nothing to save." }, { status: 400 });

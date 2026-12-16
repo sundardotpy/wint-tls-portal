@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { breakNode, flatten, validateTree, type TreeNode } from "./tree";
+import { breakNode, flatten, normaliseTree, validateTree, type TreeNode } from "./tree";
 
 const node = (over: Partial<TreeNode> = {}): TreeNode => ({
   id: "n1", stage: "customer_to_bot", label: "Customer asked for interest", state: "ok", ...over,
@@ -39,6 +39,35 @@ describe("validateTree", () => {
   });
   it("accepts 'not established' as the break", () => {
     expect(validateTree(node({ cause: "not_established" }))).toEqual({ ok: true });
+  });
+});
+
+describe("normaliseTree", () => {
+  it("keeps one cause and drops the others", () => {
+    const tree = node({
+      cause: "bot",
+      children: [node({ id: "n2", stage: "bot_to_agent", cause: "agent" })],
+    });
+    const out = normaliseTree(tree, "bot");
+    expect(validateTree(out)).toEqual({ ok: true });
+    expect(breakNode(out)?.cause).toBe("bot");
+  });
+  it("keeps the cause the record names", () => {
+    const tree = node({
+      children: [
+        node({ id: "n2", stage: "bot_to_agent", cause: "bot" }),
+        node({ id: "n3", stage: "agent_to_internal_team", cause: "partner" }),
+      ],
+    });
+    expect(breakNode(normaliseTree(tree, "partner"))?.cause).toBe("partner");
+  });
+  it("puts the record's cause on the first node that did not work", () => {
+    const tree = node({ children: [node({ id: "n2", stage: "bot_to_agent", state: "wrong" })] });
+    expect(breakNode(normaliseTree(tree, "bot"))?.cause).toBe("bot");
+  });
+  it("leaves a tree with no cause alone", () => {
+    const tree = node();
+    expect(normaliseTree(tree, null)).toEqual(node());
   });
 });
 

@@ -20,7 +20,7 @@ export async function GET(req: Request) {
   try {
     const live = await readRobylonLive();
     const [irs, roster] = await Promise.all([getIrs(), getRosterStatuses(live.day)]);
-    const saved = await saveToggle(live.day, toggleReport(agentLoads(live.rows, irs, live.day).loads, live.rows, live.performance, roster.statuses));
+    const saved = await saveToggle(live.day, toggleReport(agentLoads(live.rows, irs, live.day).loads, live.rows, live.taken, roster.statuses));
     const q = waitingQueue(live.queue);
     const sent = q.alert ? await postSlack(alertText(q.waiting, q.oldestMinutes, await getBotTls(live.day))) : null;
     return NextResponse.json({ ok: sent?.ok !== false, waiting: q.waiting, saved, alerted: sent?.ok === true, ...(sent && !sent.ok && { error: sent.error }) }, { status: sent && !sent.ok ? 502 : 200 });

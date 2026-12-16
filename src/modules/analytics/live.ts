@@ -6,7 +6,6 @@ import { accessToken, BASE } from "@/modules/robylon/connection";
 import type { AvailabilityRow, Held } from "./agents";
 import { idleChats, lastSender, type From, type HeldSearch, type Overdue } from "./overdue";
 import type { QueueSearch } from "./queue";
-import type { PerformanceRow } from "./toggle";
 
 const WORKSPACE = "869519a6-ac5d-4ace-8694-a0f4667bd3bb"; // wintwealth, Asia/Kolkata
 // Every chat channel, never just the web widget: that one alone once showed 0 while 15 chats waited elsewhere.
@@ -23,40 +22,44 @@ async function connect() {
 
 type Call = Awaited<ReturnType<typeof connect>>;
 
+/** Every page of a conversation search. */
+async function searchAll(call: Call, args: object) {
+  const chats: Held[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await call<{ conversations: Held[]; next_cursor?: string }>("search_conversations", { ...args, limit: 50, cursor });
+    chats.push(...page.conversations);
+    cursor = page.next_cursor;
+  } while (cursor);
+  return chats;
+}
+
 /** Every chat these agents hold, to split by status. 92 days is as far back as one search can look. */
 async function heldChats(call: Call, rows: AvailabilityRow[], day: string) {
   const agents = rows.filter((r) => r.active_tickets.chats > 0).map((r) => r.id);
-  const chats: Held[] = [];
-  let cursor: string | undefined;
-  if (agents.length) {
-    do {
-      const page = await call<{ conversations: Held[]; next_cursor?: string }>("search_conversations", {
-        limit: 50, cursor, start_date: addDays(day, -91), end_date: day,
-        filters: { channels: CHAT_CHANNELS, chat_status: OPEN, human_agents: agents },
-      });
-      chats.push(...page.conversations);
-      cursor = page.next_cursor;
-    } while (cursor);
-  }
-  return chats;
+  if (!agents.length) return [];
+  return searchAll(call, { start_date: addDays(day, -91), end_date: day, filters: { channels: CHAT_CHANNELS, chat_status: OPEN, human_agents: agents } });
 }
+
+/** Chats handed to people today, open or closed. Robylon's own daily "new assigned" figure lagged far behind the inbox. */
+const handedOver = (call: Call, day: string) =>
+  searchAll(call, { start_date: day, end_date: day, filters: { channels: CHAT_CHANNELS, date_range_type: "HANDOVER_AT" } });
 
 async function read() {
   const call = await connect();
   const day = todayIST();
-  const card = <T>(name: string, args: object = {}) => call<{ widget: { data: { rows: T[] } } }>("get_analytics", { card: name, ...args }).then((r) => r.widget.data.rows);
-  const availability = card<AvailabilityRow>("AGENTS/AGENT_AVAILABILITY/KPI_AND_TABLE");
-  const [rows, held, performance, queue] = await Promise.all([
+  const availability = call<{ widget: { data: { rows: AvailabilityRow[] } } }>("get_analytics", { card: "AGENTS/AGENT_AVAILABILITY/KPI_AND_TABLE" }).then((r) => r.widget.data.rows);
+  const [rows, held, taken, queue] = await Promise.all([
     availability,
     // Null (shown as a dash) rather than losing the page if only the split cannot be read.
     availability.then((r) => heldChats(call, r, day)).catch(() => null),
-    card<PerformanceRow>("AGENTS/AGENT_PERFORMANCE/KPI_AND_TABLE", { start_date: day, end_date: day }),
+    handedOver(call, day),
     call<QueueSearch>("search_conversations", {
       limit: 50, sort: "chat_first_user_message_at", sort_direction: "asc",
       filters: { channels: CHAT_CHANNELS, chat_status: OPEN, human_agents: ["Unassigned"] },
     }),
   ]);
-  return { day, rows, held, performance, queue, readAt: new Date() };
+  return { day, rows, held, taken, queue, readAt: new Date() };
 }
 
 // Who spoke last on a chat cannot change unless its last activity does, so each transcript is read once.

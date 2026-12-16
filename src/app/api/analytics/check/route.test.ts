@@ -8,7 +8,7 @@ const saveToggle = vi.fn(async () => true);
 vi.mock("server-only", () => ({}));
 vi.mock("@/core/config", () => ({ getSetting: async () => secret }));
 vi.mock("@/modules/analytics/alert", () => ({ postSlack, alertText: () => "alert" }));
-vi.mock("@/modules/analytics/live", () => ({ readRobylonLive: async () => ({ day: "2026-12-16", rows: [], performance: [], queue: { total_count: waiting, conversations: [] } }) }));
+vi.mock("@/modules/analytics/live", () => ({ readRobylonLive: async () => ({ day: "2026-12-16", rows: [], taken: [], queue: { total_count: waiting, conversations: [] } }) }));
 vi.mock("@/modules/analytics/queries", () => ({ getIrs: async () => [], getRosterStatuses: async () => ({ statuses: new Map() }), getBotTls: async () => [], saveToggle }));
 
 const { GET } = await import("./route");

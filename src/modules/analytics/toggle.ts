@@ -1,18 +1,23 @@
 // The evening report: toggle time against 7 hours, per IR. Toggle on is Robylon's own "available" time, and break and calls
 // is the rest of the logged-in time, so both match Robylon's dashboard. Pure, so it can be tested.
 import { isWorking, STATUS_LABEL, type Status } from "@/core/channels";
-import { nameKey, type AgentLoad, type AvailabilityRow } from "./agents";
+import { nameKey, type AgentLoad, type AvailabilityRow, type Held } from "./agents";
 
 export const REQUIRED_MINUTES = 7 * 60;
 
-export type PerformanceRow = { agent_name: string; inflow: { chats: { new_assigned: number } } };
 export type ToggleRow = { personId: number; name: string; onMinutes: number; awayMinutes: number; chatsTaken: number; status: Status | null };
 
 export const hmm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
 
-export function toggleReport(loads: AgentLoad[], rows: AvailabilityRow[], performance: PerformanceRow[], roster: Map<number, Status>): ToggleRow[] {
+/** `handed`: today's handed-over chats; each counts for whoever it is assigned to now. */
+export function toggleReport(loads: AgentLoad[], rows: AvailabilityRow[], handed: Held[], roster: Map<number, Status>): ToggleRow[] {
   const byName = new Map(rows.map((r) => [nameKey(r.agent_name), r]));
-  const taken = new Map(performance.map((r) => [nameKey(r.agent_name), r.inflow.chats.new_assigned]));
+  const taken = new Map<string, number>();
+  for (const c of handed) {
+    if (!c.assigned_human_agent) continue;
+    const key = nameKey(c.assigned_human_agent);
+    taken.set(key, (taken.get(key) ?? 0) + 1);
+  }
   return loads.map((a) => {
     const row = byName.get(nameKey(a.robylon));
     const on = row?.available_time_minutes ?? 0;

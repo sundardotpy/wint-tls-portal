@@ -43,9 +43,9 @@ describe("toggle report", () => {
   const load = (id: number, robylon: string) => ({ id, name: `IR ${id}`, robylon, status: "ONLINE", chats: 0, emails: 0, cap: 7 });
   const times = (name: string, available: number, loggedIn: number) => ({ ...row(name, 0), available_time_minutes: available, logged_in_minutes: loggedIn });
 
-  it("takes toggle time from Robylon, the rest of the login as break, and new chats as taken", () => {
+  it("takes toggle time from Robylon, the rest of the login as break, and counts handed-over chats as taken", () => {
     const [a, b] = toggleReport([load(1, "A"), load(2, "B")], [times("A", 420, 480), times("B", 0, 0)],
-      [{ agent_name: "a ", inflow: { chats: { new_assigned: 9 } } }], new Map([[2, "leave"]]));
+      [...Array(9).fill({ assigned_human_agent: "a ", resolution_status: "CLOSED" }), { assigned_human_agent: null, resolution_status: "OPEN" }], new Map([[2, "leave"]]));
     expect(a).toEqual({ personId: 1, name: "IR 1", onMinutes: 420, awayMinutes: 60, chatsTaken: 9, status: null });
     expect(verdict(a)).toEqual({ text: "Met", tone: "ok" });
     expect(verdict(b)).toEqual({ text: "Leave", tone: "none" });

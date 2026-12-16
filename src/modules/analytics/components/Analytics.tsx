@@ -12,6 +12,8 @@ import type { pullList } from "../pull";
 import { QUEUE_ALERT_OVER, type waitingQueue } from "../queue";
 import { hmm, REQUIRED_MINUTES, verdict, type ToggleRow } from "../toggle";
 
+const TAKEN_HINT = "Chats handed over from the bot today that are with this agent, open or closed";
+
 const wait = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`);
 
 const STATUS: Record<string, { label: string; kind: TagKind; dot: string }> = {
@@ -81,7 +83,7 @@ export function Agents({ loads, others, unmatched, guessed, today, held }: Retur
           { label: "Chats", hint: "Chats held now against the cap: 7, or 5 for someone who joined in the last 30 days. Emails do not count towards it" },
           { label: "Open", hint: "Of those chats, the ones with status Open", right: true },
           { label: "Waiting on agent", hint: "Of those chats, the ones with status Waiting on agent", right: true },
-          { label: "Chats taken", hint: "Newly assigned today", right: true },
+          { label: "Chats taken", hint: TAKEN_HINT, right: true },
         ]}
         rows={loads.map((a) => {
           const s = statusOf(a.status), t = times.get(a.id);
@@ -176,7 +178,7 @@ export function ToggleReport({ rows, days, day, today, note }: { rows: ToggleRow
       <DataTable key={day} noun="agents" empty="Nothing to show for this day." filters={["Short", "Met", "Not judged"]}
         columns={[
           { label: "Agent" }, { label: "Toggle on", hint: "Against 7 hours" }, { label: "Break and calls", right: true },
-          { label: "Chats taken", right: true }, { label: "Against 7 h" },
+          { label: "Chats taken", hint: TAKEN_HINT, right: true }, { label: "Against 7 h" },
         ]}
         rows={rows.map((r) => {
           const v = verdict(r);

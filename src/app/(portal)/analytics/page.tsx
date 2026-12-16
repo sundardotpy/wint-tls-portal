@@ -26,7 +26,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     getRosterStatuses(today),
   ]);
   const agents = typeof live === "string" ? null : agentLoads(live.rows, irs, today);
-  const todays = typeof live === "string" || !agents || live.day !== today ? [] : toggleReport(agents.loads, live.rows, live.performance, roster.statuses);
+  const todays = typeof live === "string" || !agents || live.day !== today ? [] : toggleReport(agents.loads, live.rows, live.taken, roster.statuses);
   // Every visit keeps the latest numbers; the evening check saves them when nobody is looking.
   if (todays.length) await saveToggle(today, todays);
   const pull = agents ? pullList(agents.loads, roster.statuses) : null;

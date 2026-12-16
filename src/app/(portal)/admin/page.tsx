@@ -26,7 +26,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     );
   }
 
-  const tab = parseTab((await searchParams).tab);
+  const query = await searchParams;
+  const tab = parseTab(query.tab);
   const o = await adminOverview();
   const tiles = buildStatus(o);
   const people = tab === "people" ? await getPeople() : [];
@@ -46,7 +47,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <AdminNav tab={tab} tiles={tiles} />
         <section aria-label={label} className="min-w-0">
           {tab === "overview" && <OverviewPanel tiles={tiles} />}
-          {tab === "composio" && <ComposioPanel o={o} />}
+          {tab === "composio" && <ComposioPanel o={o} robylonError={query.robylon_error} />}
           {tab === "people" && <PodsEditor people={people} />}
           {tab === "wint" && <WintPanel o={o} />}
           {tab === "ai" && <AiPanel o={o} />}

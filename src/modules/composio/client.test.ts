@@ -49,4 +49,9 @@ describe("openComposio", () => {
     const offline = async () => { throw new TypeError("fetch failed"); };
     await expect(openComposio({ url: "https://mcp.example.test", key: "ak_test_key_1234567890" }, offline)).rejects.toThrow("Could not reach Composio");
   });
+
+  it("says who was slow when the reply body never arrives", async () => {
+    const stalled = async () => Object.assign(new Response(null, { status: 200 }), { text: () => Promise.reject(new DOMException("aborted", "TimeoutError")) });
+    await expect(openComposio({ url: "https://mcp.example.test", key: "ak_test_key_1234567890" }, stalled)).rejects.toThrow("Composio took too long");
+  });
 });

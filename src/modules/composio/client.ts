@@ -1,4 +1,4 @@
-// JSON-RPC client for a Composio-hosted MCP server (streamable HTTP, JSON or SSE responses). Pure fetch, so it can be tested.
+// JSON-RPC client for an MCP server (streamable HTTP, JSON or SSE responses): Composio's, and Robylon's own. Pure fetch, so it can be tested.
 export type ToolInfo = { name: string; description: string };
 export type McpServer = { name?: string; version?: string };
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
@@ -15,10 +15,16 @@ function parseBody(text: string): unknown {
     if (!data) continue;
     try { return JSON.parse(data); } catch { /* not a JSON event */ }
   }
-  throw new Error("Composio did not return JSON.");
+  throw new Error("The server did not return JSON.");
 }
 
-export async function openComposio({ url, key }: { url: string; key: string }, fetchFn: Fetch = fetch) {
+type Server = { name: string; url: string; headers: Record<string, string>; refused: string };
+
+export function openComposio({ url, key }: { url: string; key: string }, fetchFn: Fetch = fetch) {
+  return openMcp({ name: "Composio", url, headers: { "x-consumer-api-key": key }, refused: "Composio refused the API key." }, fetchFn);
+}
+
+export async function openMcp({ name: server, url, headers, refused }: Server, fetchFn: Fetch = fetch) {
   let session: string | null = null;
   let started = false;
   let id = 0;
@@ -31,21 +37,23 @@ export async function openComposio({ url, key }: { url: string; key: string }, f
         headers: {
           "content-type": "application/json",
           accept: "application/json, text/event-stream",
-          "x-consumer-api-key": key,
+          ...headers,
           ...(session && { "mcp-session-id": session }),
           ...(started && { "mcp-protocol-version": PROTOCOL }),
         },
         body: JSON.stringify({ jsonrpc: "2.0", method, ...(params !== undefined && { params }), ...(notify ? {} : { id: ++id }) }),
       });
     } catch {
-      throw new Error("Could not reach Composio.");
+      throw new Error(`Could not reach ${server}.`);
     }
     session ??= res.headers.get("mcp-session-id");
-    if (res.status === 401 || res.status === 403) throw new Error("Composio refused the API key.");
-    if (!res.ok) throw new Error(`Composio MCP answered HTTP ${res.status}.`);
+    if (res.status === 401 || res.status === 403) throw new Error(refused);
+    if (!res.ok) throw new Error(`${server} MCP answered HTTP ${res.status}.`);
     if (notify) return null;
-    const j = parseBody(await res.text()) as { result?: unknown; error?: { message?: string } };
-    if (j.error) throw new Error(`Composio MCP: ${j.error.message ?? JSON.stringify(j.error)}`);
+    // The headers can arrive long before the reply does, so the time limit can also hit while reading it.
+    const text = await res.text().catch(() => { throw new Error(`${server} took too long to answer. Press Refresh to try again.`); });
+    const j = parseBody(text) as { result?: unknown; error?: { message?: string } };
+    if (j.error) throw new Error(`${server} MCP: ${j.error.message ?? JSON.stringify(j.error)}`);
     return j.result;
   };
 
@@ -64,7 +72,7 @@ export async function openComposio({ url, key }: { url: string; key: string }, f
     async callTool(name: string, args: object): Promise<string> {
       const r = (await call("tools/call", { name, arguments: args })) as { isError?: boolean; content?: { type?: string; text?: string }[] } | undefined;
       const text = (r?.content ?? []).map((c) => (c.type === "text" ? c.text ?? "" : JSON.stringify(c))).join("\n");
-      if (r?.isError) throw new Error(`Composio ${name}: ${text || "the tool failed."}`);
+      if (r?.isError) throw new Error(`${server} ${name}: ${text || "the tool failed."}`);
       return text || "(empty result)";
     },
   };

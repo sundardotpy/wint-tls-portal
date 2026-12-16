@@ -5,6 +5,7 @@ import { ChevronRight } from "lucide-react";
 import { SETTINGS } from "@/core/config-defs";
 import { cn } from "@/core/ui/cn";
 import { todayIST } from "@/core/dates";
+import { connectedAt } from "@/modules/robylon/connection";
 import { checkDatabase, checkOllama, checkOpenCode, checkOpenRouter, fillTrainingFromRoster, giveEveryoneChatAndCalls } from "./actions";
 import { ComposioTester } from "./components/ComposioTester";
 import { RosterSync } from "./components/RosterSync";
@@ -57,10 +58,24 @@ export function OverviewPanel({ tiles }: { tiles: Tile[] }) {
 }
 
 // ---- Composio ----
-export function ComposioPanel({ o }: { o: Overview }) {
+async function RobylonCard({ error }: { error?: string }) {
+  const since = await connectedAt();
+  return (
+    <Card title="Robylon" blurb="The Analytics page reads Robylon directly, with one sign-in for the whole team. Robylon has no API key, so sign in with a Robylon account that can see the Wint Wealth workspace.">
+      {error && <p role="alert" className="text-[13px] font-medium text-leave">{error}</p>}
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px]">
+        <span>{since ? `Connected on ${when(since.toISOString())}.` : "Not connected."}</span>
+        <a href="/api/robylon/connect" className="font-semibold text-brand-700 underline">{since ? "Reconnect" : "Connect Robylon"}</a>
+      </p>
+    </Card>
+  );
+}
+
+export function ComposioPanel({ o, robylonError }: { o: Overview; robylonError?: string }) {
   return (
     <Col>
-      <Card title="Connection" blurb="The MCP server configured on dashboard.composio.dev. The portal calls its tools with the project API key, so connect Robylon, Google Sheets and Slack there instead of storing credentials here.">
+      <RobylonCard error={robylonError} />
+      <Card title="Connection" blurb="The MCP server configured on dashboard.composio.dev. The portal calls its tools with the project API key, so connect Google Sheets and Slack there instead of storing credentials here.">
         <div>{["COMPOSIO_MCP_URL", "COMPOSIO_API_KEY"].map((k) => field(o, k))}</div>
       </Card>
       <Card title="Test" blurb="Connects over MCP, lists the tools the server exposes, and lets you run one to check the result.">

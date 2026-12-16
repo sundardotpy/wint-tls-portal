@@ -18,7 +18,7 @@ async function read() {
     readTool<QueueSearch>(mcp, "CUSTOM_ROBYLON_SEARCH_CONVERSATIONS",
       { workspace: WORKSPACE, limit: 50, sort: "chat_first_user_message_at", sort_direction: "asc",
         filters: { channels: CHAT_CHANNELS, chat_status: ["OPEN", "WAITING_ON_AGENT"], human_agents: ["Unassigned"] } },
-      "{total_count,conversations:[.conversations[]|{resolution_status,handed_over_at,first_customer_message_at}]}"),
+      "{total_count,conversations:[.conversations[]|{handed_over_at,first_customer_message_at}]}"),
   ]);
   return { rows: availability.widget.data.rows, queue, readAt: new Date() };
 }

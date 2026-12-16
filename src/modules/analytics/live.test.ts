@@ -4,16 +4,18 @@ import { pullList } from "./pull";
 import { waitingQueue } from "./queue";
 import { readTool } from "@/modules/composio/read";
 
-const chat = (resolution_status: string, handed_over_at: string | null) => ({ resolution_status, handed_over_at, first_customer_message_at: "2026-12-16T08:00:00Z" });
+const chat = (first_customer_message_at: string, handed_over_at: string | null = null) => ({ handed_over_at, first_customer_message_at });
 
 describe("waitingQueue", () => {
-  it("skips chats the bot still holds and alerts only above 15", () => {
-    const fifteen = [...Array(15)].map(() => chat("WAITING_ON_AGENT", null));
-    const at = new Date("2026-12-16T08:30:00Z");
-    expect(waitingQueue({ total_count: 16, conversations: [...fifteen, chat("OPEN", null)] }, at))
-      .toEqual({ waiting: 15, partial: false, oldestMinutes: 30, alert: false });
-    expect(waitingQueue({ total_count: 60, conversations: [...fifteen, chat("OPEN", "2026-12-16T07:00:00Z")] }, at))
-      .toEqual({ waiting: 16, partial: true, oldestMinutes: 90, alert: true });
+  const at = new Date("2026-12-16T08:30:00Z");
+  it("counts every chat in the queue, including ones Robylon leaves open with no handover time", () => {
+    const two = [chat("2026-12-16T08:00:00Z"), chat("2026-12-16T08:20:00Z")];
+    expect(waitingQueue({ total_count: 2, conversations: two }, at)).toEqual({ waiting: 2, oldestMinutes: 30, alert: false });
+  });
+  it("alerts above 15, counting past the page read, and prefers the handover time", () => {
+    expect(waitingQueue({ total_count: 15, conversations: [] }, at)).toEqual({ waiting: 15, oldestMinutes: null, alert: false });
+    expect(waitingQueue({ total_count: 60, conversations: [chat("2026-12-16T06:00:00Z", "2026-12-16T07:00:00Z")] }, at))
+      .toEqual({ waiting: 60, oldestMinutes: 90, alert: true });
   });
 });
 

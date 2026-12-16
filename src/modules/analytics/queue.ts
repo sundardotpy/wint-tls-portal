@@ -4,18 +4,19 @@ export const QUEUE_ALERT_OVER = 15;
 
 export type QueueSearch = {
   total_count: number;
-  conversations: { resolution_status: string; handed_over_at: string | null; first_customer_message_at: string | null }[];
+  conversations: { handed_over_at: string | null; first_customer_message_at: string | null }[];
 };
 
-/** An OPEN chat the bot has not handed over is the bot still talking, not someone waiting. */
+/**
+ * Robylon's "Unassigned" filter is already its queue: chats the bot is still handling are not in it. A queued chat
+ * usually stays OPEN with no handover time, so neither field may be used to drop one.
+ */
 export function waitingQueue(search: QueueSearch, now = new Date()) {
-  const waiting = search.conversations.filter((c) => c.resolution_status === "WAITING_ON_AGENT" || c.handed_over_at);
-  const since = waiting.map((c) => Date.parse(c.handed_over_at ?? c.first_customer_message_at ?? "")).filter(Number.isFinite);
+  // ponytail: the oldest of the first page (sorted oldest first), measured from the first message when there is no handover time.
+  const since = search.conversations.map((c) => Date.parse(c.handed_over_at ?? c.first_customer_message_at ?? "")).filter(Number.isFinite);
   return {
-    waiting: waiting.length,
-    /** More unassigned chats exist than the one page read, so the real number may be higher. */
-    partial: search.total_count > search.conversations.length,
+    waiting: search.total_count,
     oldestMinutes: since.length ? Math.max(0, Math.floor((now.getTime() - Math.min(...since)) / 60_000)) : null,
-    alert: waiting.length > QUEUE_ALERT_OVER,
+    alert: search.total_count > QUEUE_ALERT_OVER,
   };
 }

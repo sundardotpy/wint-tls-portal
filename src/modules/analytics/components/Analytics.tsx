@@ -13,10 +13,10 @@ export function Queue({ queue }: { queue: ReturnType<typeof waitingQueue> }) {
   return (
     <Card title="Waiting queue" hint={`Unassigned chats waiting for a person. Alert above ${QUEUE_ALERT_OVER}.`} className={cn(queue.alert && "border-leave bg-leave-bg")}>
       <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1" role={queue.alert ? "alert" : "status"}>
-        <span className={cn("display text-[56px] leading-none", queue.alert && "text-leave")}>{queue.waiting}{queue.partial && "+"}</span>
+        <span className={cn("display text-[56px] leading-none", queue.alert && "text-leave")}>{queue.waiting}</span>
         <span className="text-[13px] text-ink-2">
           {queue.alert ? <b className="font-semibold text-leave">Ask agents to take chats. </b> : null}
-          {queue.oldestMinutes === null ? "Nobody is waiting." : `Longest wait ${wait(queue.oldestMinutes)}.`}
+          {queue.oldestMinutes === null ? "Nobody is waiting." : `Oldest one wrote in ${wait(queue.oldestMinutes)} ago.`}
         </span>
       </p>
     </Card>

@@ -1,10 +1,10 @@
-// Round avatar: the person's Slack photo, or their initials.
+// Round avatar: the person's profile photo, or their initials.
 import { cn } from "./cn";
 
 export const initials = (n: string) =>
   n.split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
-/** Slack profile picture when we have one; initials sit underneath as the fallback if it is missing or fails to load. */
+/** Profile picture when we have one; initials sit underneath as the fallback if it is missing or fails to load. */
 export function Avatar({ name, src, strong, size = 28, className }: { name: string; src?: string | null; strong?: boolean; size?: number; className?: string }) {
   return (
     <span
@@ -18,7 +18,7 @@ export function Avatar({ name, src, strong, size = 28, className }: { name: stri
     >
       {initials(name)}
       {src && (
-        // eslint-disable-next-line @next/next/no-img-element -- small remote Slack avatars; next/image would need a host allowlist
+        // eslint-disable-next-line @next/next/no-img-element -- small remote avatars; next/image would need a host allowlist
         <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 size-full object-cover" />
       )}
     </span>

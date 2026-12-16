@@ -145,7 +145,7 @@ export function TaskView({ agents, task, onToday, picked }: { agents: AgentDays[
           <p className="flex items-center gap-3 text-[12px] text-ink-2">
             <span className="flex items-center gap-1.5"><span className="h-2 w-5 rounded-full bg-ink-3" />days they got</span>
             <span className="flex items-center gap-1.5"><span className="h-3 w-0.5 rounded bg-ink" />even-split target</span>
-            {showToday && <span title="Suggested is the same pick as the 9 AM Slack post, from today's roster as it stands now">Today: <b className="font-semibold text-brand-700">Suggested</b> for {label}</span>}
+            {showToday && <span title="Suggested is worked out from today's roster as it stands now">Today: <b className="font-semibold text-brand-700">Suggested</b> for {label}</span>}
           </p>
         </header>
         {GROUPS.map((g) => {

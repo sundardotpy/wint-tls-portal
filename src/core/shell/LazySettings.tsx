@@ -3,13 +3,13 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { OPEN_SETTINGS, type RobylonConn, type Section, type SettingsKey } from "./settings-events";
+import { OPEN_SETTINGS, type Section, type SettingsKey } from "./settings-events";
 
 const SettingsDialog = dynamic(() => import("./SettingsDialog").then((m) => m.SettingsDialog), { ssr: false });
 type Ask = { section: Section; addKey: boolean };
 
 /** Loads the settings dialog the first time someone opens it, and opens it on the section they asked for. */
-export function LazySettings({ user, keys, robylon }: { user: string; keys: SettingsKey[]; robylon: RobylonConn }) {
+export function LazySettings({ user, keys }: { user: string; keys: SettingsKey[] }) {
   const [ask, setAsk] = useState<Ask | null>(null);
   useEffect(() => {
     if (ask) return;
@@ -17,5 +17,5 @@ export function LazySettings({ user, keys, robylon }: { user: string; keys: Sett
     window.addEventListener(OPEN_SETTINGS, on);
     return () => window.removeEventListener(OPEN_SETTINGS, on);
   }, [ask]);
-  return ask ? <SettingsDialog user={user} keys={keys} robylon={robylon} initial={ask} /> : null;
+  return ask ? <SettingsDialog user={user} keys={keys} initial={ask} /> : null;
 }

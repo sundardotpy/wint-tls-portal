@@ -2,9 +2,8 @@
 import { dayParts, shortDate, todayIST } from "@/core/dates";
 import { requireSession } from "@/core/auth";
 import { TRAINED_TASKS } from "@/modules/people/types";
-import { getAgentDays, getToday } from "@/modules/work-distribution/queries";
-import { getAgents } from "@/modules/slack-daily/queries";
-import { pickAgents } from "@/modules/slack-daily/picker";
+import { getAgentDays, getToday, getAgents } from "@/modules/work-distribution/queries";
+import { pickAgents } from "@/modules/work-distribution/picker";
 import { resolveRange } from "@/modules/work-distribution/range";
 import { Controls, type View } from "@/modules/work-distribution/components/Controls";
 import { Overview, TaskView } from "@/modules/work-distribution/components/WorkDistribution";
@@ -22,7 +21,7 @@ export default async function WorkDistributionPage({ searchParams }: { searchPar
     view === "all" ? new Map<number, string[]>() : getToday(today),
     view === "all" ? [] : getAgents(today),
   ]);
-  // Same picks as the 9 AM Slack post, worked out live from today's roster.
+  // Picks who to consider today, worked out live from today's roster.
   const picked = new Map(pickAgents(working).flatMap((p) => p.names.map((n) => [n.name, p.task] as const)));
   const qs = new URLSearchParams({ range: key, ...(key === "custom" ? { from, to } : {}) }).toString();
   return (

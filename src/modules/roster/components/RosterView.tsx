@@ -67,7 +67,7 @@ export function RosterView({ date, today, view, user, rows, prevRows, prevDate, 
       {rows.length === 0 && view !== "week" ? (
         <div className="rounded-[14px] border border-dashed border-line-strong bg-surface px-6 py-12 text-center">
           <p className="text-base font-semibold">No roster for this day yet</p>
-          <p className="mt-1 text-sm text-ink-3">The 9:40 AM sync loads each day from the sheet. Try another date.</p>
+          <p className="mt-1 text-sm text-ink-3">Try another date.</p>
         </div>
       ) : (
         <>

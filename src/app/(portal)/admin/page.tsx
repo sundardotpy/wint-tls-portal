@@ -1,18 +1,14 @@
 // Route /admin: settings, connection checks and database helpers, behind the admin password (on top of the team login).
 // One area shows at a time (?tab=), with an overview of what is healthy first.
-import { headers } from "next/headers";
 import { requireSession } from "@/core/auth";
 import { adminEnabled, adminUser } from "@/core/admin";
-import { getSetting } from "@/core/config";
-import { todayIST } from "@/core/dates";
 import { Button } from "@/core/ui/Button";
 import { lock } from "@/modules/admin/actions";
 import { AdminNav } from "@/modules/admin/AdminNav";
 import { GateForm } from "@/modules/admin/components/AdminUI";
-import { AiPanel, DatabasePanel, MessagesPanel, OverviewPanel, RobylonPanel, SchedulePanel, SlackPanel, WintPanel } from "@/modules/admin/panels";
+import { AiPanel, ComposioPanel, DatabasePanel, OverviewPanel, WintPanel } from "@/modules/admin/panels";
 import { adminOverview } from "@/modules/admin/queries";
 import { TABS, buildStatus, parseTab } from "@/modules/admin/status";
-import { KEYS } from "@/modules/slack-daily/templates";
 import { getPeople } from "@/modules/people/queries";
 import { PodsEditor } from "@/modules/people/components/PodsEditor";
 
@@ -32,10 +28,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   const tab = parseTab((await searchParams).tab);
   const o = await adminOverview();
-  const tiles = buildStatus(o, todayIST());
-  const h = await headers();
-  const base = process.env.PORTAL_BASE_URL?.replace(/\/$/, "") || `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
-  const saved = tab === "messages" ? await Promise.all([getSetting(KEYS.morning), getSetting(KEYS.evening)]).then(([morning, evening]) => ({ morning, evening })) : {};
+  const tiles = buildStatus(o);
   const people = tab === "people" ? await getPeople() : [];
   const label = TABS.find((t) => t.key === tab)!.label;
 
@@ -52,11 +45,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <div className="grid grid-cols-1 gap-6 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-10">
         <AdminNav tab={tab} tiles={tiles} />
         <section aria-label={label} className="min-w-0">
-          {tab === "overview" && <OverviewPanel tiles={tiles} o={o} />}
-          {tab === "slack" && <SlackPanel o={o} />}
-          {tab === "messages" && <MessagesPanel saved={saved} />}
-          {tab === "schedule" && <SchedulePanel o={o} base={base} />}
-          {tab === "robylon" && <RobylonPanel o={o} name={name} />}
+          {tab === "overview" && <OverviewPanel tiles={tiles} />}
+          {tab === "composio" && <ComposioPanel o={o} />}
           {tab === "people" && <PodsEditor people={people} />}
           {tab === "wint" && <WintPanel o={o} />}
           {tab === "ai" && <AiPanel o={o} />}

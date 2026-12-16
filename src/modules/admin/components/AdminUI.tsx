@@ -1,12 +1,12 @@
 "use client";
 // The small interactive pieces of the admin page: the password form, a row of action buttons with one result area, and one setting's form.
 
-import { useActionState, useRef, useState, useTransition } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { Button } from "@/core/ui/Button";
 import { cn } from "@/core/ui/cn";
 import type { SettingDef } from "@/core/config-defs";
 import type { SettingStatus } from "@/core/config";
-import { clearSavedSetting, previewMessage, resetMessage, saveMessage, saveSetting, sendMessage, unlock, type Res } from "../actions";
+import { clearSavedSetting, saveSetting, unlock, type Res } from "../actions";
 
 const input = "min-h-11 w-full rounded-[14px] border border-line bg-surface px-3.5 text-base outline-none focus:border-ink md:text-sm";
 
@@ -80,51 +80,5 @@ export function SettingField({ def, status }: { def: Pick<SettingDef, "key" | "l
       {res && <Result res={res} />}
       {!res && cleared && <Result res={cleared} />}
     </div>
-  );
-}
-
-/** The wording of one Slack message. Placeholders in {braces} are filled in when it posts; click one to add it where the cursor is. */
-export function MessageEditor({ kind, title, initial, defaultText, custom, placeholders }: {
-  kind: "morning" | "evening"; title: string; initial: string; defaultText: string; custom: boolean; placeholders: { name: string; what: string }[];
-}) {
-  const [text, setText] = useState(initial);
-  const [saved, save, saving] = useActionState(saveMessage, null);
-  const [other, setOther] = useState<Res | null>(null);
-  const [busy, start] = useTransition();
-  const box = useRef<HTMLTextAreaElement>(null);
-  const insert = (name: string) => {
-    const el = box.current, at = el?.selectionStart ?? text.length, end = el?.selectionEnd ?? at;
-    const next = text.slice(0, at) + `{${name}}` + text.slice(end);
-    setText(next);
-    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(at + name.length + 2, at + name.length + 2); });
-  };
-  const shown = other ?? saved;
-  return (
-    <form action={save} className="flex flex-col gap-3">
-      <input type="hidden" name="kind" value={kind} />
-      <div className="flex flex-wrap items-baseline gap-x-3">
-        <span className="text-[14px] font-semibold">{title}</span>
-        <span className={cn("ml-auto rounded-full px-2.5 py-0.5 text-[11px] font-semibold", custom ? "bg-brand-50 text-brand-700" : "bg-sunken text-ink-2")}>{custom ? "Your wording" : "Default wording"}</span>
-      </div>
-      <textarea ref={box} name="text" value={text} onChange={(e) => { setText(e.target.value); setOther(null); }} rows={9} spellCheck={false} aria-label={`${title} wording`}
-        className="w-full rounded-[14px] border border-line bg-surface px-3.5 py-3 font-mono text-[13px] leading-5 outline-none focus:border-ink" />
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-[12px] text-ink-3">Add:</span>
-        {placeholders.map((p) => (
-          <button key={p.name} type="button" title={p.what} onClick={() => insert(p.name)} className="rounded-full border border-line bg-surface px-2.5 py-1 font-mono text-[11px] text-ink-2 hover:bg-sunken">{`{${p.name}}`}</button>
-        ))}
-      </div>
-      <p className="text-[12px] text-ink-3">Slack formatting works: *bold*, _italic_, :emoji:. Hover a placeholder to see what it becomes.</p>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="primary" disabled={saving || busy}>{saving ? "Saving…" : "Save"}</Button>
-        <Button type="button" disabled={busy} onClick={() => start(async () => setOther(await previewMessage(kind, text)))}>{kind === "evening" ? "Preview (sample numbers)" : "Preview"}</Button>
-        {kind === "evening" && <Button type="button" disabled={busy} onClick={() => start(async () => setOther(await previewMessage(kind, text, true)))}>Preview with Robylon data</Button>}
-        <Button type="button" disabled={busy} onClick={() => { if (window.confirm("Post this to the daily Slack channel now, with real data? It is sent as it is in the box, saved or not.")) start(async () => setOther(await sendMessage(kind, text))); }}>Send to channel</Button>
-        {(custom || text !== defaultText) && (
-          <Button type="button" disabled={busy} onClick={() => start(async () => { const r = await resetMessage(kind); setOther(r); if (r.ok) setText(defaultText); })}>Reset to default</Button>
-        )}
-      </div>
-      {shown && <Result res={shown} />}
-    </form>
   );
 }

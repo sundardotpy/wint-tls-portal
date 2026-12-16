@@ -17,9 +17,11 @@ Internal portal for Wint Wealth's CX team leads. One place for the daily roster,
 
 Roster and TL Slots are always on. Everyone can hide the other tabs in Settings > Tabs.
 
-## Escalated cases
+## Composio MCP
 
-Switched off (`enabled: false` in `src/modules/registry.ts`) while it is reworked: `/cases` only says it is under work for improvement. What is left is the Slack webhook (`/api/slack/events`), which stores and alerts on replies in tracked threads; with no tracked cases it stores nothing. Code: `src/modules/cases/`.
+External data (Robylon, Google Sheets, Slack) comes through one Composio MCP connector. Configure the connections and allowed tools on [dashboard.composio.dev](https://dashboard.composio.dev), then save the MCP server URL and project API key under **Admin > Composio**. The same page tests the connection, lists the exposed tools and runs one with JSON arguments.
+
+Code: `src/modules/composio/` (MCP client) and `src/modules/admin/panels.tsx` (the admin tab).
 
 ## Run locally
 
@@ -33,35 +35,29 @@ Checks: `npm test` (vitest), `npm run typecheck`. SQL templates can also be run 
 
 ## Environment variables
 
-Copy `.env.example`. Only the first four are needed to run the roster.
+Copy `.env.example`. Only the first four are needed to run the portal.
 
 | Variable | Used for |
 |---|---|
 | `DATABASE_URL` | Postgres. Neon's pooled URL on Vercel |
 | `ACCESS_KEY` | The shared team key for sign in |
-| `SESSION_SECRET` | Signs the login cookie and encrypts saved AI keys. Changing it makes people add their keys again |
-| `SYNC_TOKEN` | Bearer token for the roster sync endpoints |
+| `SESSION_SECRET` | Signs the login cookie and encrypts saved secrets. Changing it makes saved settings unreadable |
 | `ROSTER_VIEW_KEY` | The key in the public read-only roster link `/view/<key>`. Unset means off |
-| `OLLAMA_HOST`, `OLLAMA_MODEL` | Optional: where case summaries and the analytics AI run. Each person adds their own key in Settings |
-| `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET`, `SLACK_TL_CHANNEL_ID` | Escalated cases: the bot, the check on Slack's webhook calls, and the only channel it posts in |
-| `PORTAL_BASE_URL` | The portal's own URL, for links inside Slack alerts |
-
-## How data gets in
-
-- **Roster:** a Google Apps Script in the roster spreadsheet sends columns A to O to `POST /api/roster-sync/sheet` (hourly and daily at 9:45 IST). A day whose sheet content has not changed is skipped, so TL overrides last until that day is edited in the sheet. The older Claude routine posting to `/api/roster-sync` still works. Details, script and setup: [docs/ROSTER_SYNC.md](docs/ROSTER_SYNC.md), [docs/roster-sheet-sync.gs](docs/roster-sheet-sync.gs).
-- **Slack replies:** the Slack Events API calls `POST /api/slack/events`; only replies in tracked threads are kept.
+| `COMPOSIO_MCP_URL`, `COMPOSIO_API_KEY` | Composio MCP connector (also saved encrypted on Admin > Composio) |
+| `OLLAMA_HOST`, `OLLAMA_MODEL`, `OLLAMA_API_KEY` | AI provider settings and the optional shared key |
+| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | Free-models router for AI write-ups |
 
 ## Repo map
 
 ```
 db/migrations/        SQL migrations (dbmate), numbered; each rolls back cleanly. Conventions: db/README.md
 db/seed/              tools-bookmarks.csv (source of the tools migration)
-docs/                 DEPLOY.md, ROSTER_SYNC.md, roster-sheet-sync.gs (Apps Script), slack-data-fetch-prompt.md
-scripts/              build_tools_migration.py, check_slack_export.py
-src/app/              routes: (portal) pages, (public) read-only roster, login, api (roster-sync, slack)
+docs/                 DEPLOY.md
+scripts/              build_tools_migration.py
+src/app/              routes: (portal) pages, (public) read-only roster, login, api (wint)
 src/core/             db, auth, dates (IST), channels, AI keys, app shell (nav, settings, notifiers), UI pieces
 src/modules/          one folder per module; registry.ts drives the nav
-  roster/ slots/ sql/ tools/ people/ work-distribution/ cases/
+  roster/ slots/ sql/ tools/ people/ work-distribution/ composio/
 ```
 
 Every source file starts with a comment saying what it is. Read that first.
@@ -77,7 +73,7 @@ No accounts in the beta. `ACCESS_KEY` is the shared team key; `SESSION_SECRET` s
 - TL channel tags mean supervising, IR tags mean doing (set by the database).
 - Only calling team IRs can be put on Calls. Only one IR on ORM per day.
 - Only IRs and TLs hold channels; Neha, Quality, Operations and L&D show availability only.
-- Overrides update the row directly (no history) and last until the sheet changes that day (or the 9:45 daily sync replaces it).
+- Overrides update the row directly (no history) and last until the sheet changes that day.
 
 ## Public roster for associates (no login)
 
@@ -90,4 +86,4 @@ A read-only roster at `/view/<ROSTER_VIEW_KEY>`. Anyone with the link can open i
 
 ## Deploy
 
-Vercel plus Neon. Env vars, Slack app setup, migrations and the preview notes: [docs/DEPLOY.md](docs/DEPLOY.md).
+Vercel plus Neon. Env vars, migrations and the preview notes: [docs/DEPLOY.md](docs/DEPLOY.md).

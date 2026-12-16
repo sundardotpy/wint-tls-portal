@@ -31,7 +31,7 @@ export async function openComposio({ url, key }: { url: string; key: string }, f
         headers: {
           "content-type": "application/json",
           accept: "application/json, text/event-stream",
-          "x-api-key": key,
+          "x-consumer-api-key": key,
           ...(session && { "mcp-session-id": session }),
           ...(started && { "mcp-protocol-version": PROTOCOL }),
         },

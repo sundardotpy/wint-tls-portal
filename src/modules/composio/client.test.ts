@@ -25,7 +25,7 @@ describe("openComposio", () => {
     const mcp = await openComposio({ url: "https://mcp.example.test", key: "ak_test_key_1234567890" }, fetchFn);
     expect(mcp.server).toEqual({ name: "composio", version: "1" });
     expect(await mcp.listTools()).toEqual([{ name: "SLACK_SEARCH", description: "Search Slack" }]);
-    expect(calls[0].headers["x-api-key"]).toBe("ak_test_key_1234567890");
+    expect(calls[0].headers["x-consumer-api-key"]).toBe("ak_test_key_1234567890");
     expect(calls[2].headers["mcp-session-id"]).toBe("sess-1");
   });
 

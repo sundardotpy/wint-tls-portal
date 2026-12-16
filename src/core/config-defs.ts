@@ -17,8 +17,8 @@ const longKey = (v: string) => (v.length >= 16 && !/\s/.test(v) ? null : "That d
 const url = (v: string) => (/^https?:\/\/[^\s]+$/.test(v) ? null : "Start with https://");
 
 export const SETTINGS: SettingDef[] = [
-  { key: "COMPOSIO_MCP_URL", label: "MCP server URL", group: "Composio", secret: false, hint: "The MCP server URL from dashboard.composio.dev (project > MCP). The portal connects to it with the API key below.", check: url },
-  { key: "COMPOSIO_API_KEY", label: "Project API key", group: "Composio", secret: true, hint: "Project API key from dashboard.composio.dev. Sent as the x-api-key header.", check: longKey },
+  { key: "COMPOSIO_MCP_URL", label: "MCP server URL", group: "Composio", secret: false, hint: "The MCP server URL from dashboard.composio.dev. The portal connects to it with the API key below.", check: url },
+  { key: "COMPOSIO_API_KEY", label: "API key", group: "Composio", secret: true, hint: "API key (ck_…) from dashboard.composio.dev > Sessions & API Key. Sent as the x-consumer-api-key header.", check: longKey },
   { key: "WINT_ADMIN_API_SECRET", label: "Admin API secret", group: "Wint APIs", secret: true, hint: "Sent as the admin-api-secret header by Account reactivation. Shared by every TL; they never see it.", check: longKey },
   { key: "OPENROUTER_API_KEY", label: "OpenRouter key", group: "AI", secret: true, hint: "Free-models router for AI write-ups.", check: longKey },
   { key: "OPENROUTER_MODEL", label: "OpenRouter model", group: "AI", secret: false, hint: "Blank: openrouter/free." },

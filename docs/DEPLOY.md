@@ -21,7 +21,7 @@
 | `ACCESS_KEY` | The team key. Use a real one for the deployed beta, not the local `wintcxtl`. |
 | `SESSION_SECRET` | `openssl rand -hex 32` |
 | `ROSTER_VIEW_KEY` | `openssl rand -hex 16`. The key in the link for the no-login, view-only roster (`/view/<key>`). Leave it unset to keep that page switched off. Sensitive. |
-| `COMPOSIO_MCP_URL`, `COMPOSIO_API_KEY` | Composio MCP connector from dashboard.composio.dev. Can also be saved encrypted under Admin > Composio. `COMPOSIO_API_KEY` is sensitive. |
+| `COMPOSIO_MCP_URL`, `COMPOSIO_API_KEY` | Composio MCP connector from dashboard.composio.dev (API key from Sessions & API Key). Can also be saved encrypted under Admin > Composio. `COMPOSIO_API_KEY` is sensitive. |
 | `OPENROUTER_API_KEY`, `OLLAMA_API_KEY` | Optional AI provider keys. Each person can save their own Ollama key under Settings > API Keys. Sensitive. |
 
 3. Use a separate Neon branch for Preview deployments so previews never write to production data.

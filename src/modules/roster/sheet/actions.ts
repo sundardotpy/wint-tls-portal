@@ -3,7 +3,8 @@
 // and from Admin > Composio.
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/core/auth";
-import { applyWeek, previewWeek } from "./sync";
+import { todayIST } from "@/core/dates";
+import { applyDay, applyWeek, previewWeek } from "./sync";
 
 export type RosterPreview = ({ ok: true } & Awaited<ReturnType<typeof previewWeek>>) | { ok: false; message: string };
 export type RosterWrite = { ok: boolean; message: string };
@@ -21,14 +22,23 @@ export async function previewRoster(date: string): Promise<RosterPreview> {
   }
 }
 
-export async function writeRoster(date: string, hash: string): Promise<RosterWrite> {
-  await requireSession();
-  if (!isDay(date)) return { ok: false, message: "Pick a date." };
+async function write(run: () => Promise<RosterWrite>): Promise<RosterWrite> {
   try {
-    const r = await applyWeek(date, String(hash));
+    const r = await run();
     if (r.ok) for (const p of ["/roster", "/slots", "/analytics"]) revalidatePath(p);
     return r;
   } catch (e) {
     return { ok: false, message: why(e) };
   }
+}
+
+export async function writeRoster(date: string, hash: string): Promise<RosterWrite> {
+  await requireSession();
+  if (!isDay(date)) return { ok: false, message: "Pick a date." };
+  return write(() => applyWeek(date, String(hash)));
+}
+
+export async function syncToday(): Promise<RosterWrite> {
+  await requireSession();
+  return write(() => applyDay(todayIST()));
 }

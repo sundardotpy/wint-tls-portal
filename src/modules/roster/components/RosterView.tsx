@@ -116,7 +116,7 @@ export function RosterView({ date, today, view, user, rows, prevRows, prevDate, 
 
       <OverridePanel row={open} onClose={() => setOpen(null)} />
       <Sheet open={syncing} onClose={() => setSyncing(false)} title="Sync from sheet">
-        <p className="text-[13px] leading-5 text-ink-2">Reads one week of the Roster CX Team sheet and shows what would change. Nothing is written until you press Write, and rows edited here in the portal are kept.</p>
+        <p className="text-[13px] leading-5 text-ink-2">Sync today writes today’s roster from the Roster CX Team sheet straight away. A whole week is shown first, and written only when you press Write. Rows edited here in the portal are kept.</p>
         <RosterSync start={date} />
       </Sheet>
     </div>

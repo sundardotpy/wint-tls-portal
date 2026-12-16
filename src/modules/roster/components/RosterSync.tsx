@@ -1,8 +1,8 @@
 "use client";
-// Preview one week from the roster sheet, then write exactly what was previewed.
+// Sync today in one click, or preview one week from the roster sheet and write exactly what was previewed.
 import { useState, useTransition } from "react";
 import { Button } from "@/core/ui/Button";
-import { previewRoster, writeRoster, type RosterPreview, type RosterWrite } from "../sheet/actions";
+import { previewRoster, syncToday, writeRoster, type RosterPreview, type RosterWrite } from "../sheet/actions";
 
 export function RosterSync({ start: initial }: { start: string }) {
   const [date, setDate] = useState(initial);
@@ -13,13 +13,15 @@ export function RosterSync({ start: initial }: { start: string }) {
 
   return (
     <div className="flex flex-col gap-3 text-[13px]">
-      <div className="flex flex-wrap items-end gap-2">
+      <Button variant="primary" className="self-start" disabled={pending}
+        onClick={() => start(async () => { setPreview(null); setWritten(null); setWritten(await syncToday()); })}>Sync today</Button>
+      <div className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
         <label className="flex flex-col gap-1.5">
-          <span className="text-xs font-semibold text-ink-2">Any day in the week</span>
+          <span className="text-xs font-semibold text-ink-2">Or a whole week: any day in it</span>
           <input type="date" value={date} onChange={(e) => { setDate(e.target.value); setPreview(null); setWritten(null); }}
             className="min-h-11 rounded-[14px] border border-line bg-surface px-3.5 text-base outline-none focus:border-ink md:text-sm" />
         </label>
-        <Button disabled={pending || !date} onClick={() => start(async () => { setWritten(null); setPreview(await previewRoster(date)); })}>Preview</Button>
+        <Button disabled={pending || !date} onClick={() => start(async () => { setPreview(null); setWritten(null); setPreview(await previewRoster(date)); })}>Preview week</Button>
         {ok && !written?.ok && (
           <Button variant="primary" disabled={pending} onClick={() => {
             if (window.confirm("Replace these days' roster rows with the sheet? Rows edited in the portal are kept.")) start(async () => setWritten(await writeRoster(date, ok.hash)));

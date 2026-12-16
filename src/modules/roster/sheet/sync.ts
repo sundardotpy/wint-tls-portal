@@ -54,8 +54,12 @@ async function readWeek(date: string) {
 // ponytail: per server instance. If a restart changes an answer, the hash check asks for a new preview.
 const answers = new Map<string, Omit<ParsedCell, "note">>();
 
-async function plan(date: string) {
-  const [{ days, pods, notes }, p] = await Promise.all([readWeek(date), pool.query('select id::int as id, name, team::text as team, aliases, tl_id::int as "tlId" from people where is_active')]);
+/** Plans the week holding `date`, or with `oneDay` only that day, so the AI has fewer cells to read. */
+async function plan(date: string, oneDay = false) {
+  const [week, p] = await Promise.all([readWeek(date), pool.query('select id::int as id, name, team::text as team, aliases, tl_id::int as "tlId" from people where is_active')]);
+  const { pods, notes } = week;
+  const days = oneDay ? week.days.filter((d) => d.date === date) : week.days;
+  if (!days.length) throw new Error(`The sheet has no column for ${date}.`);
   const people = p.rows as TeamPerson[];
   const all = combos(days, people);
   const asked = [...all].filter(([k]) => !answers.has(k));
@@ -109,15 +113,33 @@ export async function applyWeek(date: string, hash: string) {
   if (p.hash !== hash) return { ok: false as const, message: "The sheet or the reading changed since the preview. Preview again." };
   let written = 0;
   for (const day of p.built) {
-    if (day.entries.length < MIN_PEOPLE) continue;
-    const { write, changed, kept } = await diff(day.date, day.entries);
-    await writeDay(day.date, write);
-    written += write.length;
-    await pool.query(`insert into roster_sync_runs (source, date, dry_run, written, changed, unknown, statuses, skipped) values ('composio', $1, false, $2, $3, $4, '{}', $5)`,
-      [day.date, write.length, changed.length, day.unknown, kept.length ? `${kept.length} rows edited in the portal were kept` : null]);
+    if (day.entries.length >= MIN_PEOPLE) written += (await saveDay(day)).written;
   }
   await writeTls(p.teams);
   return { ok: true as const, message: `Wrote ${written} roster rows${p.teams.length ? ` and moved ${p.teams.length} people to a new TL` : ""}.` };
+}
+
+/** One click, no preview: writes `date` from the sheet. Who reports to whom is left for a previewed week. */
+export async function applyDay(date: string) {
+  const { built, aiNote, teams } = await plan(date, true);
+  const [day] = built;
+  if (day.entries.length < MIN_PEOPLE) return { ok: false as const, message: `Only ${day.entries.length} people on the sheet matched for today, so nothing was written.` };
+  const { written, changed, kept } = await saveDay(day);
+  const message = [
+    `Today is synced: ${written} rows, ${changed} changed${kept ? `, ${kept} portal edits kept` : ""}.`,
+    day.unknown.length ? `Not matched to anyone: ${day.unknown.join(", ")}.` : "",
+    teams.length ? `TL changes are waiting on the sheet; preview the week to apply them.` : "",
+    aiNote ?? "",
+  ].filter(Boolean).join(" ");
+  return { ok: true as const, message };
+}
+
+async function saveDay(day: ReturnType<typeof buildDay>) {
+  const { write, changed, kept } = await diff(day.date, day.entries);
+  await writeDay(day.date, write);
+  await pool.query(`insert into roster_sync_runs (source, date, dry_run, written, changed, unknown, statuses, skipped) values ('composio', $1, false, $2, $3, $4, '{}', $5)`,
+    [day.date, write.length, changed.length, day.unknown, kept.length ? `${kept.length} rows edited in the portal were kept` : null]);
+  return { written: write.length, changed: changed.length, kept: kept.length };
 }
 
 async function writeTls(changes: TlChange[]) {

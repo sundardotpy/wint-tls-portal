@@ -85,7 +85,7 @@ export function ComposioPanel({ o, robylonError }: { o: Overview; robylonError?:
       <Card title="Test" blurb="Connects over MCP, lists the tools the server exposes, and lets you run one to check the result.">
         <ComposioTester />
       </Card>
-      <Card title="Roster from the sheet" blurb="Reads one week of the Roster CX Team tab through Google Sheets on Composio. OpenCode Go (key under AI keys) reads each kind of cell; it gets the tags, colour and team, not names. Nothing is written until you press Write.">
+      <Card title="Roster from the sheet" blurb="Reads one week of the Roster CX Team tab through Google Sheets on Composio. OpenCode Go (key under AI keys) reads each kind of cell; it gets the tags, colour and team, not names. Sync today writes at once; a week is written only when you press Write.">
         <RosterSync start={todayIST()} />
       </Card>
     </Col>

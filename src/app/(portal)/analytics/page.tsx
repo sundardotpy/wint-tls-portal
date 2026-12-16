@@ -53,7 +53,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         <h1 className="display text-[48px] md:text-[44px]">Analytics</h1>
         <div className="flex items-center gap-3">
           {typeof live !== "string" && <span className="text-[12px] text-ink-2">Read from Robylon at {clock.format(live.readAt)}</span>}
-          <Refresh />
+          <Refresh readAt={typeof live === "string" ? null : live.readAt.getTime()} />
         </div>
       </header>
       {typeof live === "string" || !agents ? (

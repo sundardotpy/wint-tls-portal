@@ -17,10 +17,8 @@ export function Avatar({ name, src, strong, size = 28, className }: { name: stri
       )}
     >
       {initials(name)}
-      {src && (
-        // eslint-disable-next-line @next/next/no-img-element -- small remote avatars; next/image would need a host allowlist
-        <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 size-full object-cover" />
-      )}
+      {/* A background, not an <img>: a dead link then shows the initials instead of a broken picture. */}
+      {src && <span className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url("${src}")` }} />}
     </span>
   );
 }

@@ -24,3 +24,11 @@ export function lastSender(turns: { author_type: string }[]): From {
 
 /** Customers left waiting first, then the longest quiet. */
 export const byUrgency = (a: Overdue, b: Overdue) => Number(b.from === "customer") - Number(a.from === "customer") || b.minutes - a.minutes;
+
+/** Runs `fn`, and again after each wait while it keeps failing. The last error is the one thrown. */
+export async function retry<T>(fn: () => Promise<T>, waits: number[]): Promise<T> {
+  for (const ms of waits) {
+    try { return await fn(); } catch { await new Promise((done) => setTimeout(done, ms)); }
+  }
+  return fn();
+}

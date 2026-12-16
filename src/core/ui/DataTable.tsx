@@ -59,7 +59,12 @@ export function DataTable({ columns, rows, filters = [], sortBy = null, empty, n
           </thead>
           <tbody>
             {shown.map((r) => (
-              <tr key={r.id} onClick={r.detail ? () => setOpenId(r.id) : undefined} className={cn("hover:bg-canvas", r.detail && "cursor-pointer")}>
+              <tr key={r.id} className={cn("hover:bg-canvas", (r.detail || r.href) && "cursor-pointer")}
+                onClick={(e) => {
+                  if (r.detail) setOpenId(r.id);
+                  // A click on a link inside the row already goes there; keep it to one tab.
+                  else if (r.href && !(e.target as Element).closest("a")) window.open(r.href, "_blank", "noopener,noreferrer");
+                }}>
                 {r.cells.map((cell, i) => (
                   <td key={i} className={cn("border-b border-line px-4 py-2.5", columns[i].right && "text-right tabular-nums")}>
                     {/* The first cell is a button, so a keyboard can open the row too. */}

@@ -15,9 +15,11 @@ import { hmm, REQUIRED_MINUTES, verdict, type ToggleRow } from "../toggle";
 
 const TAKEN_HINT = "Chats handed over from the bot today that are with this agent, open or closed";
 
+const chatUrl = (id: number) => `https://app.robylon.ai/unified-inbox/share/${id}`;
+
 /** A chat number that opens the chat in Robylon, in a new tab. */
 const ChatLink = ({ id }: { id: number }) => (
-  <a href={`https://app.robylon.ai/unified-inbox/share/${id}`} target="_blank" rel="noopener noreferrer" title="Open in Robylon"
+  <a href={chatUrl(id)} target="_blank" rel="noopener noreferrer" title="Open in Robylon"
     className="rounded tabular-nums text-brand-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-brand-600">#{id}</a>
 );
 
@@ -214,7 +216,7 @@ export async function OverdueChats({ photos }: { photos: Photos }) {
         rows={[...result.chats].sort(byUrgency).map((c) => {
           const [kind, label] = FROM[c.from ?? "unknown"];
           return {
-            id: c.shortId, search: `${c.shortId} ${c.agent}`, filter: label,
+            id: c.shortId, search: `${c.shortId} ${c.agent}`, filter: label, href: chatUrl(c.shortId),
             cells: [
               { sort: c.shortId, view: <ChatLink id={c.shortId} /> },
               { sort: c.agent, view: <Person name={c.agent} photos={photos} /> },

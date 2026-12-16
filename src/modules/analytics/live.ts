@@ -4,7 +4,7 @@ import { addDays, todayIST } from "@/core/dates";
 import { openMcp } from "@/modules/composio/client";
 import { accessToken, BASE } from "@/modules/robylon/connection";
 import type { AvailabilityRow, Held } from "./agents";
-import { idleChats, lastSender, type From, type HeldSearch, type Overdue } from "./overdue";
+import { idleChats, lastSender, retry, type From, type HeldSearch, type Overdue } from "./overdue";
 import type { QueueSearch } from "./queue";
 
 const WORKSPACE = "869519a6-ac5d-4ace-8694-a0f4667bd3bb"; // wintwealth, Asia/Kolkata
@@ -73,17 +73,21 @@ async function readOverdue() {
   });
   const idle = idleChats(search);
   const chats: Overdue[] = [];
-  // ponytail: 8 transcripts at a time, at most one page of 50 chats; page further only if the list is ever that long.
-  for (let i = 0; i < idle.length; i += 8) {
-    chats.push(...await Promise.all(idle.slice(i, i + 8).map(async (c) => {
+  // Retries stop after this, so a Robylon that keeps failing does not hold the list back for minutes.
+  const giveUpAt = Date.now() + 30_000;
+  // ponytail: 4 transcripts at a time, at most one page of 50 chats; page further only if the list is ever that long.
+  for (let i = 0; i < idle.length; i += 4) {
+    chats.push(...await Promise.all(idle.slice(i, i + 4).map(async (c) => {
       const key = `${c.ticket_id}:${c.last_activity_at}`;
       let from = senders.get(key);
       if (from === undefined) {
+        const read = async () => lastSender((await call<{ turns: { author_type: string }[] }>("get_conversation", { ticket_id: c.ticket_id })).turns);
         try {
-          from = lastSender((await call<{ turns: { author_type: string }[] }>("get_conversation", { ticket_id: c.ticket_id })).turns);
+          from = await retry(read, Date.now() < giveUpAt ? [1000, 3000] : []);
           if (senders.size > 500) senders.clear();
           senders.set(key, from);
-        } catch {
+        } catch (e) {
+          console.warn(`Analytics: could not read chat ${c.short_id}: ${e instanceof Error ? e.message : e}`);
           from = null; // shown as "not checked" rather than losing the whole list
         }
       }

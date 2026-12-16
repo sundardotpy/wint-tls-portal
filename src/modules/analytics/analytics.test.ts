@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { statusCounts, agentLoads } from "./agents";
 import { alertText } from "./alert";
-import { byUrgency, idleChats, lastSender } from "./overdue";
+import { byUrgency, idleChats, lastSender, retry } from "./overdue";
 import { toggleReport, verdict } from "./toggle";
 
 vi.mock("server-only", () => ({}));
@@ -89,5 +89,17 @@ describe("statusCounts", () => {
     const chat = (assigned_human_agent: string | null, resolution_status: string) => ({ assigned_human_agent, resolution_status });
     const counts = statusCounts([chat("Pooja ", "OPEN"), chat(" pooja", "WAITING_ON_AGENT"), chat("Pooja", "WAITING_ON_AGENT"), chat(null, "OPEN")]);
     expect([...counts]).toEqual([["pooja", { open: 1, waiting: 2 }]]);
+  });
+});
+
+describe("retry", () => {
+  it("tries again after a failure, and gives up with the last error", async () => {
+    const flaky = vi.fn().mockRejectedValueOnce(new Error("429")).mockResolvedValue("read");
+    await expect(retry(flaky, [0, 0])).resolves.toBe("read");
+    expect(flaky).toHaveBeenCalledTimes(2);
+
+    const down = vi.fn().mockRejectedValue(new Error("still down"));
+    await expect(retry(down, [0, 0])).rejects.toThrow("still down");
+    expect(down).toHaveBeenCalledTimes(3);
   });
 });

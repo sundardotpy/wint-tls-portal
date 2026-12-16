@@ -12,7 +12,7 @@ describe("validateSetting", () => {
     expect(validateSetting("NOT_A_SETTING", "x").ok).toBe(false);
     expect(validateSetting("COMPOSIO_API_KEY", "short").ok).toBe(false);
     expect(validateSetting("OPENROUTER_API_KEY", "short").ok).toBe(false);
-    expect(validateSetting("OLLAMA_HOST", "ollama.com").ok).toBe(false);
+    expect(validateSetting("COMPOSIO_MCP_URL", "composio.dev").ok).toBe(false);
   });
   it("lists each setting once and shows only the end of a secret", () => {
     expect(new Set(SETTINGS.map((s) => s.key)).size).toBe(SETTINGS.length);

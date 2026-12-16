@@ -5,6 +5,7 @@ import { todayIST } from "@/core/dates";
 import { agentLoads, nameKey } from "@/modules/analytics/agents";
 import { Agents, OverdueChats, PullList, Summary, ToggleReport } from "@/modules/analytics/components/Analytics";
 import { Refresh } from "@/modules/analytics/components/Refresh";
+import { KeepSnapshot } from "@/modules/analytics/components/Snapshot";
 import { Tabs } from "@/modules/analytics/components/Tabs";
 import { readRobylonLive } from "@/modules/analytics/live";
 import { pullList } from "@/modules/analytics/pull";
@@ -46,7 +47,8 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       note={saved?.savedAt ? `Saved at ${clock.format(saved.savedAt)}.` : typeof live === "string" ? "" : `So far today, at ${clock.format(live.readAt)}.`} />
   );
   return (
-    <div className="px-5 pb-10 md:px-8">
+    // Only a good read of today is worth showing again: not an error, and not a saved day someone picked.
+    <KeepSnapshot readAt={typeof live === "string" || day !== today ? null : live.readAt.getTime()}>
       <header className="flex flex-wrap items-end justify-between gap-3 pb-5 pt-4 md:pt-5">
         <h1 className="display text-[48px] md:text-[44px]">Analytics</h1>
         <div className="flex items-center gap-3">
@@ -70,6 +72,6 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           ]} />
         </div>
       )}
-    </div>
+    </KeepSnapshot>
   );
 }

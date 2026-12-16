@@ -10,7 +10,6 @@ import { settingDef, validateSetting } from "@/core/config-defs";
 import { postSlack } from "@/modules/analytics/alert";
 import { openComposioLive } from "@/modules/composio/live";
 import { parseConnectors, type Connector } from "@/modules/composio/connectors";
-import { applyWeek, previewWeek } from "@/modules/roster/sheet/sync";
 
 export type Res = { ok: boolean; message: string; text?: string };
 export type ComposioTest = { ok: true; message: string; tools: { name: string; description: string }[] } | { ok: false; message: string };
@@ -112,19 +111,6 @@ export async function checkOpenRouter(): Promise<Res> {
   }
 }
 
-export async function checkOllama(): Promise<Res> {
-  await requireAdmin();
-  const key = await getSetting("OLLAMA_API_KEY");
-  if (!key) return fail("No shared Ollama key is set.");
-  const host = ((await getSetting("OLLAMA_HOST")) || "https://ollama.com").replace(/\/$/, "");
-  try {
-    const r = await fetch(`${host}/api/me`, { method: "POST", headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(10_000) });
-    return r.status === 401 || r.status === 403 ? fail("Ollama did not accept that key.") : { ok: true, message: `Ollama answered (${r.status}).` };
-  } catch {
-    return fail("Could not reach Ollama.");
-  }
-}
-
 export async function checkOpenCode(): Promise<Res> {
   await requireAdmin();
   const key = await getSetting("OPENCODE_API_KEY");
@@ -141,33 +127,6 @@ export async function testSlackAlert(): Promise<Res> {
   await requireAdmin();
   const sent = await postSlack("Test message from the CX TL Portal: queue alerts will be posted here.");
   return sent.ok ? { ok: true, message: "Sent. Check the channel." } : fail(sent.error);
-}
-
-// ---- Roster sheet ----
-export type RosterPreview = ({ ok: true } & Awaited<ReturnType<typeof previewWeek>>) | { ok: false; message: string };
-const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
-const why = (e: unknown) => (e instanceof Error ? e.message : "Could not read the sheet.");
-
-export async function previewRoster(date: string): Promise<RosterPreview> {
-  await requireAdmin();
-  if (!isDay(date)) return { ok: false, message: "Pick a date." };
-  try {
-    return { ok: true, ...(await previewWeek(date)) };
-  } catch (e) {
-    return { ok: false, message: why(e) };
-  }
-}
-
-export async function writeRoster(date: string, hash: string): Promise<Res> {
-  await requireAdmin();
-  if (!isDay(date)) return fail("Pick a date.");
-  try {
-    const r = await applyWeek(date, String(hash));
-    if (r.ok) for (const p of ["/roster", "/slots", "/analytics"]) revalidatePath(p);
-    return r;
-  } catch (e) {
-    return fail(why(e));
-  }
 }
 
 // ---- Database ----

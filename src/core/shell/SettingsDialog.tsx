@@ -1,39 +1,29 @@
 "use client";
-// The settings dialog: Account, Preferences (slot alerts), Tabs (hide nav items), Wint auth code (kept in this browser, for Actions) and API Keys (your own Ollama key).
+// The settings dialog: Account, Preferences (slot alerts), Tabs (hide nav items) and Wint auth code (kept in this browser, for Actions).
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useRouter } from "next/navigation";
-import { Bell, ExternalLink, HelpCircle, KeyRound, PanelTop, Plus, ShieldCheck, SlidersHorizontal, Trash2, UserRound, X } from "lucide-react";
+import { Bell, PanelTop, ShieldCheck, SlidersHorizontal, UserRound, X } from "lucide-react";
 import { HIDDEN_TABS_COOKIE, MODULES, parseHidden } from "@/modules/registry";
 import { MODULE_ICON } from "./icons";
 import { CredsForm, useCreds } from "@/modules/wint-actions/creds";
 import { cn } from "../ui/cn";
 import { logout } from "@/app/login/actions";
-import { removeAiKey, saveAiKey } from "../ai-keys-actions";
-import { Select } from "../ui/Select";
 import { useNotify } from "./SlotNotifier";
-import { OPEN_SETTINGS, type Section, type SettingsKey } from "./settings-events";
+import { OPEN_SETTINGS, type Section } from "./settings-events";
 
-const PROVIDERS = [{ id: "ollama", label: "Ollama", kind: "LLM" }];
 const NAV: { id: Section; label: string; icon: typeof UserRound; group: string }[] = [
   { id: "account", label: "Manage Account", icon: UserRound, group: "Account" },
   { id: "prefs", label: "Preferences", icon: SlidersHorizontal, group: "Workflow" },
   { id: "tabs", label: "Tabs", icon: PanelTop, group: "Workflow" },
   { id: "wint", label: "Wint auth code", icon: ShieldCheck, group: "Connections" },
-  { id: "keys", label: "API Keys (BYOK)", icon: KeyRound, group: "Connections" },
 ];
 
 /** Settings in a dialog. Opened from the avatar menu, or from anywhere with openSettings(). */
-export function SettingsDialog({ user, keys, initial }: { user: string; keys: SettingsKey[]; initial?: { section: Section; addKey: boolean } }) {
+export function SettingsDialog({ user, initial }: { user: string; initial?: Section }) {
   const [open, setOpen] = useState(Boolean(initial));
-  const [section, setSection] = useState<Section>(initial?.section ?? "account");
-  const [adding, setAdding] = useState(Boolean(initial?.addKey));
-  const [provider, setProvider] = useState("ollama");
-  const [value, setValue] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-  const [help, setHelp] = useState(false);
+  const [section, setSection] = useState<Section>(initial ?? "account");
   const notify = useNotify();
   const router = useRouter();
   const wint = useCreds(user);
@@ -47,21 +37,11 @@ export function SettingsDialog({ user, keys, initial }: { user: string; keys: Se
 
   useEffect(() => {
     const on = (e: Event) => {
-      const d = (e as CustomEvent<{ section: Section; addKey: boolean }>).detail;
-      setSection(d?.section ?? "account"); setAdding(Boolean(d?.addKey)); setError(null); setValue(""); setOpen(true);
+      setSection((e as CustomEvent<Section>).detail ?? "account"); setOpen(true);
     };
     window.addEventListener(OPEN_SETTINGS, on);
     return () => window.removeEventListener(OPEN_SETTINGS, on);
   }, []);
-
-  const save = () => start(async () => {
-    setError(null);
-    const r = await saveAiKey({ provider, key: value });
-    if (!r.ok) { setError(r.error); return; }
-    setValue(""); setAdding(false);
-    window.dispatchEvent(new Event("wtl:keys-changed"));
-  });
-  const remove = (p: string) => start(async () => { await removeAiKey(p); window.dispatchEvent(new Event("wtl:keys-changed")); });
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -154,67 +134,8 @@ export function SettingsDialog({ user, keys, initial }: { user: string; keys: Se
                 <CredsForm {...wint} />
               </>
             )}
-
-            {section === "keys" && (
-              <>
-                <header className="md:pr-12">
-                  <h2 className="text-[20px] font-semibold tracking-tight md:text-[26px]"><span className="hidden text-ink-3 md:inline">Connections / </span>API Keys (BYOK)</h2>
-                  <p className="mt-1 text-[13px] text-ink-2">Manage external API credentials.</p>
-                </header>
-                <div className="flex items-center gap-3">
-                  <h3 className="mr-auto text-[16px] font-semibold md:text-[18px]">Bring Your Own Keys</h3>
-                  {!adding && <button type="button" onClick={() => { setAdding(true); setError(null); }} className="flex items-center gap-2 rounded-[14px] bg-ink px-4 py-2.5 text-[14px] font-semibold text-surface"><Plus className="size-4" />Add Key</button>}
-                </div>
-
-                {adding && (
-                  <div className="flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-4 md:rounded-[22px] md:p-5">
-                    <div><p className="font-semibold">Add API Key</p><p className="text-[13px] text-ink-2">Select a provider and enter your API key.</p></div>
-                    <Select aria-label="Provider" value={provider} onChange={setProvider} options={PROVIDERS.map((p) => ({ value: p.id, label: `${p.label} · ${p.kind}` }))} />
-                    <input type="password" autoComplete="off" autoFocus value={value} onChange={(e) => setValue(e.target.value)} placeholder="Paste your Ollama API key"
-                      className="min-h-12 rounded-[14px] border border-line bg-surface px-3.5 text-base md:text-sm" />
-                    <p className="text-[12px] text-ink-3">It is stored encrypted and only used for your own analyses.</p>
-                    <button type="button" onClick={() => setHelp(true)} className="flex w-fit items-center gap-1.5 text-[13px] font-medium text-brand-700 underline underline-offset-2"><HelpCircle className="size-4" />I don&apos;t know how to get an Ollama key</button>
-                    {error && <p role="alert" className="rounded-[12px] bg-leave-bg px-3 py-2 text-[13px] text-leave">{error}</p>}
-                    <div className="flex justify-end gap-2">
-                      <button type="button" onClick={() => { setAdding(false); setValue(""); setError(null); }} className="rounded-[12px] border border-line px-4 py-2 text-[13px]">Cancel</button>
-                      <button type="button" onClick={save} disabled={pending || !value.trim()} className="rounded-[12px] bg-ink px-5 py-2 text-[13px] font-semibold text-surface disabled:opacity-40">{pending ? "Checking…" : "Save"}</button>
-                    </div>
-                  </div>
-                )}
-
-                {keys.length === 0 && !adding && (
-                  <div className="flex flex-col items-center gap-2 rounded-[22px] border border-dashed border-line px-6 py-14 text-center text-ink-2">
-                    <KeyRound className="size-9 text-ink-3" strokeWidth={1.4} /><p>No API keys added yet</p>
-                  </div>
-                )}
-                {keys.map((k) => (
-                  <div key={k.provider} className="flex items-center gap-4 rounded-[20px] border border-line bg-surface p-4 md:rounded-[22px] md:p-5">
-                    <span className="flex size-10 items-center justify-center rounded-[12px] bg-sunken"><KeyRound className="size-[18px]" strokeWidth={1.6} /></span>
-                    <div className="mr-auto min-w-0"><p className="font-semibold">{PROVIDERS.find((p) => p.id === k.provider)?.label ?? k.provider}</p><p className="text-[13px] text-ink-2">Key ending {k.last4} · added {new Date(k.updatedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</p></div>
-                    <button type="button" onClick={() => remove(k.provider)} disabled={pending} aria-label={`Remove ${k.provider} key`} className="flex items-center gap-1.5 rounded-[12px] border border-line px-3 py-2 text-[13px] text-ink-2 hover:bg-sunken"><Trash2 className="size-4" />Remove</button>
-                  </div>
-                ))}
-              </>
-            )}
-
           </section>
-          <Dialog.Description className="sr-only">Account and API key settings</Dialog.Description>
-
-          <Dialog.Root open={help} onOpenChange={setHelp}>
-            <Dialog.Portal>
-              <Dialog.Overlay className="fixed inset-0 z-[60] bg-ink/50" />
-              <Dialog.Content className="fixed left-1/2 top-1/2 z-[60] flex max-h-[92dvh] w-[94vw] max-w-[760px] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-[24px] border border-line bg-canvas p-6 shadow-2xl outline-none">
-                <Dialog.Close aria-label="Close" className="absolute right-4 top-4 flex size-9 items-center justify-center rounded-full bg-sunken text-ink-2 hover:text-ink"><X className="size-4" /></Dialog.Close>
-                <Dialog.Title className="pr-10 text-[20px] font-semibold">How to get your Ollama key</Dialog.Title>
-                <Dialog.Description className="text-[13px] leading-5 text-ink-2">Open ollama.com and sign in or create a free account, then follow the recording to create your key. Paste it into the Add Key box.</Dialog.Description>
-                <a href="https://ollama.com/" target="_blank" rel="noopener noreferrer" className="flex w-fit items-center gap-2 rounded-[14px] bg-ink px-4 py-2.5 text-[14px] font-semibold text-surface">
-                  <ExternalLink className="size-4" />Open ollama.com
-                </a>
-                {/* eslint-disable-next-line @next/next/no-img-element -- an animated GIF; next/image does not animate it */}
-                <img src="/ollama-api-key.gif" alt="Screen recording: creating an API key on ollama.com" className="w-full rounded-[18px] border border-line" />
-              </Dialog.Content>
-            </Dialog.Portal>
-          </Dialog.Root>
+          <Dialog.Description className="sr-only">Account and portal settings</Dialog.Description>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

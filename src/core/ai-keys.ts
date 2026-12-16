@@ -1,13 +1,8 @@
 import "server-only";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
-import { pool } from "./db";
 
-// Per-user AI keys (bring your own key). Stored encrypted with a key derived from SESSION_SECRET. If that secret changes the
-// saved keys can no longer be read and people are asked to add them again.
-export const PROVIDERS = [{ id: "ollama", label: "Ollama", kind: "LLM" }] as const;
-export type ProviderId = (typeof PROVIDERS)[number]["id"];
-export const isProvider = (p: unknown): p is ProviderId => PROVIDERS.some((x) => x.id === p);
-
+// Encrypts the secrets the portal stores (admin settings, the Robylon sign-in) with a key derived from SESSION_SECRET. If
+// that secret changes, what is already stored can no longer be read and has to be entered again.
 const secret = () => {
   const s = process.env.SESSION_SECRET;
   if (!s || s.length < 16) throw new Error("SESSION_SECRET must be set (16+ characters)");
@@ -30,23 +25,4 @@ export function decryptKey(stored: string): string | null {
   } catch {
     return null;
   }
-}
-
-export type SavedKey = { provider: ProviderId; last4: string; updatedAt: string };
-
-export async function listUserKeys(user: string): Promise<SavedKey[]> {
-  const r = await pool.query("select provider, last4, updated_at from user_ai_keys where user_name = $1 order by provider", [user]);
-  return r.rows.map((x) => ({ provider: x.provider, last4: x.last4, updatedAt: new Date(x.updated_at).toISOString() }));
-}
-
-export async function saveUserKey(user: string, provider: ProviderId, key: string) {
-  await pool.query(
-    `insert into user_ai_keys (user_name, provider, key_enc, last4) values ($1, $2, $3, $4)
-     on conflict (user_name, provider) do update set key_enc = excluded.key_enc, last4 = excluded.last4, updated_at = now()`,
-    [user, provider, encryptKey(key), key.slice(-4)],
-  );
-}
-
-export async function deleteUserKey(user: string, provider: ProviderId) {
-  await pool.query("delete from user_ai_keys where user_name = $1 and provider = $2", [user, provider]);
 }

@@ -27,7 +27,7 @@ const list = (xs: string[]) => xs.join(" and ");
 
 export function buildStatus(i: StatusInput): Tile[] {
   const composioMissing = [!set(i, "COMPOSIO_MCP_URL") && "MCP server URL", !set(i, "COMPOSIO_API_KEY") && "API key"].filter(Boolean) as string[];
-  const ai = [set(i, "OPENROUTER_API_KEY") && "OpenRouter", set(i, "OLLAMA_API_KEY") && "shared Ollama"].filter(Boolean) as string[];
+  const ai = [set(i, "OPENCODE_API_KEY") && "OpenCode Go", set(i, "OPENROUTER_API_KEY") && "OpenRouter"].filter(Boolean) as string[];
 
   return [
     { tab: "composio", title: "Composio MCP", tone: composioMissing.length ? "warn" : "ok", text: composioMissing.length ? `Missing the ${list(composioMissing)}` : "MCP server URL and API key are set" },

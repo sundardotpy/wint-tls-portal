@@ -3,7 +3,7 @@
 // Lives in the left nav on a laptop and in the phone header on a small screen.
 
 import { useEffect, useRef, useState } from "react";
-import { Bell, KeyRound, LogOut, Settings } from "lucide-react";
+import { Bell, LogOut, Settings } from "lucide-react";
 import { Avatar } from "../ui/Avatar";
 import { cn } from "../ui/cn";
 import { logout } from "@/app/login/actions";
@@ -33,7 +33,6 @@ export function UserMenu({ user, avatarUrl, className }: { user: string; avatarU
           <div className="border-t border-line pt-1">
             <button role="menuitem" className={item} onClick={() => { setOpen(false); openSettings("account"); }}><Settings className="size-[18px] text-ink-2" strokeWidth={1.6} />Settings</button>
             <button role="menuitem" className={item} onClick={() => { setOpen(false); openSettings("prefs"); }}><Bell className="size-[18px] text-ink-2" strokeWidth={1.6} />Notifications</button>
-            <button role="menuitem" className={item} onClick={() => { setOpen(false); openSettings("keys"); }}><KeyRound className="size-[18px] text-ink-2" strokeWidth={1.6} />API keys</button>
             <form action={logout}><button role="menuitem" className={item}><LogOut className="size-[18px] text-ink-2" strokeWidth={1.6} />Logout</button></form>
           </div>
         </div>

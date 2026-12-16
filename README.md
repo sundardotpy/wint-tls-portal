@@ -44,7 +44,6 @@ Copy `.env.example`. Only the first four are needed to run the portal.
 | `SESSION_SECRET` | Signs the login cookie and encrypts saved secrets. Changing it makes saved settings unreadable |
 | `ROSTER_VIEW_KEY` | The key in the public read-only roster link `/view/<key>`. Unset means off |
 | `COMPOSIO_MCP_URL`, `COMPOSIO_API_KEY` | Composio MCP connector (also saved encrypted on Admin > Composio) |
-| `OLLAMA_HOST`, `OLLAMA_MODEL`, `OLLAMA_API_KEY` | AI provider settings and the optional shared key |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | Free-models router for AI write-ups |
 
 ## Repo map

@@ -4,7 +4,7 @@ import { buildStatus, parseTab, tabHref, type StatusInput } from "./status";
 
 const none = { source: "none" as const }, env = { source: "env" as const };
 const base: StatusInput = {
-  settings: { COMPOSIO_MCP_URL: env, COMPOSIO_API_KEY: env, OPENROUTER_API_KEY: none, OLLAMA_API_KEY: none },
+  settings: { COMPOSIO_MCP_URL: env, COMPOSIO_API_KEY: env, OPENCODE_API_KEY: none, OPENROUTER_API_KEY: none },
   db: { name: "neondb", latest: "20261001000042" },
 };
 const by = (tiles: ReturnType<typeof buildStatus>, title: string) => tiles.find((t) => t.title === title)!;

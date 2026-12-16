@@ -27,9 +27,6 @@ export const SETTINGS: SettingDef[] = [
   { key: "OPENCODE_MODEL", label: "OpenCode Go model", group: "AI", secret: false, hint: "Blank: hy4-flash." },
   { key: "OPENROUTER_API_KEY", label: "OpenRouter key", group: "AI", secret: true, hint: "Free-models router for AI write-ups.", check: longKey },
   { key: "OPENROUTER_MODEL", label: "OpenRouter model", group: "AI", secret: false, hint: "Blank: openrouter/free." },
-  { key: "OLLAMA_API_KEY", label: "Ollama key (shared)", group: "AI", secret: true, hint: "Used for anyone who has not saved a key of their own under Settings > API Keys.", check: longKey },
-  { key: "OLLAMA_HOST", label: "Ollama host", group: "AI", secret: false, hint: "Blank: https://ollama.com.", check: url },
-  { key: "OLLAMA_MODEL", label: "Ollama model", group: "AI", secret: false, hint: "Blank: gpt-oss:120b." },
 ];
 
 export const settingDef = (key: string) => SETTINGS.find((s) => s.key === key);

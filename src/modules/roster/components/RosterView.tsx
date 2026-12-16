@@ -2,8 +2,11 @@
 // The editable roster: view switch, filters, search and the override panel.
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, CalendarDays, LayoutGrid, List, Search } from "lucide-react";
+import { AlertTriangle, CalendarDays, LayoutGrid, List, RefreshCw, Search } from "lucide-react";
+import { Button } from "@/core/ui/Button";
 import { NavSegmented, Segmented } from "@/core/ui/Segmented";
+import { Sheet } from "@/core/ui/Sheet";
+import { RosterSync } from "./RosterSync";
 import { Board } from "./Board";
 import { Table } from "./Table";
 import { Week } from "./Week";
@@ -30,6 +33,7 @@ export function RosterView({ date, today, view, user, rows, prevRows, prevDate, 
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<RosterRow | null>(null);
+  const [syncing, setSyncing] = useState(false);
 
   const match = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -67,7 +71,7 @@ export function RosterView({ date, today, view, user, rows, prevRows, prevDate, 
       {rows.length === 0 && view !== "week" ? (
         <div className="rounded-[14px] border border-dashed border-line-strong bg-surface px-6 py-12 text-center">
           <p className="text-base font-semibold">No roster for this day yet</p>
-          <p className="mt-1 text-sm text-ink-3">Try another date.</p>
+          <p className="mt-1 text-sm text-ink-3">Try another date, or sync from the sheet.</p>
         </div>
       ) : (
         <>
@@ -85,6 +89,7 @@ export function RosterView({ date, today, view, user, rows, prevRows, prevDate, 
       <div className="flex flex-wrap items-center gap-2 md:gap-3">
         <NavSegmented label="View" square value={view}
           items={([["board", "Board", LayoutGrid], ["table", "Table", List], ["week", "Week", CalendarDays]] as const).map(([v, l, Icon]) => ({ value: v, label: l, icon: <Icon className="size-4" />, href: href(v) }))} />
+        <Button onClick={() => setSyncing(true)}><RefreshCw className="size-4" />Sync from sheet</Button>
         <Segmented label="Filter the roster" className="order-last md:order-none" items={FILTERS.map((f) => ({ value: f.k, label: f.l }))} value={filter} onChange={(v) => setFilter(v as Filter)} />
         <label className="ml-auto flex min-h-10 w-full items-center gap-2 rounded-[10px] border border-line bg-surface px-3 sm:w-60">
           <Search className="size-4 text-ink-3" />
@@ -110,6 +115,10 @@ export function RosterView({ date, today, view, user, rows, prevRows, prevDate, 
       {view === "week" && <Week rows={shownWeek} monday={monday} today={today} onOpen={setOpen} />}
 
       <OverridePanel row={open} onClose={() => setOpen(null)} />
+      <Sheet open={syncing} onClose={() => setSyncing(false)} title="Sync from sheet">
+        <p className="text-[13px] leading-5 text-ink-2">Reads one week of the Roster CX Team sheet and shows what would change. Nothing is written until you press Write, and rows edited here in the portal are kept.</p>
+        <RosterSync start={date} />
+      </Sheet>
     </div>
   );
 }

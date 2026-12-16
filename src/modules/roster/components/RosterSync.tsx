@@ -2,13 +2,12 @@
 // Preview one week from the roster sheet, then write exactly what was previewed.
 import { useState, useTransition } from "react";
 import { Button } from "@/core/ui/Button";
-import { previewRoster, writeRoster, type RosterPreview } from "../actions";
-import type { Res } from "../actions";
+import { previewRoster, writeRoster, type RosterPreview, type RosterWrite } from "../sheet/actions";
 
-export function RosterSync({ today }: { today: string }) {
-  const [date, setDate] = useState(today);
+export function RosterSync({ start: initial }: { start: string }) {
+  const [date, setDate] = useState(initial);
   const [preview, setPreview] = useState<RosterPreview | null>(null);
-  const [written, setWritten] = useState<Res | null>(null);
+  const [written, setWritten] = useState<RosterWrite | null>(null);
   const [pending, start] = useTransition();
   const ok = preview?.ok ? preview : null;
 

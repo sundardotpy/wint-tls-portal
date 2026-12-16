@@ -6,9 +6,9 @@ import { SETTINGS } from "@/core/config-defs";
 import { cn } from "@/core/ui/cn";
 import { todayIST } from "@/core/dates";
 import { connectedAt } from "@/modules/robylon/connection";
-import { checkDatabase, checkOllama, checkOpenCode, checkOpenRouter, fillTrainingFromRoster, giveEveryoneChatAndCalls, testSlackAlert } from "./actions";
+import { checkDatabase, checkOpenCode, checkOpenRouter, fillTrainingFromRoster, giveEveryoneChatAndCalls, testSlackAlert } from "./actions";
 import { ComposioTester } from "./components/ComposioTester";
-import { RosterSync } from "./components/RosterSync";
+import { RosterSync } from "@/modules/roster/components/RosterSync";
 import { Runs, SettingField } from "./components/AdminUI";
 import type { AdminOverview } from "./queries";
 import { tabHref, type Tile, type Tone } from "./status";
@@ -86,7 +86,7 @@ export function ComposioPanel({ o, robylonError }: { o: Overview; robylonError?:
         <ComposioTester />
       </Card>
       <Card title="Roster from the sheet" blurb="Reads one week of the Roster CX Team tab through Google Sheets on Composio. OpenCode Go (key under AI keys) reads each kind of cell; it gets the tags, colour and team, not names. Nothing is written until you press Write.">
-        <RosterSync today={todayIST()} />
+        <RosterSync start={todayIST()} />
       </Card>
     </Col>
   );
@@ -128,10 +128,6 @@ export function AiPanel({ o }: { o: Overview }) {
       <Card title="OpenRouter" blurb="Free-models router for AI write-ups.">
         <div>{["OPENROUTER_API_KEY", "OPENROUTER_MODEL"].map((k) => field(o, k))}</div>
         <Runs actions={[{ label: "Check the key", run: checkOpenRouter }]} />
-      </Card>
-      <Card title="Ollama" blurb="The shared key is used for anyone who has not saved their own under Settings > API Keys; their own always wins.">
-        <div>{["OLLAMA_API_KEY", "OLLAMA_HOST", "OLLAMA_MODEL"].map((k) => field(o, k))}</div>
-        <Runs actions={[{ label: "Check the shared key", run: checkOllama }]} />
       </Card>
     </Cols>
   );

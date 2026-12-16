@@ -2,14 +2,16 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/core/auth";
 import { pool } from "@/core/db";
-import { runAgent } from "@/modules/rca/agent";
+import { runAgent, type ModelMessage } from "@/modules/rca/agent";
+import { when } from "@/modules/rca/dates";
 import { complete } from "@/modules/rca/llm";
 import { caseKey, identifierHint, parseIdentifiers } from "@/modules/rca/identifiers";
 import { maskText } from "@/modules/rca/mask";
+import { BREAK_POINT_LABEL, CAUSE_LABEL, PATTERN_LABEL } from "@/modules/rca/framework";
 import { SYSTEM_PROMPT } from "@/modules/rca/prompt";
 import { substituteHandles } from "@/modules/rca/sources/handles";
 import { readTools, runSourceTool, type SourceTool } from "@/modules/rca/sources/live";
-import { listEvidence } from "@/modules/rca/queries";
+import { listEvidence, listMessages } from "@/modules/rca/queries";
 import { normaliseTree, validateTree, type TreeNode } from "@/modules/rca/tree";
 import type { Draft } from "@/modules/rca/draft";
 
@@ -34,6 +36,18 @@ async function openSession(sessionId: number | undefined, name: string, title: s
   const r = await pool.query(`insert into rca_sessions (name, title) values ($1, $2) returning id`, [name, title]);
   return (r.rows[0] as { id: number }).id;
 }
+
+/** The chat so far, so a correction in the second message is read against the first answer. */
+const historyOf = async (sessionId: number): Promise<ModelMessage[]> => {
+  const prior = await listMessages(sessionId);
+  return prior
+    .filter((m) => (m.role === "tl" || m.role === "agent") && m.body.trim())
+    .slice(-8)
+    .map((m) => ({
+      role: m.role === "tl" ? ("user" as const) : ("assistant" as const),
+      content: m.body.slice(0, 2_000),
+    }));
+};
 
 /** Writes the draft as the record for this case, so the TL can correct and confirm it. */
 async function saveDraft(sessionId: number, draft: Draft, key: string, tree: TreeNode | null) {
@@ -68,6 +82,7 @@ export async function POST(req: Request) {
     async start(controller) {
       const send = (event: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
       try {
+        const history = await historyOf(rcaSessionId);
         await pool.query(`insert into rca_messages (session_id, role, body) values ($1, 'tl', $2)`, [rcaSessionId, text]);
         send({ type: "tl", body: text });
 
@@ -121,28 +136,61 @@ export async function POST(req: Request) {
             `insert into rca_messages (session_id, role, body, tool_name, tool_status) values ($1,'tool',$2,$3,$4)`,
             [rcaSessionId, (result.text || result.error || "").slice(0, 4_000), result.tool, result.status],
           );
-        });
+        }, history);
 
         if (run.draft) {
           const tree = normaliseTree(run.draft.tree as unknown as TreeNode, run.draft.cause);
           const check = validateTree(tree);
           if (!check.ok) {
+            console.warn("RCA: the tree could not be read:", check.error);
             await pool.query(`insert into rca_messages (session_id, role, body) values ($1,'agent',$2)`, [rcaSessionId, `The tree could not be read: ${check.error}`]);
-            send({ type: "error", message: `The agent drew a tree the module could not read: ${check.error}` });
+            send({ type: "error", message: "The agent drew a tree I could not read. Ask it again, or attach what it missed." });
             send({ type: "done", sessionId: rcaSessionId });
             return;
           }
           const caseId = await saveDraft(rcaSessionId, run.draft, caseKey(text), tree);
-          await pool.query(`insert into rca_messages (session_id, role, body) values ($1,'agent',$2)`, [rcaSessionId, `Drafted the record: ${run.draft.problem}`]);
+          // The agent says what it did and what it found, in its own words, before the record appears.
+          const summary = [
+            `Read ${run.calls.length} source${run.calls.length === 1 ? "" : "s"}. ${run.draft.problem}`,
+            `It broke at ${BREAK_POINT_LABEL[run.draft.breakPoint as keyof typeof BREAK_POINT_LABEL] ?? run.draft.breakPoint}. ${run.draft.breakReason} The cause is ${(CAUSE_LABEL[run.draft.cause as keyof typeof CAUSE_LABEL] ?? run.draft.cause).toLowerCase()}.`,
+            [
+              run.draft.escalationTrigger ? `What made it escalate: ${run.draft.escalationTrigger}` : "",
+              run.draft.patternTags.length
+                ? `It repeats a known pattern: ${run.draft.patternTags.map((p) => PATTERN_LABEL[p as keyof typeof PATTERN_LABEL] ?? p).join(", ")}.`
+                : "",
+              run.draft.confidence === "low" ? "The record does not settle the cause, so I left it open for you." : "",
+            ].filter(Boolean).join(" "),
+          ].filter(Boolean).join("\n\n");
+          const said = maskText(summary).text;
+          await pool.query(`insert into rca_messages (session_id, role, body) values ($1,'agent',$2)`, [rcaSessionId, said]);
+          send({
+            type: "agent",
+            body: said,
+            timeline: run.draft.timeline.map((t) => ({
+              at: when(t.at), source: t.source, ref: t.ref, what: maskText(t.what).text,
+            })),
+            action: {
+              what: maskText(run.draft.action).text,
+              owner: run.draft.actionOwner,
+              due: run.draft.actionDue,
+            },
+          });
           send({ type: "draft", caseId, draft: { ...run.draft, tree } });
         } else {
-          console.warn("RCA: the agent did not write a record:", run.error, run.answer.slice(0, 400));
-          await pool.query(`insert into rca_messages (session_id, role, body) values ($1,'agent',$2)`, [rcaSessionId, run.error ?? "No record."]);
-          send({ type: "error", message: run.error ?? "The agent did not write a record." });
+          const said = run.answer?.trim() ?? "";
+          await pool.query(`insert into rca_messages (session_id, role, body) values ($1,'agent',$2)`, [rcaSessionId, said.slice(0, 4_000)]);
+          if (said && !said.startsWith("{")) {
+            // The agent answered in words rather than writing a record: that is a turn of the chat, not a failure.
+            send({ type: "agent", body: maskText(said.slice(0, 2_000)).text });
+          } else {
+            console.warn("RCA: the agent did not write a record:", run.error, run.answer.slice(0, 400));
+            send({ type: "error", message: "The agent read the sources but did not write a record. Ask it again with the same details." });
+          }
         }
         send({ type: "done", sessionId: rcaSessionId });
       } catch (e) {
-        send({ type: "error", message: e instanceof Error ? e.message : String(e) });
+        console.warn("RCA: the run failed:", e);
+        send({ type: "error", message: `The analysis stopped: ${e instanceof Error ? e.message : String(e)}` });
       } finally {
         controller.close();
       }

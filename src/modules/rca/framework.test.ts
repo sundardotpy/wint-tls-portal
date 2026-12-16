@@ -45,6 +45,11 @@ describe("normaliseStage", () => {
     expect(normaliseStage("internal team to issuer")).toBe("internal_to_issuer");
     expect(normaliseStage("back to customer")).toBe("back_to_customer");
   });
+  it("puts one end of the chain on the list when that is all it says", () => {
+    expect(normaliseStage("issuer")).toBe("issuer");
+    expect(normaliseStage("the bank")).toBe("issuer");
+    expect(normaliseStage("customer")).toBe("customer");
+  });
   it("does not guess when it cannot name the stage", () => {
     expect(normaliseStage("somewhere in the middle")).toBe("unknown");
   });

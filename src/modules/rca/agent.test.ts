@@ -63,10 +63,16 @@ describe("runAgent", () => {
     expect(run.error).toBe("The reply had no JSON in it.");
   });
   it("reports a record that does not fit the schema", async () => {
-    const m = model(JSON.stringify({ ...record, cause: "weather" }));
+    const m = model(JSON.stringify({ ...record, tree: { ...record.tree, label: "" } }));
     const run = await runAgent("…5983", "SYSTEM", m.complete, async () => ok("X"));
     expect(run.draft).toBeNull();
-    expect(run.error).toContain("cause");
+    expect(run.error).toContain("tree");
+  });
+  it("keeps a record whose cause is off the list, as not established", async () => {
+    const m = model(JSON.stringify({ ...record, cause: "weather" }));
+    const run = await runAgent("…5983", "SYSTEM", m.complete, async () => ok("X"));
+    expect(run.draft).not.toBeNull();
+    expect(run.draft?.cause).toBe("not_established");
   });
   it("passes on a model that fails", async () => {
     const run = await runAgent("…5983", "SYSTEM", async () => { throw new Error("no key"); }, async () => ok("X"));

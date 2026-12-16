@@ -1,204 +1,244 @@
 "use client";
-// The RCA chat: type a phone number, a Robylon chat link or a Slack thread link, and watch the agent work.
-import { useState } from "react";
-import Link from "next/link";
+// The conversation: the TL's messages, what the agent did, and the composer.
+import { useEffect, useRef } from "react";
+import { Loader2, Paperclip, Send } from "lucide-react";
 import { Button } from "@/core/ui/Button";
-import { Tag } from "@/core/ui/Tag";
-import { CAUSE_LABEL, HANDOFF_LABEL, OUTCOME_LABEL, PATTERN_LABEL } from "@/modules/rca/framework";
-import { CauseTree, type TreeNode } from "./Tree";
-import { EvidencePanel, type Evidence } from "./Evidence";
+import { SOURCE_LABEL } from "@/modules/rca/framework";
+import { Activity } from "./Activity";
+import type { Evidence, Line } from "./types";
 
-type Draft = {
-  journey: string;
-  problem: string;
-  expected: string;
-  actual: string;
-  breakPoint: string;
-  breakReason: string;
-  cause: string;
-  escalationTrigger: string;
-  action: string;
-  actionOwner: string;
-  actionDue: string | null;
-  outcome: string;
-  confidence: string;
-  confidenceReason: string;
-  patternTags: string[];
-  timeline: { at: string; source: string; ref: string; what: string }[];
-  tree: TreeNode;
-  sources: { source: string; status: string; ref: string; note: string }[];
-};
+const INPUTS = [
+  ["A phone number", "the customer's, to find every chat about them"],
+  ["A Robylon chat link", "that chat, and the case around it"],
+  ["A Slack thread link", "the thread, and the case it belongs to"],
+];
 
-type Line = { role: "tl" | "agent" | "tool"; body: string; tool?: string; status?: string; error?: string };
+type Group = Line | { role: "tools"; rows: Line[] };
 
-const FIELDS = ["problem", "expected", "actual", "breakReason", "escalationTrigger", "action", "actionOwner", "actionDue"] as const;
+/** The tool calls of one run sit together, the way an agent shows its work. */
+function group(lines: Line[]): Group[] {
+  const out: Group[] = [];
+  for (const line of lines) {
+    const last = out[out.length - 1];
+    if (line.role === "tool" && last && last.role === "tools") last.rows.push(line);
+    else if (line.role === "tool") out.push({ role: "tools", rows: [line] });
+    else out.push(line);
+  }
+  return out;
+}
 
-export function Chat() {
-  const [text, setText] = useState("");
-  const [lines, setLines] = useState<Line[]>([]);
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [caseId, setCaseId] = useState<number | null>(null);
-  const [sessionId, setSessionId] = useState<number | null>(null);
-  const [evidence, setEvidence] = useState<Evidence[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+/** One agent turn: what it found, the timeline it read, and what happens next. */
+function AgentTurn({ line }: { line: Line }) {
+  return (
+    <div className="flex gap-3">
+      <span
+        aria-hidden
+        className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-ink text-[11px] font-semibold text-surface"
+      >
+        R
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[13px] font-medium text-ink-2">RCA agent</p>
+        {line.body && (
+          <p className="mt-1 max-w-[62ch] whitespace-pre-line break-words text-[15px] leading-6 text-ink">{line.body}</p>
+        )}
 
-  const send = async () => {
-    const message = text.trim();
-    if (!message || busy) return;
-    setText("");
-    setBusy(true);
-    setError(null);
-    setSaved(false);
-    setLines((l) => [...l, { role: "tl", body: message }]);
+        {line.timeline && line.timeline.length > 0 && (
+          <section className="mt-3 rounded-[14px] border border-line bg-sunken/50 px-3.5 py-3">
+            <h3 className="text-[12px] font-semibold uppercase tracking-wide text-ink-3">Timeline</h3>
+            <ol className="mt-2 space-y-2">
+              {line.timeline.map((t, i) => (
+                <li key={i} className="grid grid-cols-[92px_minmax(0,1fr)] gap-3 text-[14px] leading-5">
+                  <span className="truncate text-[12px] text-ink-3" title={t.at}>{t.at}</span>
+                  <span className="min-w-0">
+                    <span className="break-words text-ink">{t.what}</span>
+                    {t.ref && (
+                      <a
+                        href={t.ref}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="ml-1.5 text-[13px] text-brand-700 underline decoration-brand-700/30 underline-offset-2 transition-colors duration-150 hover:decoration-brand-700"
+                      >
+                        {SOURCE_LABEL[t.source as keyof typeof SOURCE_LABEL] ?? t.source}
+                      </a>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
 
-    try {
-      const res = await fetch("/api/rca/chat", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text: message, sessionId }),
-      });
-      if (!res.ok || !res.body) {
-        const body = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(body?.error ?? `The request failed (${res.status}).`);
-      }
+        {line.action?.what && (
+          <section className="mt-2 rounded-[14px] border border-line bg-sunken/50 px-3.5 py-3">
+            <h3 className="text-[12px] font-semibold uppercase tracking-wide text-ink-3">What happens next</h3>
+            <p className="mt-1 max-w-[62ch] break-words text-[15px] leading-6 text-ink">{line.action.what}</p>
+            {(line.action.owner || line.action.due) && (
+              <p className="mt-1 text-[13px] text-ink-2">
+                {[line.action.owner, line.action.due].filter(Boolean).join(" · ")}
+              </p>
+            )}
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}
 
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const parts = buffer.split("\n\n");
-        buffer = parts.pop() ?? "";
-        for (const part of parts) {
-          const line = part.trim();
-          if (!line.startsWith("data:")) continue;
-          const event = JSON.parse(line.slice(5).trim()) as { type: string; [k: string]: unknown };
-          if (event.type === "tool") {
-            setLines((l) => [...l, { role: "tool", body: String(event.error ?? ""), tool: String(event.tool), status: String(event.status) }]);
-          } else if (event.type === "draft") {
-            setDraft(event.draft as Draft);
-            setCaseId(typeof event.caseId === "number" ? event.caseId : null);
-            setLines((l) => [...l, { role: "agent", body: "Drafted the record. Check it, then save or confirm." }]);
-          } else if (event.type === "done" && typeof event.sessionId === "number") {
-            setSessionId(event.sessionId);
-          } else if (event.type === "error") {
-            setError(String(event.message));
-          }
-        }
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+export function Chat({
+  lines,
+  busy,
+  phase,
+  error,
+  value,
+  onChange,
+  onSend,
+  onOpenEvidence,
+  evidence,
+  onRemoveEvidence,
+  children,
+}: {
+  lines: Line[];
+  busy: boolean;
+  phase: string;
+  error: string | null;
+  value: string;
+  onChange: (value: string) => void;
+  onSend: () => void;
+  onOpenEvidence: () => void;
+  evidence: Evidence[];
+  onRemoveEvidence: (id: number) => void;
+  children?: React.ReactNode;
+}) {
+  const box = useRef<HTMLTextAreaElement>(null);
+  const end = useRef<HTMLDivElement>(null);
 
-  const save = async (action: "save" | "confirm") => {
-    if (!caseId) return;
-    const fields: Record<string, unknown> = {};
-    for (const key of FIELDS) fields[key] = (draft as unknown as Record<string, unknown>)?.[key] ?? "";
-    const res = await fetch("/api/rca/case", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ caseId, action, fields }),
-    });
-    if (!res.ok) {
-      const body = (await res.json().catch(() => null)) as { error?: string } | null;
-      setError(body?.error ?? "The record was not saved.");
-      return;
-    }
-    setSaved(true);
-    if (action === "confirm") setLines((l) => [...l, { role: "agent", body: "Record confirmed." }]);
-  };
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
+  }, [value]);
+
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [lines.length, busy]);
 
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
-      <section className="flex min-h-[420px] flex-col rounded-[18px] border border-line bg-surface p-5">
-        <h2 className="text-sm font-semibold">New analysis</h2>
-        <ul className="mt-3 flex-1 space-y-2 overflow-y-auto">
-          {lines.map((line, i) => (
-            <li key={i} className="text-sm">
-              {line.role === "tl" && <p className="font-semibold">{line.body}</p>}
-              {line.role === "agent" && <p className="text-ink-2">{line.body}</p>}
-              {line.role === "tool" && (
-                <p className="flex items-center gap-2 text-xs text-ink-2">
-                  <span className="font-mono">{line.tool}</span>
-                  <Tag kind={line.status === "ok" ? "edited" : line.status === "empty" ? "neutral" : "leave"}>{line.status}</Tag>
-                  {line.error && <span>{line.error}</span>}
-                </p>
-              )}
-            </li>
-          ))}
-          {busy && <li className="text-sm text-ink-2">Working…</li>}
-        </ul>
-        {error && <p className="mt-2 text-sm text-leave">{error}</p>}
-        <div className="mt-3 flex gap-2">
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }}
-            placeholder="Phone number, Robylon chat link or Slack thread link…"
-            className="min-h-10 flex-1 rounded-[14px] border border-line bg-canvas px-3 text-sm outline-none focus-visible:border-brand-600"
-          />
-          <Button variant="primary" onClick={() => void send()} disabled={busy || !text.trim()}>Send</Button>
-        </div>
-        <EvidencePanel
-          sessionId={sessionId}
-          evidence={evidence}
-          onAttached={(id, item) => { setSessionId(id); setEvidence((e) => [...e, item]); }}
-        />
-      </section>
-
-      <section className="space-y-4">
-        <div className="rounded-[18px] border border-line bg-surface p-5">
-          <h2 className="text-sm font-semibold">Where it broke</h2>
-          {draft ? (
-            <div className="mt-3">
-              <CauseTree node={draft.tree} />
-            </div>
-          ) : (
-            <p className="mt-2 text-sm text-ink-2">The cause tree appears here once the agent has drafted the record.</p>
-          )}
-        </div>
-
-        {draft && (
-          <div className="rounded-[18px] border border-line bg-surface p-5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-semibold">The record</h2>
-              <Tag kind="neutral">{HANDOFF_LABEL[draft.breakPoint as keyof typeof HANDOFF_LABEL] ?? draft.breakPoint}</Tag>
-              <Tag kind="leave">{CAUSE_LABEL[draft.cause as keyof typeof CAUSE_LABEL] ?? draft.cause}</Tag>
-              <Tag kind="neutral">{OUTCOME_LABEL[draft.outcome as keyof typeof OUTCOME_LABEL] ?? draft.outcome}</Tag>
-              {draft.patternTags.map((p) => <Tag key={p} kind="edited">{PATTERN_LABEL[p as keyof typeof PATTERN_LABEL] ?? p}</Tag>)}
-            </div>
-            <div className="mt-3 grid gap-2">
-              {FIELDS.map((key) => (
-                <label key={key} className="grid gap-1 text-[11px] font-semibold uppercase tracking-wide text-ink-2">
-                  {key}
-                  <input
-                    value={String((draft as unknown as Record<string, unknown>)[key] ?? "")}
-                    onChange={(e) => setDraft({ ...draft, [key]: e.target.value } as Draft)}
-                    className="min-h-9 rounded-[10px] border border-line bg-canvas px-2.5 text-sm font-normal normal-case tracking-normal text-ink outline-none focus-visible:border-brand-600"
-                  />
-                </label>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div
+        role="log"
+        aria-live="polite"
+        aria-label="The analysis conversation"
+        className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 md:px-5"
+      >
+        {lines.length === 0 && !busy ? (
+          <div className="mx-auto max-w-[440px] pt-8">
+            <p className="text-[17px] leading-7 text-ink">Ask for the root cause of one case.</p>
+            <p className="mt-2 text-[15px] leading-6 text-ink-2">
+              The agent reads Robylon, Slack and the knowledge base, then drafts the case for you to correct and
+              confirm.
+            </p>
+            <ul className="mt-5 space-y-2">
+              {INPUTS.map(([what, how]) => (
+                <li key={what} className="flex gap-3 text-[14px] leading-5">
+                  <span aria-hidden className="mt-[7px] size-1.5 shrink-0 rounded-full bg-line-strong" />
+                  <span>
+                    <span className="font-medium text-ink">{what}</span>
+                    <span className="text-ink-2"> — {how}</span>
+                  </span>
+                </li>
               ))}
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button onClick={() => void save("save")}>Save record</Button>
-              <Button variant="primary" onClick={() => void save("confirm")}>Confirm record</Button>
-              {caseId && (
-                <Link href={`/rca/${caseId}`} className="self-center text-sm text-brand-700 underline">
-                  Open the saved record
-                </Link>
-              )}
-              {saved && <span className="self-center text-xs text-ink-2">Saved.</span>}
+            </ul>
+          </div>
+        ) : (
+          group(lines).map((g, i) => {
+            if (g.role === "tools") {
+              return (
+                <Activity
+                  key={`tools-${i}`}
+                  calls={g.rows.map((r) => ({ tool: r.tool ?? "", status: r.status ?? "", error: r.error }))}
+                  live={busy}
+                />
+              );
+            }
+            if (g.role === "user") {
+              return (
+                <div key={`user-${i}`} className="flex justify-end">
+                  <p className="max-w-[85%] whitespace-pre-wrap rounded-[18px] rounded-br-[6px] bg-brand-50 px-4 py-2.5 text-[15px] leading-6 text-ink">
+                    {g.body}
+                  </p>
+                </div>
+              );
+            }
+            return <AgentTurn key={`agent-${i}`} line={g} />;
+          })
+        )}
+
+        {busy && (
+          <div className="flex gap-3">
+            <span aria-hidden className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-brand-100">
+              <Loader2 className="size-4 animate-spin text-brand-700" />
+            </span>
+            <div>
+              <p className="text-[13px] font-medium text-ink-2">{phase}</p>
+              <p className="mt-0.5 text-[13px] text-ink-3">The record appears here when it is ready.</p>
             </div>
           </div>
         )}
-      </section>
+
+        {error && (
+          <p role="status" className="rounded-[12px] border border-leave/30 bg-leave-bg/50 px-3 py-2 text-[14px] text-leave">
+            {error}
+          </p>
+        )}
+        <div ref={end} />
+      </div>
+
+      <div className="border-t border-line bg-surface px-4 py-3 md:px-5">
+        {children}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSend();
+          }}
+        >
+          <div className="flex items-end gap-2 rounded-[18px] border border-line bg-canvas p-1.5 transition-colors duration-150 focus-within:border-brand-600">
+            <label className="sr-only" htmlFor="rca-composer">Ask for a root cause analysis</label>
+            <textarea
+              id="rca-composer"
+              ref={box}
+              rows={1}
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  onSend();
+                }
+              }}
+              disabled={busy}
+              placeholder="Phone number or chat link…"
+              className="max-h-[180px] min-h-[44px] flex-1 resize-none bg-transparent px-2.5 py-2.5 text-[15px] leading-6 text-ink outline-none placeholder:text-ink-3 disabled:opacity-60"
+            />
+            <Button type="submit" variant="primary" disabled={busy || !value.trim()} className="h-11 px-3">
+              <span className="sr-only">Send</span>
+              <Send aria-hidden className="size-4" />
+            </Button>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={onOpenEvidence}
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[12px] px-2 text-[13px] text-ink-2 transition-colors duration-150 hover:bg-sunken hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+            >
+              <Paperclip aria-hidden className="size-4" />
+              Attach evidence
+            </button>
+            <p className="truncate text-[13px] text-ink-3">Enter to send</p>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }

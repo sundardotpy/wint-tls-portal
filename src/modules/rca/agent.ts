@@ -25,8 +25,14 @@ export async function runAgent(
   runTool: (call: ToolCall) => Promise<ToolResult>,
   maxRounds = 8,
   onCall?: (result: ToolResult) => void,
+  history: ModelMessage[] = [],
 ): Promise<AgentRun> {
-  const messages: ModelMessage[] = [{ role: "system", content: system }, { role: "user", content: input }];
+  // The earlier turns of the same chat, so a correction in the second message is read against the first answer.
+  const messages: ModelMessage[] = [
+    { role: "system", content: system },
+    ...history,
+    { role: "user", content: input },
+  ];
   const calls: ToolResult[] = [];
   let answer = "";
 

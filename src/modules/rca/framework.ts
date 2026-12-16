@@ -31,6 +31,10 @@ export type Cause = (typeof CAUSES)[number];
 /** The break point of a case: one of the five handoffs, or not established. */
 export const BREAK_POINTS = [...HANDOFFS, "not_established"] as const;
 export type BreakPoint = (typeof BREAK_POINTS)[number];
+export const BREAK_POINT_LABEL: Record<BreakPoint, string> = {
+  ...HANDOFF_LABEL,
+  not_established: "Not established",
+};
 
 export const CAUSE_LABEL: Record<Cause, string> = {
   knowledge_base: "Knowledge base",
@@ -87,6 +91,17 @@ export const OUTCOME_LABEL: Record<Outcome, string> = {
   unknown: "Unknown",
 };
 
+/** Where a timeline line came from. */
+export const TIMELINE_SOURCES = ["robylon", "slack", "kb", "tl", "system"] as const;
+export type TimelineSource = (typeof TIMELINE_SOURCES)[number];
+export const SOURCE_LABEL: Record<TimelineSource, string> = {
+  robylon: "Robylon",
+  slack: "Slack",
+  kb: "Knowledge base",
+  tl: "you",
+  system: "portal",
+};
+
 export const TREE_STATES = ["ok", "late", "wrong", "no_owner", "not_happened", "unknown"] as const;
 export type TreeState = (typeof TREE_STATES)[number];
 export const TREE_STATE_LABEL: Record<TreeState, string> = {
@@ -112,13 +127,17 @@ export function normaliseStage(value: string): TreeStage {
   const key = value.toLowerCase().replace(/[^a-z]+/g, "_");
   if (STAGE_SET.has(key)) return key as TreeStage;
   const has = (...words: string[]) => words.some((w) => key.includes(w));
-  if (has("customer") && has("bot")) return "customer_to_bot";
-  if (has("bot") && has("agent", "human", "handover")) return "bot_to_agent";
-  if (has("customer") && has("agent", "human", "handover")) return "bot_to_agent";
-  if (has("agent") && has("internal", "ops", "team", "investor")) return "agent_to_internal_team";
-  if (has("internal", "ops", "team") && has("issuer", "bank", "nse", "nsdl", "partner")) return "internal_to_issuer";
-  if (has("issuer", "bank", "nse", "nsdl") && has("internal", "ops", "team")) return "internal_to_issuer";
+  if (has("customer", "client", "user") && has("bot", "ai", "chatbot")) return "customer_to_bot";
+  if (has("bot", "ai", "chatbot") && has("agent", "human", "handover", "advisor")) return "bot_to_agent";
+  if (has("customer", "client", "user") && has("agent", "human", "handover", "advisor")) return "bot_to_agent";
+  if (has("agent", "human", "advisor") && has("internal", "ops", "team", "support", "backoffice")) return "agent_to_internal_team";
+  if (has("internal", "ops", "team", "support", "backoffice") && has("issuer", "bank", "nse", "nsdl", "partner")) return "internal_to_issuer";
+  if (has("issuer", "bank", "nse", "nsdl") && has("internal", "ops", "team", "support", "backoffice")) return "internal_to_issuer";
   if (has("back", "final", "reply", "response", "closure", "closed", "customer")) return "back_to_customer";
+  // One end of the chain on its own is still a place in it.
+  if (has("issuer", "bank", "nse", "nsdl")) return "issuer";
+  if (has("customer", "client", "user")) return "customer";
+  if (has("bot", "ai", "chatbot")) return "customer_to_bot";
   return "unknown";
 }
 

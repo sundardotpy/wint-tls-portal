@@ -44,18 +44,37 @@ describe("parseDraft", () => {
     const parsed = parseDraft("{ journey: }");
     expect(parsed.ok === false && parsed.error).toBe("The reply was not valid JSON.");
   });
-  it("names the field that is wrong", () => {
+  it("keeps the record when one word is off the list", () => {
     const parsed = parseDraft(JSON.stringify({ ...good, journey: "vending" }));
-    expect(parsed.ok).toBe(false);
-    expect(parsed.ok === false && parsed.error).toContain("journey");
+    expect(parsed.ok).toBe(true);
+    expect(parsed.ok && parsed.draft.journey).toBe("other");
   });
-  it("will not take a cause that is not on the list", () => {
+  it("takes a cause that is not on the list as not established", () => {
     const parsed = parseDraft(JSON.stringify({ ...good, cause: "weather" }));
-    expect(parsed.ok === false && parsed.error).toContain("cause");
+    expect(parsed.ok).toBe(true);
+    expect(parsed.ok && parsed.draft.cause).toBe("not_established");
   });
-  it("will not take a break point that is not on the list", () => {
+  it("takes a break point that is not on the list as not established", () => {
     const parsed = parseDraft(JSON.stringify({ ...good, breakPoint: "middle" }));
-    expect(parsed.ok === false && parsed.error).toContain("breakPoint");
+    expect(parsed.ok).toBe(true);
+    expect(parsed.ok && parsed.draft.breakPoint).toBe("not_established");
+  });
+  it("drops a cause on a tree node that is not on the list", () => {
+    const tree = { ...good.tree, children: [{ id: "n2", stage: "bot_to_agent", label: "Bot answered.", state: "wrong", cause: "bot_failure" }] };
+    const parsed = parseDraft(JSON.stringify({ ...good, tree }));
+    expect(parsed.ok).toBe(true);
+    expect(parsed.ok && parsed.draft.tree.children?.[0].cause).toBeUndefined();
+  });
+  it("drops a pattern tag that is not on the list", () => {
+    const parsed = parseDraft(JSON.stringify({ ...good, patternTags: ["P3", "P9"] }));
+    expect(parsed.ok).toBe(true);
+    expect(parsed.ok && parsed.draft.patternTags).toEqual(["P3"]);
+  });
+  it("takes a timeline source that is not on the list as system", () => {
+    const timeline = [{ at: "2026-12-15 13:50", source: "email", ref: "", what: "A mail." }];
+    const parsed = parseDraft(JSON.stringify({ ...good, timeline }));
+    expect(parsed.ok).toBe(true);
+    expect(parsed.ok && parsed.draft.timeline[0].source).toBe("system");
   });
   it("will not take a tree node with no label", () => {
     const parsed = parseDraft(JSON.stringify({ ...good, tree: { id: "n1", stage: "customer_to_bot", label: "", state: "ok" } }));

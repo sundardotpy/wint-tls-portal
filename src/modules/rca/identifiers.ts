@@ -54,7 +54,10 @@ export function parseIdentifiers(text: string, start = 0): Identifiers {
 /** A safe one-line summary of what the TL typed, for the chat header and the saved record. */
 export function caseKey(text: string): string {
   const { ids } = parseIdentifiers(text);
-  return ids.map((i) => i.label).join(" · ");
+  if (ids.length) return ids.map((i) => i.label).join(" · ");
+  // Nothing that reads as an identifier: a bare reference number is still a better title than nothing.
+  const bare = text.match(/\b\d{5,8}\b/);
+  return bare ? `#${bare[0]}` : "";
 }
 
 /**

@@ -310,6 +310,15 @@ Each executed tool becomes a `role = 'tool'` row in `rca_messages` with its stat
 browser as it happens. If the model proposes a refused tool, the refusal is shown in the chat and the model is told
 it cannot do that.
 
+The loop carries the **earlier turns of the same session** back to the model (the last eight TL and agent turns),
+so the second message in a chat is read against the first answer.
+
+**One bad word must not lose an analysis.** The draft schema degrades instead of rejecting: a journey that is not
+on the list becomes `other`, a cause or break point that is not on the list becomes `not_established`, a pattern
+tag that is not on the list is dropped, a cause on a tree node that is not on the list is dropped (the record's
+own cause is then placed on the break node), and a date that is not a date is no date. Only a tree node with no
+label, or no tree at all, fails the record — and then the TL is told in words, never with a parser message.
+
 ---
 
 ## 6. Masking and safety
@@ -373,6 +382,9 @@ type RcaDraft = {
 };
 ```
 
+`at` is the source's own timestamp (`2026-12-15T08:18:32Z`) or `"not established"` when the source gave no
+time. The server reads the stamp out of it — trailing words such as "approx" are ignored — and shows it in IST.
+
 `TreeNode`:
 
 ```ts
@@ -392,6 +404,10 @@ The tree is validated in `tree.ts` before it is stored: there is one root, every
 state and a label, ids are unique, and exactly one node — the break point — may carry a cause (`not_established`
 counts as one).
 
+The prompt lists the stage values and says the tree is the chain of handoffs the case touched, with the break on
+one node and the cause on that node only. Without that the agent invents stage names and every node reads
+"unknown".
+
 ### 7.3 Rules the prompt carries (and the tests check)
 
 - Every finding cites a source link or a ticket id. No source, no finding.
@@ -409,31 +425,43 @@ counts as one).
 
 **`/rca` — the analysis screen** (desktop-first, two halves):
 
-- **Left half: the chat.** Message list (TL turns, agent turns, tool rows). The tool row shows the source, its
-  status (`ok` / `empty` / `error`) and the link — this is the "sources opened" panel, inline. A single composer; the
-  placeholder is "Phone number, Robylon chat link or Slack thread link…". Enter sends.
-- **Right half: the analysis**, two stacked panels:
-  - **Cause + break-point tree** — the five handoff stages as a vertical chain, the break stage highlighted, the
-    cause chip attached to it, branches drawn sideways for the escalation path. Server-rendered SVG or plain
-    absolutely-positioned divs: **no new dependency** (no react-flow, no d3). Each node shows its state
-    (`ok` / `late` / `wrong` / `no_owner` / `unknown`) and links to its source.
-  - **Sources** — the same list as the tool rows, grouped by source, with the ones that came back empty called out.
-- **Below the chat: the record editor.** The drafted fields as editable controls, then **Save draft** and
-  **Confirm record**. Confirming writes `confirmed_by` / `confirmed_at` and freezes the draft for editing.
+- **Left half: the chat.** The TL's turns, the agent's turns, and the tool rows grouped into one "read the
+  sources" panel that shows how many sources were read, how many came back empty and how many failed; expanding
+  it lists each source and what it did there (Robylon · searched chats, Slack · read a thread, …). A single
+  composer; the placeholder is "Phone number or chat link…". Enter sends, Shift+Enter breaks the line.
+  - **The agent's turn carries the answer**, in three parts: the prose (what it read, where it broke, the cause,
+    what made it escalate, whether it repeats a known pattern), the **dated timeline** with a link to each
+    source, and **what happens next** (the action, its owner and its date). The timeline and the action are
+    part of the message, not a tab.
+  - The chat **remembers**: the last turns of the session go back to the model, so a correction
+    ("no, it broke at the issuer") is read against the first answer.
+  - When the agent answers in words instead of writing a record, that answer is shown as a turn and the composer
+    stays open. A raw parser or zod message never reaches the TL; the detail goes to the server log.
+- **Right half: the analysis**, three stacked panels:
+  - **Where it broke** — the journey, cause and outcome as chips, the break point in a sentence, the **cause +
+    break-point tree** (the handoffs as a chain, the break marked in red with the cause attached, each node
+    showing its state and linking to its source) and the recurring pattern when there is one. A stage the agent
+    could not name shows the team that held it rather than the word "unknown".
+  - **The record** — the drafted fields as editable controls (problem, expected, actual, break point, cause,
+    why it broke, what made it escalate, the action, owner, due date, outcome, confidence), then **Save the
+    record** and **Confirm the record**. Confirming writes `confirmed_by` / `confirmed_at`.
+  - **Sources** — what was read, what came back empty and what failed.
 
-**`/rca/[id]` — a saved record.** The tree, the timeline, the fields, the source links, the tools that ran and the
-TL's attached evidence. This is what the v2 pattern views will read.
+**`/rca/[id]` — a saved record.** The tree, the timeline, the fields, the source links, the tools that ran and
+the TL's attached evidence. This is what the v2 pattern views will read.
 
 **Evidence the TL attaches.** A note, a pasted Finder export, an email, a call summary or a screenshot link, added
 from the chat panel — the channels the connectors cannot reach. It is stored masked (last four of a phone or
 account number, never a token), it shows on the saved record, and the agent reads it on the next run for that
 session.
 
-**Saved records list** on `/rca` (a `Segmented` tab: "New analysis" / "Saved RCAs"), filterable by journey, cause,
-break point and pattern tag — the first thin slice of the v2 pattern view.
+**Saved records list** under the workspace on `/rca`: every record with its journey, cause and whether it is
+confirmed. The filterable pattern view is v2.
 
 Style: the portal's warm paper palette, `display` serif for headings, `Tag` chips for causes and patterns, 14/18/24
-radii, light and dark both working. Every component sits in `src/modules/rca/components/`.
+radii, light and dark both working. Every component sits in `src/modules/rca/components/`. The grid is
+`minmax(0,1fr)` on both tracks and every panel is `min-w-0`, so a long source note or a long identifier can never
+push the page sideways.
 
 ---
 

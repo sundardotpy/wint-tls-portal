@@ -2,8 +2,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/core/auth";
-import { CAUSE_LABEL, HANDOFF_LABEL, JOURNEY_LABEL, OUTCOME_LABEL, PATTERN_LABEL, TREE_STATE_LABEL } from "@/modules/rca/framework";
-import { CauseTree, type TreeNode } from "@/modules/rca/components/Tree";
+import { BREAK_POINT_LABEL, CAUSE_LABEL, JOURNEY_LABEL, OUTCOME_LABEL, PATTERN_LABEL, TREE_STATE_LABEL } from "@/modules/rca/framework";
+import { when } from "@/modules/rca/dates";
+import { CauseTree } from "@/modules/rca/components/Tree";
+import type { TreeNode } from "@/modules/rca/components/types";
 import { getCaseDetail, listEvidence, listMessages } from "@/modules/rca/queries";
 import { Tag } from "@/core/ui/Tag";
 
@@ -25,10 +27,12 @@ export default async function RcaRecordPage({ params }: { params: Promise<{ id: 
     <div className="px-5 pb-10 md:px-8">
       <header className="pb-5 pt-4 md:pt-5">
         <Link href="/rca" className="text-xs text-ink-2 underline">← All analyses</Link>
-        <h1 className="display mt-2 text-[40px] md:text-[38px]">{record.caseKey || "Untitled case"}</h1>
+        <h1 className="display mt-2 text-[40px] md:text-[38px]">
+          {record.caseKey || record.problem?.slice(0, 60) || "Untitled case"}
+        </h1>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Tag kind="neutral">{JOURNEY_LABEL[record.journey as keyof typeof JOURNEY_LABEL] ?? record.journey ?? "Unknown journey"}</Tag>
-          <Tag kind="neutral">{HANDOFF_LABEL[record.breakPoint as keyof typeof HANDOFF_LABEL] ?? record.breakPoint ?? "No break point"}</Tag>
+          <Tag kind="neutral">{BREAK_POINT_LABEL[record.breakPoint as keyof typeof BREAK_POINT_LABEL] ?? record.breakPoint ?? "No break point"}</Tag>
           <Tag kind="leave">{CAUSE_LABEL[record.cause as keyof typeof CAUSE_LABEL] ?? record.cause ?? "Not established"}</Tag>
           <Tag kind="neutral">{OUTCOME_LABEL[record.outcome as keyof typeof OUTCOME_LABEL] ?? record.outcome ?? "Unknown"}</Tag>
           {record.patternTags.map((p) => <Tag key={p} kind="edited">{PATTERN_LABEL[p as keyof typeof PATTERN_LABEL] ?? p}</Tag>)}
@@ -75,7 +79,7 @@ export default async function RcaRecordPage({ params }: { params: Promise<{ id: 
           <ol className="mt-3 space-y-2">
             {timeline.map((t, i) => (
               <li key={i} className="grid grid-cols-[150px_minmax(0,1fr)] gap-2 text-sm">
-                <span className="text-xs text-ink-2">{t.at}</span>
+                <span className="text-xs text-ink-2">{when(t.at)}</span>
                 <span>
                   {t.what}
                   {t.ref && <a href={t.ref} target="_blank" rel="noreferrer" className="ml-2 text-xs text-brand-700 underline">{t.source}</a>}

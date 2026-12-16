@@ -15,6 +15,12 @@ import { hmm, REQUIRED_MINUTES, verdict, type ToggleRow } from "../toggle";
 
 const TAKEN_HINT = "Chats handed over from the bot today that are with this agent, open or closed";
 
+/** A chat number that opens the chat in Robylon, in a new tab. */
+const ChatLink = ({ id }: { id: number }) => (
+  <a href={`https://app.robylon.ai/unified-inbox/share/${id}`} target="_blank" rel="noopener noreferrer" title="Open in Robylon"
+    className="rounded tabular-nums text-brand-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-brand-600">#{id}</a>
+);
+
 const wait = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`);
 
 const STATUS: Record<string, { label: string; kind: TagKind; dot: string }> = {
@@ -116,7 +122,7 @@ function AgentDetail({ a, t, n, chats, roster, now }: {
             {[...chats].sort((x, y) => Number(waiting(y)) - Number(waiting(x)) || quiet(y) - quiet(x)).map((c) => (
               <li key={c.short_id} className="border-b border-line py-2.5 text-[13px] last:border-0">
                 <span className="flex items-center gap-2">
-                  <span className="tabular-nums text-ink-2">#{c.short_id}</span>
+                  {c.short_id !== undefined && <ChatLink id={c.short_id} />}
                   <Tag kind={waiting(c) ? "warn" : "neutral"}>{waiting(c) ? "Waiting on agent" : "Open"}</Tag>
                   <span className="ml-auto whitespace-nowrap tabular-nums text-ink-3">quiet {wait(quiet(c))}</span>
                 </span>
@@ -201,7 +207,7 @@ export async function OverdueChats({ photos }: { photos: Photos }) {
     <div className="flex flex-col gap-2">
       <DataTable noun="chats" empty="No chat has been quiet that long." filters={["Customer waiting", "We replied last"]}
         columns={[
-          { label: "Chat", hint: "Search this number in the Robylon inbox" }, { label: "Agent" },
+          { label: "Chat", hint: "Opens the chat in Robylon" }, { label: "Agent" },
           { label: "Last message", hint: "Where we replied last, follow up or close" },
           { label: "Quiet for", hint: `${OVERDUE_MINUTES} minutes or more. Chats on Hold or a dependency are left out`, right: true },
         ]}
@@ -210,7 +216,7 @@ export async function OverdueChats({ photos }: { photos: Photos }) {
           return {
             id: c.shortId, search: `${c.shortId} ${c.agent}`, filter: label,
             cells: [
-              { sort: c.shortId, view: <span className="tabular-nums text-ink-2">#{c.shortId}</span> },
+              { sort: c.shortId, view: <ChatLink id={c.shortId} /> },
               { sort: c.agent, view: <Person name={c.agent} photos={photos} /> },
               { sort: label, view: <Tag kind={kind}>{label}</Tag> },
               { sort: c.minutes, view: wait(c.minutes) },

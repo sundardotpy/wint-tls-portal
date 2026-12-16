@@ -1,0 +1,130 @@
+// POST /api/rca/chat: runs one root cause analysis and streams what the agent does. Body: { sessionId?: number, text: string }.
+import { NextResponse } from "next/server";
+import { getSession } from "@/core/auth";
+import { pool } from "@/core/db";
+import { runAgent } from "@/modules/rca/agent";
+import { complete } from "@/modules/rca/llm";
+import { caseKey, parseIdentifiers } from "@/modules/rca/identifiers";
+import { maskText } from "@/modules/rca/mask";
+import { SYSTEM_PROMPT } from "@/modules/rca/prompt";
+import { substituteHandles } from "@/modules/rca/sources/handles";
+import { readTools, runSourceTool, type SourceTool } from "@/modules/rca/sources/live";
+import { listEvidence } from "@/modules/rca/queries";
+import type { Draft } from "@/modules/rca/draft";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 300;
+
+/** The tool list the model is given: the name, one line of what it does, and what it needs. */
+function toolList(tools: SourceTool[]) {
+  return tools.map((t) => {
+    const required = (t.schema as { required?: string[] } | undefined)?.required;
+    return `- ${t.name}: ${t.description.split("\n")[0].slice(0, 300)}${required?.length ? ` (needs: ${required.join(", ")})` : ""}`;
+  }).join("\n");
+}
+
+/** The chat session this analysis belongs to: the one it was sent from, or a new one. */
+async function openSession(sessionId: number | undefined, name: string, title: string): Promise<number> {
+  if (sessionId) {
+    const r = await pool.query(`select id from rca_sessions where id = $1 and name = $2`, [sessionId, name]);
+    if (r.rowCount) return sessionId;
+  }
+  const r = await pool.query(`insert into rca_sessions (name, title) values ($1, $2) returning id`, [name, title]);
+  return (r.rows[0] as { id: number }).id;
+}
+
+/** Writes the draft as the record for this case, so the TL can correct and confirm it. */
+async function saveDraft(sessionId: number, draft: Draft, key: string) {
+  const r = await pool.query(
+    `insert into rca_cases (session_id, case_key, journey, problem, expected, actual, break_point, break_reason, cause,
+        escalation_trigger, action, action_owner, action_due, outcome, confidence, confidence_reason, pattern_tags,
+        timeline, tree, sources)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) returning id`,
+    [sessionId, key, draft.journey, draft.problem, draft.expected, draft.actual, draft.breakPoint, draft.breakReason,
+      draft.cause, draft.escalationTrigger, draft.action, draft.actionOwner, draft.actionDue ?? null, draft.outcome,
+      draft.confidence, draft.confidenceReason, draft.patternTags,
+      JSON.stringify(draft.timeline), JSON.stringify(draft.tree), JSON.stringify(draft.sources)],
+  );
+  await pool.query(`update rca_sessions set status = 'draft', updated_at = now() where id = $1`, [sessionId]);
+  return (r.rows[0] as { id: number }).id;
+}
+
+export async function POST(req: Request) {
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: "Sign in to the portal first." }, { status: 401 });
+
+  let body: { sessionId?: number; text?: string };
+  try { body = await req.json(); } catch { return NextResponse.json({ error: "Body is not valid JSON." }, { status: 400 }); }
+  const text = String(body.text ?? "").trim().slice(0, 2_000);
+  if (!text) return NextResponse.json({ error: "Type a phone number, a Robylon chat link or a Slack thread link." }, { status: 400 });
+
+  const identifiers = parseIdentifiers(text);
+  const rcaSessionId = await openSession(body.sessionId, session.name, caseKey(text));
+
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = (event: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+      try {
+        await pool.query(`insert into rca_messages (session_id, role, body) values ($1, 'tl', $2)`, [rcaSessionId, text]);
+        send({ type: "tl", body: text });
+
+        const { tools, sessionId } = await readTools();
+        if (!tools.length) {
+          send({ type: "error", message: "No read tools are available. Check the Composio connection on Admin." });
+          controller.close();
+          return;
+        }
+
+        const system = `${SYSTEM_PROMPT}\n\nTools you can call:\n${toolList(tools)}`;
+        const evidence = await listEvidence(rcaSessionId);
+        const evidenceText = evidence
+          .map((e) => `[${e.kind}] ${e.title}${e.ref ? ` ${e.ref}` : ""}\n${e.body}`)
+          .join("\n\n");
+        const input = [
+          text,
+          "",
+          `Identifiers: ${identifiers.ids.map((i) => `${i.handle} = ${i.kind}`).join(", ") || "none"}. Put the handle in the tool argument, not the value.`,
+          evidenceText ? `\n\nEvidence the TL attached (it is already masked):\n${evidenceText}` : "",
+        ].join("\n");
+
+        const run = await runAgent(input, system, complete, async (call) => {
+          const tool = tools.find((t) => t.name === call.tool);
+          if (!tool) return { tool: call.tool, status: "error" as const, text: "", error: "That tool is not available." };
+          try {
+            const raw = await runSourceTool(tool, substituteHandles(call.args, identifiers.values), sessionId);
+            const masked = maskText(raw);
+            return { tool: call.tool, status: masked.text.trim() ? ("ok" as const) : ("empty" as const), text: masked.text };
+          } catch (e) {
+            return { tool: call.tool, status: "error" as const, text: "", error: e instanceof Error ? e.message : String(e) };
+          }
+        }, 6, (result) => {
+          send({ type: "tool", tool: result.tool, status: result.status, error: result.error ?? null });
+          void pool.query(
+            `insert into rca_messages (session_id, role, body, tool_name, tool_status) values ($1,'tool',$2,$3,$4)`,
+            [rcaSessionId, (result.text || result.error || "").slice(0, 4_000), result.tool, result.status],
+          );
+        });
+
+        if (run.draft) {
+          const caseId = await saveDraft(rcaSessionId, run.draft, caseKey(text));
+          await pool.query(`insert into rca_messages (session_id, role, body) values ($1,'agent',$2)`, [rcaSessionId, `Drafted the record: ${run.draft.problem}`]);
+          send({ type: "draft", caseId, draft: run.draft });
+        } else {
+          await pool.query(`insert into rca_messages (session_id, role, body) values ($1,'agent',$2)`, [rcaSessionId, run.error ?? "No record."]);
+          send({ type: "error", message: run.error ?? "The agent did not write a record." });
+        }
+        send({ type: "done", sessionId: rcaSessionId });
+      } catch (e) {
+        send({ type: "error", message: e instanceof Error ? e.message : String(e) });
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive", "x-accel-buffering": "no" },
+  });
+}

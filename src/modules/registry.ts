@@ -34,6 +34,7 @@ export const MODULES: PortalModule[] = [
   { key: "one-on-ones", label: "Team 1:1s", href: "/one-on-ones", icon: "chat", enabled: false, group: "operations" },
   { key: "work-distribution", label: "Workload", href: "/work-distribution", icon: "chart", enabled: true, group: "insights" },
   { key: "analytics", label: "Analytics", href: "/analytics", icon: "pulse", enabled: true, group: "insights", badge: "New" },
+  { key: "rca", label: "RCA", href: "/rca", icon: "chat", enabled: true, group: "insights", badge: "New", desktopOnly: true },
   { key: "sql-repo", label: "SQL Repo", href: "/sql", icon: "database", enabled: true, group: "tooling", desktopOnly: true },
   { key: "actions", label: "Actions", href: "/actions", icon: "code", enabled: true, group: "tooling", desktopOnly: true },
   { key: "tools", label: "Tools", href: "/tools", icon: "link", enabled: true, group: "tooling" },

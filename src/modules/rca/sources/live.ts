@@ -1,7 +1,8 @@
-// The live sources: Robylon, Slack and the CX QA Ops knowledge base, all through the portal's Composio connection. Everything here only reads.
+// Live Composio MCP client for Slack & CX QA Ops (and Robylon fallback).
+// Uses a single shared MCP session per request, 15m schema cache, remote_file_info jq extraction, and strict Layer-3 read-only gates.
 import "server-only";
 import { openComposioLive } from "@/modules/composio/live";
-import { isWriteTool, sanitizeArgs } from "./index";
+import { checkReadOnlyGate, sanitizeArgs } from "./index";
 
 export type SourceTool = { name: string; description: string; schema?: unknown };
 
@@ -13,56 +14,107 @@ type SearchPayload = {
   };
 };
 
+type ExecutedPayload = {
+  successful?: boolean;
+  error?: string | null;
+  data?: {
+    results?: { response?: { successful?: boolean; error?: string | null; data?: unknown } }[];
+    remote_file_info?: { file_path?: string };
+  };
+};
+
 const SEARCH_QUERIES = [
   { use_case: "read a customer's Robylon conversations and one conversation in full", known_fields: "" },
   { use_case: "search Slack messages for a customer's mobile number and read a thread with its replies", known_fields: "channel_name: cx-escalation" },
-  { use_case: "search the CX QA Ops knowledge base for the expected answer to a customer issue", known_fields: "" },
+  { use_case: "search the CX QA Ops knowledge base for the expected answer, gap topics, and open agent issues", known_fields: "" },
 ];
 
-/** The read tools the model may plan with, found through Composio. Write tools are left out. */
-export async function readTools(): Promise<{ tools: SourceTool[]; sessionId: string }> {
-  const composio = await openComposioLive();
-  const text = await composio.callTool("COMPOSIO_SEARCH_TOOLS", { queries: SEARCH_QUERIES, session: { generate_id: true } });
+const SCHEMA_TTL_MS = 15 * 60_000;
+let cachedDiscovery: { expiresAt: number; tools: SourceTool[]; sessionId: string } | null = null;
 
-  let payload: SearchPayload = {};
-  try { payload = JSON.parse(text) as SearchPayload; } catch { throw new Error("Composio returned a tool list that was not JSON."); }
+export type ComposioRunner = {
+  tools: SourceTool[];
+  callSlug: (slug: string, args: Record<string, unknown>) => Promise<string>;
+};
 
-  const slugs = new Set<string>();
-  for (const result of payload.data?.results ?? []) {
-    for (const slug of [...(result.primary_tool_slugs ?? []), ...(result.related_tool_slugs ?? [])]) {
-      if (typeof slug === "string") slugs.add(slug);
+/**
+ * Opens one Composio MCP connection for the current request, reusing cached tool schemas (15m TTL)
+ * and enforcing the Layer-3 read-only safe gate on every call.
+ */
+export async function createComposioRunner(): Promise<ComposioRunner> {
+  const mcp = await openComposioLive();
+
+  if (!cachedDiscovery || cachedDiscovery.expiresAt < Date.now()) {
+    const text = await mcp.callTool("COMPOSIO_SEARCH_TOOLS", { queries: SEARCH_QUERIES, session: { generate_id: true } });
+    let payload: SearchPayload = {};
+    try { payload = JSON.parse(text) as SearchPayload; } catch { throw new Error("Composio returned a tool list that was not JSON."); }
+
+    const slugs = new Set<string>();
+    for (const result of payload.data?.results ?? []) {
+      for (const slug of [...(result.primary_tool_slugs ?? []), ...(result.related_tool_slugs ?? [])]) {
+        if (typeof slug === "string") slugs.add(slug);
+      }
     }
+    const schemas = payload.data?.tool_schemas ?? {};
+    const tools: SourceTool[] = [...slugs]
+      .filter((slug) => !slug.startsWith("COMPOSIO_") && checkReadOnlyGate(slug) === null)
+      .map((slug) => ({ name: slug, description: schemas[slug]?.description ?? "", schema: schemas[slug]?.input_schema }));
+
+    cachedDiscovery = {
+      expiresAt: Date.now() + SCHEMA_TTL_MS,
+      tools,
+      sessionId: payload.data?.session?.id ?? "",
+    };
   }
-  const schemas = payload.data?.tool_schemas ?? {};
-  const tools: SourceTool[] = [...slugs]
-    .filter((slug) => !slug.startsWith("COMPOSIO_") && !isWriteTool(slug))
-    .map((slug) => ({ name: slug, description: schemas[slug]?.description ?? "", schema: schemas[slug]?.input_schema }));
 
-  return { tools, sessionId: payload.data?.session?.id ?? "" };
+  const sessionId = cachedDiscovery.sessionId;
+
+  const callSlug = async (slug: string, args: Record<string, unknown>): Promise<string> => {
+    const refusal = checkReadOnlyGate(slug);
+    if (refusal) throw new Error(refusal);
+
+    const text = await mcp.callTool("COMPOSIO_MULTI_EXECUTE_TOOL", {
+      tools: [{ tool_slug: slug, arguments: sanitizeArgs(args) }],
+      thought: "Reading a source for a root cause analysis.",
+      current_step: "READING_SOURCES",
+      current_step_metric: "1/1 tool call",
+      sync_response_to_workbench: false,
+      ...(sessionId ? { session_id: sessionId } : {}),
+    });
+
+    return extractPayload(text, async (remotePath) => {
+      if (!/^\/mnt\/files\/[\w./-]+$/.test(remotePath)) {
+        throw new Error("Composio saved the reply to an unexpected path.");
+      }
+      const bashOut = await mcp.callTool("COMPOSIO_REMOTE_BASH_TOOL", {
+        command: `jq -c '.results[0].response.data' ${remotePath}`,
+      });
+      const parsed = JSON.parse(bashOut) as { data?: { stdout?: string } };
+      return parsed.data?.stdout ?? "";
+    });
+  };
+
+  return { tools: cachedDiscovery.tools, callSlug };
 }
 
-/** Runs one read tool and returns its text. The caller masks it before it goes any further. */
-export async function runSourceTool(tool: SourceTool, args: Record<string, unknown>, sessionId: string): Promise<string> {
-  const composio = await openComposioLive();
-  const text = await composio.callTool("COMPOSIO_MULTI_EXECUTE_TOOL", {
-    tools: [{ tool_slug: tool.name, arguments: sanitizeArgs(args) }],
-    thought: "Reading a source for a root cause analysis.",
-    current_step: "READING_SOURCES",
-    current_step_metric: "1/1 tool call",
-    sync_response_to_workbench: false,
-    session_id: sessionId,
-  });
-  return readResult(text);
-}
+/** Extracts the answer from a Composio result, fetching `remote_file_info` if present. */
+export async function extractPayload(
+  text: string,
+  readRemoteFile?: (filePath: string) => Promise<string>,
+): Promise<string> {
+  let payload: ExecutedPayload;
+  try { payload = JSON.parse(text) as ExecutedPayload; } catch { return text; }
 
-/** Pulls the answer out of a Composio result, and says what went wrong when it did not work. */
-export function readResult(text: string): string {
-  let payload: { successful?: boolean; error?: string | null; data?: { results?: { response?: { successful?: boolean; error?: string | null; data?: unknown } }[] } };
-  try { payload = JSON.parse(text); } catch { return text; }
   const result = payload.data?.results?.[0]?.response;
-  if (!result) return text;
-  if (result.successful === false) throw new Error(result.error ?? "The tool call failed.");
-  const data = result.data;
+  if (result?.successful === false) throw new Error(result.error ?? payload.error ?? "The tool call failed.");
+
+  const remotePath = payload.data?.remote_file_info?.file_path;
+  if (remotePath && readRemoteFile) {
+    const remote = await readRemoteFile(remotePath);
+    if (remote.trim()) return remote;
+  }
+
+  const data = result?.data;
   if (typeof data === "string") return data;
   if (data && typeof data === "object") {
     const inner = (data as { data?: unknown }).data;

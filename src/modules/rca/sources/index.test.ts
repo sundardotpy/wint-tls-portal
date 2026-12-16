@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isWriteTool, parsePlan, runPlan, type ToolCall } from "./index";
+import { checkReadOnlyGate, isWriteTool, parsePlan, runPlan, type ToolCall } from "./index";
 
 const call = (tool: string): ToolCall => ({ tool, args: {} });
 
@@ -18,6 +18,18 @@ describe("isWriteTool", () => {
   });
   it("does not mistake a read tool with 'closed' in its name for a write", () => {
     expect(isWriteTool("LIST_CLOSED_TICKETS")).toBe(false);
+  });
+});
+
+describe("checkReadOnlyGate", () => {
+  it("permits only allowlisted CX QA Ops read slugs and blocks any write/unknown CX QA Ops slug", () => {
+    expect(checkReadOnlyGate("CUSTOM_CX_QA_OPS_SEARCH_KB")).toBeNull();
+    expect(checkReadOnlyGate("CUSTOM_CX_QA_OPS_GET_GAP_TOPIC")).toBeNull();
+    expect(checkReadOnlyGate("CUSTOM_CX_QA_OPS_LIST_OPEN_AGENT_ISSUES")).toBeNull();
+    expect(checkReadOnlyGate("CUSTOM_CX_QA_OPS_POST_KB_REVIEW")).toContain("refused");
+    expect(checkReadOnlyGate("CUSTOM_CX_QA_OPS_FEEDBACK_SUBMIT")).toContain("refused");
+    expect(checkReadOnlyGate("CUSTOM_CX_QA_OPS_UNKNOWN_TOOL")).toContain("refused");
+    expect(checkReadOnlyGate("COMPOSIO_PROXY_EXECUTE")).toContain("refused");
   });
 });
 

@@ -1,45 +1,67 @@
-// Reads what the TL typed - a phone number, a Robylon chat link, a Slack thread link - into the handles the agent searches by. The raw value stays on the server.
-
+// Reads what the TL typed or what a tool returned into server-side handles. Raw customer PII stays on the server.
 import { maskEmail, maskPhone } from "./mask";
 
 export type IdKind = "phone" | "email" | "pan" | "user_id" | "robylon_ticket" | "slack_thread";
 export type IdHandle = { handle: string; kind: IdKind; label: string };
 export type Identifiers = { ids: IdHandle[]; values: Record<string, string> };
 
-const PHONE = /\b([6-9]\d{9})\b/;
-const EMAIL = /\b([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})\b/;
-const PAN = /\b([A-Z]{5}\d{4}[A-Z])\b/;
-const USER_ID = /\b(?:user|uid)\s*(?:id)?\s*#?\s*(\d{4,9})\b/i;
-const ROBYLON_LINK = /robylon\.ai\/(?:[^/\s]+\/)?(?:unified-inbox\/share|conversations?)\/(\d+)/i;
-const ROBYLON_TICKET = /(?:^|\s)#(\d{5,8})(?=\s|$)/;
-const SLACK_LINK = /slack\.com\/archives\/([A-Z0-9]+)\/p(\d+)/i;
+const PHONE_SPACED = /(?:\+?91[\s-]?)?\b([6-9]\d{4})[- ](\d{5})\b/g;
+const PHONE = /\b(?:\+?91[\s-]?)?([6-9]\d{9})\b/g;
+const EMAIL = /\b([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})\b/g;
+const PAN = /\b([A-Za-z]{5}\d{4}[A-Za-z])\b/g;
+const USER_ID = /\b(?:user|uid)\s*(?:id)?\s*#?:?\s*(\d{4,9})\b/gi;
+const ROBYLON_LINK = /robylon\.ai\/(?:[^/\s]+\/)?(?:unified-inbox\/share|conversations?)\/([A-Za-z0-9-]{4,40})/gi;
+const ROBYLON_TICKET = /(?:^|\s)#(\d{5,8})(?=\s|$|[.,!?])/g;
+const SLACK_LINK = /slack\.com\/archives\/([A-Z0-9]+)\/p(\d{10})(\d{6})/gi;
+const SLACK_LINK_FALLBACK = /slack\.com\/archives\/([A-Z0-9]+)\/p(\d+)/gi;
 
-/**
- * The identifiers in what the TL typed. The first one found is the primary handle; the rest are secondary.
- * Each handle carries a label that is safe to put in front of the model. `start` is the number of handles
- * already in use, so a second batch of identifiers does not reuse a handle.
- */
-export function parseIdentifiers(text: string, start = 0): Identifiers {
+function extractRaw(text: string): { kind: IdKind; value: string; label: string }[] {
   const found: { kind: IdKind; value: string; label: string }[] = [];
   const add = (kind: IdKind, value: string, label: string) => {
-    if (value && !found.some((f) => f.value === value)) found.push({ kind, value, label });
+    if (value && !found.some((f) => f.kind === kind && f.value === value)) found.push({ kind, value, label });
   };
 
-  const phone = text.match(PHONE);
-  if (phone) add("phone", phone[1], maskPhone(phone[1]));
-  const email = text.match(EMAIL);
-  if (email) add("email", email[1], maskEmail(email[1]));
-  const pan = text.match(PAN);
-  if (pan) add("pan", pan[1], `…${pan[1].slice(-4)}`);
-  const user = text.match(USER_ID);
-  if (user) add("user_id", user[1], `user ${user[1]}`);
-  const robylon = text.match(ROBYLON_LINK);
-  if (robylon) add("robylon_ticket", robylon[1], `#${robylon[1]}`);
-  const slack = text.match(SLACK_LINK);
-  if (slack) add("slack_thread", `${slack[1]}/${slack[2]}`, `${slack[1]} ${slack[2]}`);
-  const ticket = text.match(ROBYLON_TICKET);
-  if (ticket) add("robylon_ticket", ticket[1], `#${ticket[1]}`);
+  for (const m of text.matchAll(PHONE_SPACED)) {
+    const digits = `${m[1]}${m[2]}`;
+    add("phone", digits, maskPhone(digits));
+  }
+  for (const m of text.matchAll(PHONE)) {
+    add("phone", m[1], maskPhone(m[1]));
+  }
+  for (const m of text.matchAll(EMAIL)) {
+    add("email", m[1].toLowerCase(), maskEmail(m[1]));
+  }
+  for (const m of text.matchAll(PAN)) {
+    const pan = m[1].toUpperCase();
+    add("pan", pan, `…${pan.slice(-4)}`);
+  }
+  for (const m of text.matchAll(USER_ID)) {
+    add("user_id", m[1], `user ${m[1]}`);
+  }
+  for (const m of text.matchAll(ROBYLON_LINK)) {
+    const id = m[1];
+    add("robylon_ticket", id, /^\d+$/.test(id) ? `#${id}` : id.slice(0, 8));
+  }
+  for (const m of text.matchAll(SLACK_LINK)) {
+    const ts = `${m[2]}.${m[3]}`;
+    add("slack_thread", `${m[1]}/${ts}`, `${m[1]} ${ts}`);
+  }
+  if (!found.some((f) => f.kind === "slack_thread")) {
+    for (const m of text.matchAll(SLACK_LINK_FALLBACK)) {
+      add("slack_thread", `${m[1]}/${m[2]}`, `${m[1]} ${m[2]}`);
+    }
+  }
+  for (const m of text.matchAll(ROBYLON_TICKET)) {
+    add("robylon_ticket", m[1], `#${m[1]}`);
+  }
+  return found;
+}
 
+/**
+ * Extracts identifiers from text starting at handle index `start`.
+ */
+export function parseIdentifiers(text: string, start = 0): Identifiers {
+  const found = extractRaw(text);
   const ids: IdHandle[] = [];
   const values: Record<string, string> = {};
   found.forEach((f, i) => {
@@ -51,25 +73,65 @@ export function parseIdentifiers(text: string, start = 0): Identifiers {
   return { ids, values };
 }
 
+/**
+ * Merges newly discovered identifiers into an existing session handle map without duplicating values or overwriting `primary`.
+ */
+export function mergeIdentifiers(
+  existing: Record<string, string>,
+  text: string,
+): { values: Record<string, string>; added: IdHandle[] } {
+  const next = { ...existing };
+  const knownValues = new Set(Object.values(existing));
+  const raw = extractRaw(text);
+  const added: IdHandle[] = [];
+  let idx = Object.keys(existing).length;
+
+  for (const item of raw) {
+    if (knownValues.has(item.value)) continue;
+    knownValues.add(item.value);
+    const handle = idx === 0 && !next.primary ? "primary" : `secondary_${idx}`;
+    idx++;
+    next[handle] = item.value;
+    added.push({ handle, kind: item.kind, label: item.label });
+  }
+  return { values: next, added };
+}
+
 /** A safe one-line summary of what the TL typed, for the chat header and the saved record. */
 export function caseKey(text: string): string {
   const { ids } = parseIdentifiers(text);
   if (ids.length) return ids.map((i) => i.label).join(" · ");
-  // Nothing that reads as an identifier: a bare reference number is still a better title than nothing.
   const bare = text.match(/\b\d{5,8}\b/);
-  return bare ? `#${bare[0]}` : "";
+  if (bare) return `#${bare[0]}`;
+  const clean = text.replace(/\s+/g, " ").trim();
+  return clean ? clean.slice(0, 60) : "";
 }
 
 /**
- * The line the model gets about the identifiers. A ticket, a user id and a Slack thread are not customer
- * data, so the model can use them directly; a phone, an email and a PAN stay behind their handle.
+ * The line the model gets about the identifiers. A ticket, user id, and Slack thread are non-PII, so the
+ * model can use them directly; a phone, email, and PAN stay behind their handle.
  */
 export function identifierHint(ids: IdHandle[]): string {
   if (!ids.length) return "none";
   return ids.map((i) => {
     if (i.kind === "robylon_ticket") return `${i.handle} = Robylon ticket ${i.label.replace(/^#/, "")} (use this value)`;
     if (i.kind === "user_id") return `${i.handle} = user id ${i.label.replace(/^user /, "")} (use this value)`;
-    if (i.kind === "slack_thread") return `${i.handle} = Slack thread ${i.label} (channel and timestamp: use this value)`;
-    return `${i.handle} = ${i.kind} (put the handle itself in the tool argument)`;
+    if (i.kind === "slack_thread") return `${i.handle} = Slack thread ${i.label} (channel and ts: use these values)`;
+    return `${i.handle} = ${i.kind} (put {{${i.handle}}} or ${i.handle} in the tool argument)`;
   }).join(", ");
+}
+
+/** Builds a masked hint string from a full session handle map. */
+export function hintFromValues(values: Record<string, string>): string {
+  const entries = Object.entries(values);
+  if (!entries.length) return "none";
+  const ids: IdHandle[] = entries.map(([handle, val]) => {
+    if (/^\d{10}$/.test(val)) return { handle, kind: "phone", label: maskPhone(val) };
+    if (val.includes("@")) return { handle, kind: "email", label: maskEmail(val) };
+    if (/^[A-Z]{5}\d{4}[A-Z]$/.test(val)) return { handle, kind: "pan", label: `…${val.slice(-4)}` };
+    if (val.includes("/")) return { handle, kind: "slack_thread", label: val.replace("/", " ") };
+    if (/^\d{4,9}$/.test(val)) return { handle, kind: "robylon_ticket", label: `#${val}` };
+    return { handle, kind: "robylon_ticket", label: val.slice(0, 12) };
+  });
+  return identifierHint(ids);
 }

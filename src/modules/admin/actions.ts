@@ -10,6 +10,7 @@ import { settingDef, validateSetting } from "@/core/config-defs";
 import { postSlack } from "@/modules/analytics/alert";
 import { openComposioLive } from "@/modules/composio/live";
 import { parseConnectors, type Connector } from "@/modules/composio/connectors";
+import { streamCompletion } from "@/modules/rca/llm";
 
 export type Res = { ok: boolean; message: string; text?: string };
 export type ComposioTest = { ok: true; message: string; tools: { name: string; description: string }[] } | { ok: false; message: string };
@@ -120,6 +121,22 @@ export async function checkOpenCode(): Promise<Res> {
     return r.ok ? { ok: true, message: "OpenCode Go accepted the key." } : fail(`OpenCode Go said ${r.status}. Check the key.`);
   } catch {
     return fail("Could not reach OpenCode Go.");
+  }
+}
+
+export async function testRcaModels(): Promise<Res> {
+  await requireAdmin();
+  try {
+    const [fetchRes, analystRes] = await Promise.all([
+      streamCompletion({ role: "fetch", messages: [{ role: "user", content: "Reply with OK." }], sessionKey: "admin-probe-fetch" }),
+      streamCompletion({ role: "analyst", messages: [{ role: "user", content: "Reply with OK." }], sessionKey: "admin-probe-analyst" }),
+    ]);
+    return {
+      ok: true,
+      message: `Both RCA models answered (fetcher: "${fetchRes.content.trim().slice(0, 20)}", analyst: "${analystRes.content.trim().slice(0, 20)}").`,
+    };
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "RCA model probe failed.");
   }
 }
 

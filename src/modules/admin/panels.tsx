@@ -6,7 +6,7 @@ import { SETTINGS } from "@/core/config-defs";
 import { cn } from "@/core/ui/cn";
 import { todayIST } from "@/core/dates";
 import { connectedAt } from "@/modules/robylon/connection";
-import { checkDatabase, checkOpenCode, checkOpenRouter, fillTrainingFromRoster, giveEveryoneChatAndCalls, testSlackAlert } from "./actions";
+import { checkDatabase, checkOpenCode, checkOpenRouter, fillTrainingFromRoster, giveEveryoneChatAndCalls, testRcaModels, testSlackAlert } from "./actions";
 import { ComposioTester } from "./components/ComposioTester";
 import { RosterSync } from "@/modules/roster/components/RosterSync";
 import { Runs, SettingField } from "./components/AdminUI";
@@ -121,11 +121,14 @@ export function WintPanel({ o }: { o: Overview }) {
 export function AiPanel({ o }: { o: Overview }) {
   return (
     <Cols>
-      <Card title="OpenCode Go" blurb="Reads roster cells when you sync from the sheet (Composio tab).">
-        <div>{["OPENCODE_API_KEY", "OPENCODE_MODEL"].map((k) => field(o, k))}</div>
-        <Runs actions={[{ label: "Check the key", run: checkOpenCode }]} />
+      <Card title="OpenCode Go & RCA Models" blurb="Reads roster cells and runs the two-model RCA harness (fetcher + analyst).">
+        <div>{["OPENCODE_API_KEY", "OPENCODE_MODEL", "RCA_FETCH_MODEL", "RCA_ANALYST_MODEL"].map((k) => field(o, k))}</div>
+        <Runs actions={[
+          { label: "Check the key", run: checkOpenCode },
+          { label: "Test RCA models", run: testRcaModels },
+        ]} />
       </Card>
-      <Card title="OpenRouter" blurb="Free-models router for AI write-ups.">
+      <Card title="OpenRouter" blurb="Fallback router when OpenCode Go is not set.">
         <div>{["OPENROUTER_API_KEY", "OPENROUTER_MODEL"].map((k) => field(o, k))}</div>
         <Runs actions={[{ label: "Check the key", run: checkOpenRouter }]} />
       </Card>

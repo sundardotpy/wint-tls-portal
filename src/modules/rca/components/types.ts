@@ -1,16 +1,42 @@
-// The shapes the conversation and the analysis panel share.
+// Shared UI types for the chat-first RCA workspace, controlled prompt cards, write-up, and interactive node-of-cards graph.
+import type { FoundView } from "../found";
+import type { RcaGraph } from "../graph";
+import type { AskTlCardPayload, SqlCardPayload } from "../harness";
 
-export type ToolRow = { tool: string; status: string; error?: string };
+export type ToolRow = {
+  id?: string;
+  tool: string;
+  label?: string;
+  queryPreview?: string;
+  status: "running" | "ok" | "empty" | "error";
+  ref?: string;
+  error?: string;
+};
+
+export type TimelineItem = { at: string; source: string; ref: string; what: string };
 
 export type Line = {
-  id: number;
+  id: number | string;
   role: "user" | "agent" | "tool";
   body?: string;
   tool?: string;
-  status?: string;
+  label?: string;
+  queryPreview?: string;
+  status?: "running" | "ok" | "empty" | "error";
+  ref?: string;
   error?: string;
-  timeline?: { at: string; source: string; ref: string; what: string }[];
-  action?: { what: string; owner: string; due: string | null } | null;
+  promptCard?: AskTlCardPayload | SqlCardPayload;
+  answered?: boolean;
+  published?: {
+    caseId: number;
+    confidence: string;
+    confidenceReason: string;
+    writeup: string;
+    draft: Draft;
+    graph: RcaGraph;
+    timeline: TimelineItem[];
+    found?: FoundView;
+  };
 };
 
 export type Draft = {
@@ -29,7 +55,7 @@ export type Draft = {
   confidence: string;
   confidenceReason: string;
   patternTags: string[];
-  timeline: { at: string; source: string; ref: string; what: string }[];
+  timeline: TimelineItem[];
   tree: TreeNode;
   sources: { source: string; status: string; ref: string; note: string }[];
 };
@@ -53,4 +79,13 @@ export type Evidence = {
   ref: string | null;
   addedBy: string;
   createdAt: string;
+};
+
+export type SessionSummary = {
+  id: number;
+  title: string;
+  status: string;
+  confidence: string | null;
+  activeCaseId: number | null;
+  updatedAt: string;
 };

@@ -4,7 +4,7 @@ import { BREAK_POINTS, BREAK_POINT_LABEL, CAUSES, CAUSE_LABEL, OUTCOMES, OUTCOME
 import type { Draft } from "./types";
 
 const field =
-  "w-full min-h-11 rounded-[12px] border border-line bg-surface px-3 text-[15px] text-ink outline-none transition-colors duration-150 focus-visible:border-brand-600";
+  "w-full min-h-11 rounded-[14px] border border-line bg-surface px-3 text-base md:text-sm text-ink outline-none transition-colors duration-150 focus-visible:border-brand-600";
 const label = "block text-[13px] font-medium text-ink-2";
 const area = `${field} py-2.5 leading-6 resize-y`;
 

@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/core/auth";
 import { pool } from "@/core/db";
+import { wipeSessionHandles } from "@/modules/rca/queries";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,14 +22,16 @@ export async function POST(req: Request) {
   if (!Number.isInteger(caseId)) return NextResponse.json({ error: "Which record?" }, { status: 400 });
 
   const owner = await pool.query(
-    `select c.id from rca_cases c join rca_sessions s on s.id = c.session_id where c.id = $1 and s.name = $2`,
+    `select c.id, c.session_id as "sessionId" from rca_cases c join rca_sessions s on s.id = c.session_id where c.id = $1 and s.name = $2`,
     [caseId, session.name],
   );
   if (!owner.rowCount) return NextResponse.json({ error: "That record is not yours." }, { status: 404 });
+  const rcaSessionId = (owner.rows[0] as { sessionId: number }).sessionId;
 
   if (body.action === "confirm") {
     await pool.query(`update rca_cases set confirmed_by = $1, confirmed_at = now(), updated_at = now() where id = $2`, [session.name, caseId]);
-    await pool.query(`update rca_sessions set status = 'confirmed', updated_at = now() where id = (select session_id from rca_cases where id = $1)`, [caseId]);
+    await pool.query(`update rca_sessions set status = 'confirmed', updated_at = now() where id = $1`, [rcaSessionId]);
+    await wipeSessionHandles(rcaSessionId);
     return NextResponse.json({ ok: true });
   }
 

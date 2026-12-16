@@ -40,3 +40,20 @@ export async function POST(req: Request) {
   );
   return NextResponse.json({ id: (r.rows[0] as { id: number }).id, sessionId });
 }
+
+export async function DELETE(req: Request) {
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: "Sign in to the portal first." }, { status: 401 });
+
+  const id = Number(new URL(req.url).searchParams.get("id"));
+  if (!Number.isInteger(id)) return NextResponse.json({ error: "Which evidence item?" }, { status: 400 });
+
+  const r = await pool.query(
+    `delete from rca_evidence e using rca_sessions s
+      where e.id = $1 and e.session_id = s.id and s.name = $2
+      returning e.id`,
+    [id, session.name],
+  );
+  if (!r.rowCount) return NextResponse.json({ error: "Evidence item not found." }, { status: 404 });
+  return NextResponse.json({ ok: true });
+}

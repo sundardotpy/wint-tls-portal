@@ -1,24 +1,38 @@
-// Route /rca/[id]: one saved RCA record - the timeline, the cause tree, the sources and the evidence behind it.
+// Route /rca/[id]: saved RCA record showing the write-up, interactive node-of-cards graph, timeline, sources, and evidence.
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowLeft, MessageSquare } from "lucide-react";
+import { buttonClass } from "@/core/ui/Button";
 import { requireSession } from "@/core/auth";
-import { BREAK_POINT_LABEL, CAUSE_LABEL, JOURNEY_LABEL, OUTCOME_LABEL, PATTERN_LABEL, TREE_STATE_LABEL } from "@/modules/rca/framework";
+import { BREAK_POINT_LABEL, CAUSE_LABEL, JOURNEY_LABEL, OUTCOME_LABEL, PATTERN_LABEL } from "@/modules/rca/framework";
 import { when } from "@/modules/rca/dates";
-import { CauseTree } from "@/modules/rca/components/Tree";
-import type { TreeNode } from "@/modules/rca/components/types";
+import { graphFromLegacyTree, RcaGraphSchema } from "@/modules/rca/graph";
+import { NodeGraph } from "@/modules/rca/components/NodeGraph";
+import { LinkButton, RichText } from "@/modules/rca/components/RichText";
+import type { TreeNode } from "@/modules/rca/tree";
 import { getCaseDetail, listEvidence, listMessages } from "@/modules/rca/queries";
 import { Tag } from "@/core/ui/Tag";
 
 export const dynamic = "force-dynamic";
 
 export default async function RcaRecordPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireSession();
+  const session = await requireSession();
   const { id } = await params;
-  const record = await getCaseDetail(Number(id));
+  const record = await getCaseDetail(Number(id), session.name);
   if (!record) notFound();
 
   const [evidence, messages] = await Promise.all([listEvidence(record.sessionId), listMessages(record.sessionId)]);
   const tree = (record.tree ?? null) as TreeNode | null;
+  const parsedGraph = RcaGraphSchema.safeParse(record.graph);
+  const graph = parsedGraph.success && parsedGraph.data.nodes.length
+    ? parsedGraph.data
+    : graphFromLegacyTree(tree, {
+        cause: record.cause,
+        action: record.action,
+        actionOwner: record.actionOwner,
+        problem: record.problem,
+      });
+
   const timeline = (record.timeline ?? []) as { at: string; source: string; ref: string; what: string }[];
   const sources = (record.sources ?? []) as { source: string; status: string; ref: string; note: string }[];
   const tools = messages.filter((m) => m.role === "tool");
@@ -26,32 +40,46 @@ export default async function RcaRecordPage({ params }: { params: Promise<{ id: 
   return (
     <div className="px-5 pb-10 md:px-8">
       <header className="pb-5 pt-4 md:pt-5">
-        <Link href="/rca" className="text-xs text-ink-2 underline">← All analyses</Link>
-        <h1 className="display mt-2 text-[40px] md:text-[38px]">
+        <div className="flex flex-wrap items-center gap-4">
+          <Link href="/rca" className={buttonClass("ghost", undefined, "sm")}>
+            <ArrowLeft aria-hidden className="size-3.5" /> All analyses
+          </Link>
+          <Link href={`/rca?session=${record.sessionId}`} className={buttonClass("secondary", undefined, "sm")}>
+            <MessageSquare aria-hidden className="size-3.5" /> Continue in chat
+          </Link>
+        </div>
+        <h1 className="display mt-2 text-[48px] md:text-[44px]">
           {record.caseKey || record.problem?.slice(0, 60) || "Untitled case"}
         </h1>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Tag kind="neutral">{JOURNEY_LABEL[record.journey as keyof typeof JOURNEY_LABEL] ?? record.journey ?? "Unknown journey"}</Tag>
-          <Tag kind="neutral">{BREAK_POINT_LABEL[record.breakPoint as keyof typeof BREAK_POINT_LABEL] ?? record.breakPoint ?? "No break point"}</Tag>
-          <Tag kind="leave">{CAUSE_LABEL[record.cause as keyof typeof CAUSE_LABEL] ?? record.cause ?? "Not established"}</Tag>
-          <Tag kind="neutral">{OUTCOME_LABEL[record.outcome as keyof typeof OUTCOME_LABEL] ?? record.outcome ?? "Unknown"}</Tag>
-          {record.patternTags.map((p) => <Tag key={p} kind="edited">{PATTERN_LABEL[p as keyof typeof PATTERN_LABEL] ?? p}</Tag>)}
-          {record.confirmedBy && <Tag kind="tl">confirmed by {record.confirmedBy}</Tag>}
+          <Tag>{JOURNEY_LABEL[record.journey as keyof typeof JOURNEY_LABEL] ?? record.journey ?? "Unknown journey"}</Tag>
+          <Tag>{BREAK_POINT_LABEL[record.breakPoint as keyof typeof BREAK_POINT_LABEL] ?? record.breakPoint ?? "No break point"}</Tag>
+          <Tag>{CAUSE_LABEL[record.cause as keyof typeof CAUSE_LABEL] ?? record.cause ?? "Not established"}</Tag>
+          <Tag>{OUTCOME_LABEL[record.outcome as keyof typeof OUTCOME_LABEL] ?? record.outcome ?? "Unknown"}</Tag>
+          {record.patternTags.map((p) => <Tag key={p}>{PATTERN_LABEL[p as keyof typeof PATTERN_LABEL] ?? p}</Tag>)}
+          {record.confirmedBy && <Tag>confirmed by {record.confirmedBy}</Tag>}
         </div>
         {record.problem && <p className="mt-3 max-w-[80ch] text-sm">{record.problem}</p>}
       </header>
 
+      {graph.nodes.length > 0 && (
+        <section className="mb-5 rounded-[14px] border border-line bg-surface p-5">
+          <h2 className="mb-3 text-sm font-semibold">How it happened</h2>
+          <NodeGraph graph={graph} />
+        </section>
+      )}
+
       <div className="grid gap-5 lg:grid-cols-2">
-        <section className="rounded-[18px] border border-line bg-surface p-5">
-          <h2 className="text-sm font-semibold">Where it broke</h2>
-          {tree ? (
-            <div className="mt-3"><CauseTree node={tree} /></div>
+        <section className="rounded-[14px] border border-line bg-surface p-5">
+          <h2 className="text-sm font-semibold">Write-up</h2>
+          {record.writeup ? (
+            <div className="mt-3"><RichText text={record.writeup} className="text-sm leading-6 text-ink" /></div>
           ) : (
-            <p className="mt-2 text-sm text-ink-2">No tree was saved with this record.</p>
+            <p className="mt-2 text-sm text-ink-2">{record.problem || "No write-up saved."}</p>
           )}
         </section>
 
-        <section className="rounded-[18px] border border-line bg-surface p-5">
+        <section className="rounded-[14px] border border-line bg-surface p-5">
           <h2 className="text-sm font-semibold">The record</h2>
           <dl className="mt-3 grid gap-2 text-sm">
             {[
@@ -73,7 +101,7 @@ export default async function RcaRecordPage({ params }: { params: Promise<{ id: 
         </section>
       </div>
 
-      <section className="mt-5 rounded-[18px] border border-line bg-surface p-5">
+      <section className="mt-5 rounded-[14px] border border-line bg-surface p-5">
         <h2 className="text-sm font-semibold">Timeline</h2>
         {timeline.length ? (
           <ol className="mt-3 space-y-2">
@@ -82,7 +110,7 @@ export default async function RcaRecordPage({ params }: { params: Promise<{ id: 
                 <span className="text-xs text-ink-2">{when(t.at)}</span>
                 <span>
                   {t.what}
-                  {t.ref && <a href={t.ref} target="_blank" rel="noreferrer" className="ml-2 text-xs text-brand-700 underline">{t.source}</a>}
+                  {t.ref && <LinkButton href={t.ref} label={t.source} />}
                 </span>
               </li>
             ))}
@@ -93,7 +121,7 @@ export default async function RcaRecordPage({ params }: { params: Promise<{ id: 
       </section>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <section className="rounded-[18px] border border-line bg-surface p-5">
+        <section className="rounded-[14px] border border-line bg-surface p-5">
           <h2 className="text-sm font-semibold">Sources</h2>
           {sources.length ? (
             <ul className="mt-3 space-y-1 text-sm">
@@ -123,7 +151,7 @@ export default async function RcaRecordPage({ params }: { params: Promise<{ id: 
           )}
         </section>
 
-        <section className="rounded-[18px] border border-line bg-surface p-5">
+        <section className="rounded-[14px] border border-line bg-surface p-5">
           <h2 className="text-sm font-semibold">Evidence the TL attached</h2>
           {evidence.length ? (
             <ul className="mt-3 space-y-3">
@@ -134,7 +162,7 @@ export default async function RcaRecordPage({ params }: { params: Promise<{ id: 
                     <span>{e.title || "Untitled"}</span>
                   </div>
                   {e.body && <p className="mt-1 whitespace-pre-wrap text-ink-2">{e.body}</p>}
-                  {e.ref && <a href={e.ref} target="_blank" rel="noreferrer" className="text-xs text-brand-700 underline">{e.ref}</a>}
+                  {e.ref && <LinkButton href={e.ref} />}
                 </li>
               ))}
             </ul>

@@ -94,7 +94,7 @@ export function EvidencePanel({
             id="rca-evidence-kind"
             value={kind}
             onChange={(e) => setKind(e.target.value)}
-            className="min-h-11 rounded-[12px] border border-line bg-surface px-2.5 text-[15px] outline-none transition-colors duration-150 focus-visible:border-brand-600"
+            className="min-h-11 rounded-[14px] border border-line bg-surface px-2.5 text-base md:text-sm outline-none transition-colors duration-150 focus-visible:border-brand-600"
           >
             {KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
           </select>
@@ -104,7 +104,7 @@ export function EvidencePanel({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="What is it?"
-            className="min-h-11 flex-1 rounded-[12px] border border-line bg-surface px-3 text-[15px] outline-none transition-colors duration-150 focus-visible:border-brand-600"
+            className="min-h-11 flex-1 rounded-[14px] border border-line bg-surface px-3 text-base md:text-sm outline-none transition-colors duration-150 focus-visible:border-brand-600"
           />
         </div>
         <label className="sr-only" htmlFor="rca-evidence-body">The evidence</label>
@@ -114,7 +114,7 @@ export function EvidencePanel({
           onChange={(e) => setBody(e.target.value)}
           rows={2}
           placeholder="Paste a Finder export, an email, a call summary"
-          className="rounded-[12px] border border-line bg-surface px-3 py-2 text-[15px] leading-6 outline-none transition-colors duration-150 focus-visible:border-brand-600"
+          className="rounded-[14px] border border-line bg-surface px-3 py-2 text-base md:text-sm leading-6 outline-none transition-colors duration-150 focus-visible:border-brand-600"
         />
         <label className="sr-only" htmlFor="rca-evidence-ref">Link to the evidence</label>
         <input
@@ -122,7 +122,7 @@ export function EvidencePanel({
           value={ref}
           onChange={(e) => setRef(e.target.value)}
           placeholder="Link to it (optional)"
-          className="min-h-11 rounded-[12px] border border-line bg-surface px-3 text-[15px] outline-none transition-colors duration-150 focus-visible:border-brand-600"
+          className="min-h-11 rounded-[14px] border border-line bg-surface px-3 text-base md:text-sm outline-none transition-colors duration-150 focus-visible:border-brand-600"
         />
         {error && <p className="text-[13px] text-leave">{error}</p>}
         <div className="flex items-center justify-between gap-3">

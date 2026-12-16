@@ -23,8 +23,10 @@ export const SETTINGS: SettingDef[] = [
   { key: "SLACK_ALERT_CHANNEL_ID", label: "Alert channel ID", group: "Alerts", secret: false, hint: "Where the queue alert is posted. Nothing is sent while this is blank. Invite the bot to it.", check: (v) => (/^[CG][A-Z0-9]{6,}$/.test(v) ? null : "A channel ID starts with C or G (not the channel name).") },
   { key: "CRON_SECRET", label: "Scheduler secret", group: "Alerts", secret: true, hint: "The scheduler sends this to /api/analytics/check. Leave blank when CRON_SECRET is set in Vercel.", check: longKey },
   { key: "WINT_ADMIN_API_SECRET", label: "Admin API secret", group: "Wint APIs", secret: true, hint: "Sent as the admin-api-secret header by Account reactivation. Shared by every TL; they never see it.", check: longKey },
-  { key: "OPENCODE_API_KEY", label: "OpenCode Go key", group: "AI", secret: true, hint: "Reads roster cells when syncing from the sheet. From opencode.ai.", check: longKey },
+  { key: "OPENCODE_API_KEY", label: "OpenCode Go key", group: "AI", secret: true, hint: "Reads roster cells and powers RCA. From opencode.ai.", check: longKey },
   { key: "OPENCODE_MODEL", label: "OpenCode Go model", group: "AI", secret: false, hint: "Blank: hy4-flash." },
+  { key: "RCA_FETCH_MODEL", label: "RCA fetcher model", group: "AI", secret: false, hint: "Data fetching & tool calling (blank: hy4-flash on OpenCode Go)." },
+  { key: "RCA_ANALYST_MODEL", label: "RCA analyst model", group: "AI", secret: false, hint: "Analysis & framing with medium thinking (blank: deepseek-v4.1-flash)." },
   { key: "OPENROUTER_API_KEY", label: "OpenRouter key", group: "AI", secret: true, hint: "Free-models router for AI write-ups.", check: longKey },
   { key: "OPENROUTER_MODEL", label: "OpenRouter model", group: "AI", secret: false, hint: "Blank: openrouter/free." },
 ];

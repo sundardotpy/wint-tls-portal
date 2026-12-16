@@ -21,10 +21,10 @@ describe("masking at both edges", () => {
     expect(masked.text).not.toContain("ramesh.k@example.com");
     expect(masked.text).toContain("r…@example.com");
   });
-  it("keeps no full PAN, demat or ISIN", () => {
+  it("keeps no full PAN or demat while keeping public bond ISINs", () => {
     expect(masked.text).not.toContain("ABCDE1234F");
     expect(masked.text).not.toContain("123456789012");
-    expect(masked.text).not.toContain("INE123A00001");
+    expect(masked.text).toContain("INE123A00001");
   });
   it("keeps no bank account in the clear", () => {
     expect(masked.text).not.toContain("987654321012");

@@ -15,6 +15,21 @@ export async function getSetting(key: string): Promise<string | undefined> {
   return process.env[key] || undefined;
 }
 
+/** Batch-loads multiple settings in one query, falling back to environment variables for any missing key. */
+export async function getSettings(keys: string[]): Promise<Record<string, string | undefined>> {
+  const out: Record<string, string | undefined> = {};
+  for (const k of keys) out[k] = process.env[k] || undefined;
+  if (!keys.length) return out;
+  try {
+    const r = await pool.query("select key, value_enc from admin_settings where key = any($1)", [keys]);
+    for (const row of r.rows as { key: string; value_enc: string }[]) {
+      const saved = decryptKey(row.value_enc);
+      if (saved) out[row.key] = saved;
+    }
+  } catch { /* fall through to the environment */ }
+  return out;
+}
+
 export async function setSetting(key: string, value: string, by: string) {
   await pool.query(
     `insert into admin_settings (key, value_enc, updated_by) values ($1, $2, $3)

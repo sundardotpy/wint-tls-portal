@@ -5,7 +5,7 @@ import { cn } from "@/core/ui/cn";
 import { DataTable } from "@/core/ui/DataTable";
 import { Tag, type TagKind } from "@/core/ui/Tag";
 import { Empty } from "@/modules/work-distribution/components/ui";
-import type { agentLoads } from "../agents";
+import { nameKey, statusCounts, type agentLoads, type Held } from "../agents";
 import { readOverdueChats } from "../live";
 import { byUrgency, OVERDUE_MINUTES } from "../overdue";
 import type { pullList } from "../pull";
@@ -69,29 +69,36 @@ export function Summary({ queue, loads, others, pull }: { queue: ReturnType<type
   );
 }
 
-export function Agents({ loads, others, unmatched, guessed, today }: ReturnType<typeof agentLoads> & { today: ToggleRow[] }) {
+export function Agents({ loads, others, unmatched, guessed, today, held }: ReturnType<typeof agentLoads> & { today: ToggleRow[]; held: Held[] | null }) {
   const times = new Map(today.map((r) => [r.personId, r]));
+  const counts = held && statusCounts(held);
   return (
     <div className="flex flex-col gap-2">
       <DataTable noun="agents" empty="No IR matched a Robylon agent." sortBy={{ column: 2, desc: false }}
         filters={["Online", "Unavailable", "Offline"]}
         columns={[
           { label: "Agent" }, { label: "Status" },
-          { label: "Open chats", hint: "Against the cap: 7, or 5 for someone who joined in the last 30 days" },
-          { label: "Available time", hint: "Robylon's available time today, against 7 hours" },
-          { label: "Logged in", right: true }, { label: "Chats taken", hint: "Newly assigned today", right: true },
+          { label: "Chats", hint: "Chats held now against the cap: 7, or 5 for someone who joined in the last 30 days. Emails do not count towards it" },
+          { label: "Open", hint: "Of those chats, the ones with status Open", right: true },
+          { label: "Waiting on agent", hint: "Of those chats, the ones with status Waiting on agent", right: true },
+          { label: "Chats taken", hint: "Newly assigned today", right: true },
         ]}
         rows={loads.map((a) => {
           const s = statusOf(a.status), t = times.get(a.id);
-          const on = t?.onMinutes ?? 0, loggedIn = on + (t?.awayMinutes ?? 0);
+          const n = counts && (counts.get(nameKey(a.robylon)) ?? { open: 0, waiting: 0 });
           return {
             id: a.id, search: a.name, filter: s.label,
             cells: [
               { sort: a.name, view: <Person name={a.name} dot={s.dot} /> },
               { sort: s.label, view: <Tag kind={s.kind}>{s.label}</Tag> },
-              { sort: a.chats, view: <Meter value={a.chats} of={a.cap} over={a.chats > a.cap} text={`${a.chats} of ${a.cap}`} /> },
-              { sort: on, view: <Meter value={on} of={REQUIRED_MINUTES} text={hmm(on)} /> },
-              { sort: loggedIn, view: hmm(loggedIn) },
+              { sort: a.chats, view: (
+                <span className="inline-flex items-center gap-2">
+                  <Meter value={a.chats} of={a.cap} over={a.chats > a.cap} text={`${a.chats} of ${a.cap}`} />
+                  {a.emails > 0 && <span className="whitespace-nowrap text-ink-3">+{a.emails} {a.emails === 1 ? "email" : "emails"}</span>}
+                </span>
+              ) },
+              { sort: n?.open ?? -1, view: n?.open ?? "–" },
+              { sort: n?.waiting ?? -1, view: n?.waiting ? <Tag kind="warn">{n.waiting}</Tag> : (n?.waiting ?? "–") },
               { sort: t?.chatsTaken ?? 0, view: t?.chatsTaken ?? 0 },
             ],
           };

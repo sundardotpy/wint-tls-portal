@@ -56,7 +56,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         <div className="flex flex-col gap-4">
           <Summary queue={waitingQueue(live.queue)} loads={agents.loads} others={agents.others} pull={pull} />
           <Tabs tabs={[
-            { value: "agents", label: "Agents", content: <Agents {...agents} today={todays} /> },
+            { value: "agents", label: "Agents", content: <Agents {...agents} today={todays} held={typeof live === "string" ? null : live.held} /> },
             { value: "overdue", label: "Open too long", content: <Suspense fallback={<Empty>Checking which chats have gone quiet…</Empty>}><OverdueChats /></Suspense> },
             { value: "pull", label: "Chats to pull", content: <PullList list={pull} rosterEnds={roster.lastDay} /> },
             { value: "toggle", label: "Toggle report", content: report },

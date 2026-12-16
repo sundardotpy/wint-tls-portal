@@ -1,9 +1,9 @@
 // Live Robylon numbers for the Analytics page, straight from Robylon's MCP server with the team's sign-in.
 import "server-only";
-import { todayIST } from "@/core/dates";
+import { addDays, todayIST } from "@/core/dates";
 import { openMcp } from "@/modules/composio/client";
 import { accessToken, BASE } from "@/modules/robylon/connection";
-import type { AvailabilityRow } from "./agents";
+import type { AvailabilityRow, Held } from "./agents";
 import { idleChats, lastSender, type From, type HeldSearch, type Overdue } from "./overdue";
 import type { QueueSearch } from "./queue";
 import type { PerformanceRow } from "./toggle";
@@ -21,19 +21,42 @@ async function connect() {
   return async <T>(tool: string, args: object) => JSON.parse(await mcp.callTool(tool, { workspace: WORKSPACE, ...args })) as T;
 }
 
+type Call = Awaited<ReturnType<typeof connect>>;
+
+/** Every chat these agents hold, to split by status. 92 days is as far back as one search can look. */
+async function heldChats(call: Call, rows: AvailabilityRow[], day: string) {
+  const agents = rows.filter((r) => r.active_tickets.chats > 0).map((r) => r.id);
+  const chats: Held[] = [];
+  let cursor: string | undefined;
+  if (agents.length) {
+    do {
+      const page = await call<{ conversations: Held[]; next_cursor?: string }>("search_conversations", {
+        limit: 50, cursor, start_date: addDays(day, -91), end_date: day,
+        filters: { channels: CHAT_CHANNELS, chat_status: OPEN, human_agents: agents },
+      });
+      chats.push(...page.conversations);
+      cursor = page.next_cursor;
+    } while (cursor);
+  }
+  return chats;
+}
+
 async function read() {
   const call = await connect();
   const day = todayIST();
   const card = <T>(name: string, args: object = {}) => call<{ widget: { data: { rows: T[] } } }>("get_analytics", { card: name, ...args }).then((r) => r.widget.data.rows);
-  const [rows, performance, queue] = await Promise.all([
-    card<AvailabilityRow>("AGENTS/AGENT_AVAILABILITY/KPI_AND_TABLE"),
+  const availability = card<AvailabilityRow>("AGENTS/AGENT_AVAILABILITY/KPI_AND_TABLE");
+  const [rows, held, performance, queue] = await Promise.all([
+    availability,
+    // Null (shown as a dash) rather than losing the page if only the split cannot be read.
+    availability.then((r) => heldChats(call, r, day)).catch(() => null),
     card<PerformanceRow>("AGENTS/AGENT_PERFORMANCE/KPI_AND_TABLE", { start_date: day, end_date: day }),
     call<QueueSearch>("search_conversations", {
       limit: 50, sort: "chat_first_user_message_at", sort_direction: "asc",
       filters: { channels: CHAT_CHANNELS, chat_status: OPEN, human_agents: ["Unassigned"] },
     }),
   ]);
-  return { day, rows, performance, queue, readAt: new Date() };
+  return { day, rows, held, performance, queue, readAt: new Date() };
 }
 
 // Who spoke last on a chat cannot change unless its last activity does, so each transcript is read once.

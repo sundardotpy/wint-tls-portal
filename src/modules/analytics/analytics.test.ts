@@ -1,6 +1,6 @@
 // Checks chats-per-agent matching, the toggle report and verdict, the overdue list and the alert text.
 import { describe, expect, it, vi } from "vitest";
-import { agentLoads } from "./agents";
+import { statusCounts, agentLoads } from "./agents";
 import { alertText } from "./alert";
 import { byUrgency, idleChats, lastSender } from "./overdue";
 import { toggleReport, verdict } from "./toggle";
@@ -8,7 +8,7 @@ import { toggleReport, verdict } from "./toggle";
 vi.mock("server-only", () => ({}));
 vi.mock("@/core/config", () => ({ getSetting: async () => "" }));
 
-const row = (agent_name: string, chats: number) => ({ agent_name, agent_status: { name: "ONLINE" }, active_tickets: { chats } });
+const row = (agent_name: string, chats: number, emails?: number) => ({ id: agent_name, agent_name, agent_status: { name: "ONLINE" }, active_tickets: { chats, emails } });
 
 describe("agentLoads", () => {
   it("matches on name or alias, puts the fewest chats first, caps new IRs and lists the unmatched", () => {
@@ -17,10 +17,10 @@ describe("agentLoads", () => {
       { id: 2, name: "Arin Jain", aliases: ["Arin"], joinedOn: "2026-12-01" },
       { id: 3, name: "Nobody", aliases: [], joinedOn: null },
     ];
-    expect(agentLoads([row("Pooja ", 6), row("arin", 2), row("A Lead", 4), row("Idle Lead", 0)], irs, "2026-12-16")).toEqual({
+    expect(agentLoads([row("Pooja ", 6, 1), row("arin", 2), row("A Lead", 4), row("Idle Lead", 0)], irs, "2026-12-16")).toEqual({
       loads: [
-        { id: 2, name: "Arin Jain", robylon: "arin", status: "ONLINE", chats: 2, cap: 5 },
-        { id: 1, name: "Pooja", robylon: "Pooja", status: "ONLINE", chats: 6, cap: 7 },
+        { id: 2, name: "Arin Jain", robylon: "arin", status: "ONLINE", chats: 2, emails: 0, cap: 5 },
+        { id: 1, name: "Pooja", robylon: "Pooja", status: "ONLINE", chats: 6, emails: 1, cap: 7 },
       ],
       unmatched: ["Nobody"],
       guessed: [],
@@ -40,7 +40,7 @@ describe("agentLoads first names", () => {
 });
 
 describe("toggle report", () => {
-  const load = (id: number, robylon: string) => ({ id, name: `IR ${id}`, robylon, status: "ONLINE", chats: 0, cap: 7 });
+  const load = (id: number, robylon: string) => ({ id, name: `IR ${id}`, robylon, status: "ONLINE", chats: 0, emails: 0, cap: 7 });
   const times = (name: string, available: number, loggedIn: number) => ({ ...row(name, 0), available_time_minutes: available, logged_in_minutes: loggedIn });
 
   it("takes toggle time from Robylon, the rest of the login as break, and new chats as taken", () => {
@@ -81,5 +81,13 @@ describe("alertText", () => {
   it("says how many wait and who is on BOT chat", () => {
     expect(alertText(18, 12, ["Asha"])).toContain("18 chats are waiting (alert above 15), oldest 12 min. BOT chat today: Asha.");
     expect(alertText(16, null, [])).not.toContain("BOT chat");
+  });
+});
+
+describe("statusCounts", () => {
+  it("splits each agent's chats into Open and Waiting on agent, whatever the name's spacing", () => {
+    const chat = (assigned_human_agent: string | null, resolution_status: string) => ({ assigned_human_agent, resolution_status });
+    const counts = statusCounts([chat("Pooja ", "OPEN"), chat(" pooja", "WAITING_ON_AGENT"), chat("Pooja", "WAITING_ON_AGENT"), chat(null, "OPEN")]);
+    expect([...counts]).toEqual([["pooja", { open: 1, waiting: 2 }]]);
   });
 });

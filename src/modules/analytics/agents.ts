@@ -6,11 +6,11 @@ export const NEW_IR_CAP = 5;
 const NEW_IR_DAYS = 30;
 
 export type AvailabilityRow = {
-  agent_name: string; agent_status: { name: string }; active_tickets: { chats: number };
+  id: string; agent_name: string; agent_status: { name: string }; active_tickets: { chats: number; emails?: number };
   available_time_minutes?: number; logged_in_minutes?: number;
 };
 export type Ir = { id: number; name: string; aliases: string[]; joinedOn: string | null };
-export type AgentLoad = { id: number; name: string; robylon: string; status: string; chats: number; cap: number };
+export type AgentLoad = { id: number; name: string; robylon: string; status: string; chats: number; emails: number; cap: number };
 
 export const nameKey = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 
@@ -43,7 +43,7 @@ export function agentLoads(rows: AvailabilityRow[], irs: Ir[], today: string) {
       guessed.push({ name: ir.name, robylon: row.agent_name.trim() });
     }
     loads.push({
-      id: ir.id, name: ir.name, robylon: row.agent_name.trim(), status: row.agent_status.name, chats: row.active_tickets.chats,
+      id: ir.id, name: ir.name, robylon: row.agent_name.trim(), status: row.agent_status.name, chats: row.active_tickets.chats, emails: row.active_tickets.emails ?? 0,
       cap: ir.joinedOn && ir.joinedOn > newSince ? NEW_IR_CAP : CHAT_CAP,
     });
   });
@@ -53,4 +53,20 @@ export function agentLoads(rows: AvailabilityRow[], irs: Ir[], today: string) {
     .map((r) => ({ name: r.agent_name.trim(), chats: r.active_tickets.chats }))
     .sort((a, b) => b.chats - a.chats);
   return { loads, unmatched, guessed, others };
+}
+
+export type Held = { assigned_human_agent: string | null; resolution_status: string };
+
+/** Each agent's chats split into Open and Waiting on agent, keyed by nameKey. */
+export function statusCounts(chats: Held[]) {
+  const counts = new Map<string, { open: number; waiting: number }>();
+  for (const c of chats) {
+    if (!c.assigned_human_agent) continue;
+    const key = nameKey(c.assigned_human_agent);
+    const n = counts.get(key) ?? { open: 0, waiting: 0 };
+    if (c.resolution_status === "OPEN") n.open++;
+    else if (c.resolution_status === "WAITING_ON_AGENT") n.waiting++;
+    counts.set(key, n);
+  }
+  return counts;
 }

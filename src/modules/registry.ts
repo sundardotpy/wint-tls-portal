@@ -2,28 +2,41 @@
 // so adding a phase = add a folder under src/modules, a route under src/app/(portal), and a line here.
 export type ModuleIcon = "roster" | "clock" | "database" | "code" | "link" | "chat" | "team" | "chart" | "pulse";
 
+/** The section a module sits in, the way the left nav groups it (Slack channels, Notion pages). */
+export type ModuleGroup = "operations" | "insights" | "tooling";
+
 export type PortalModule = {
   key: string;
   label: string;
   href: string;
   icon: ModuleIcon;
   enabled: boolean;
+  /** The section of the left nav it belongs to. */
+  group: ModuleGroup;
+  /** A small tag on the nav row, for example "New". */
+  badge?: string;
   /** Hidden from the phone tab bar: only useful on a laptop (for example it needs a Metabase login). */
   desktopOnly?: boolean;
   /** Always in the nav; the Tabs setting cannot hide it. */
   pinned?: boolean;
 };
 
+export const MODULE_GROUPS: { key: ModuleGroup; title: string }[] = [
+  { key: "operations", title: "Operations" },
+  { key: "insights", title: "Insights" },
+  { key: "tooling", title: "Tooling" },
+];
+
 export const MODULES: PortalModule[] = [
-  { key: "roster", label: "Roster", href: "/roster", icon: "roster", enabled: true, pinned: true },
-  { key: "slots", label: "TL Slots", href: "/slots", icon: "clock", enabled: true, pinned: true },
-  { key: "sql-repo", label: "SQL Repo", href: "/sql", icon: "database", enabled: true, desktopOnly: true },
-  { key: "actions", label: "Actions", href: "/actions", icon: "code", enabled: true, desktopOnly: true },
-  { key: "tools", label: "Tools", href: "/tools", icon: "link", enabled: true },
-  { key: "current-cx", label: "Current CX", href: "/people", icon: "team", enabled: true },
-  { key: "work-distribution", label: "Workload", href: "/work-distribution", icon: "chart", enabled: true },
-  { key: "analytics", label: "Analytics", href: "/analytics", icon: "pulse", enabled: true },
-  { key: "one-on-ones", label: "Team 1:1s", href: "/one-on-ones", icon: "chat", enabled: false },
+  { key: "roster", label: "Roster", href: "/roster", icon: "roster", enabled: true, group: "operations", pinned: true },
+  { key: "slots", label: "TL Slots", href: "/slots", icon: "clock", enabled: true, group: "operations", pinned: true },
+  { key: "current-cx", label: "Current CX", href: "/people", icon: "team", enabled: true, group: "operations" },
+  { key: "one-on-ones", label: "Team 1:1s", href: "/one-on-ones", icon: "chat", enabled: false, group: "operations" },
+  { key: "work-distribution", label: "Workload", href: "/work-distribution", icon: "chart", enabled: true, group: "insights" },
+  { key: "analytics", label: "Analytics", href: "/analytics", icon: "pulse", enabled: true, group: "insights", badge: "New" },
+  { key: "sql-repo", label: "SQL Repo", href: "/sql", icon: "database", enabled: true, group: "tooling", desktopOnly: true },
+  { key: "actions", label: "Actions", href: "/actions", icon: "code", enabled: true, group: "tooling", desktopOnly: true },
+  { key: "tools", label: "Tools", href: "/tools", icon: "link", enabled: true, group: "tooling" },
 ];
 
 // Tabs a person has switched off in Settings > Tabs. Kept in a cookie (read by the server so the nav never flashes) and

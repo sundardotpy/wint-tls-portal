@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { pool } from "@/core/db";
 import { requireSession } from "@/core/auth";
-import { TopNav } from "@/core/shell/TopNav";
+import { SideNav } from "@/core/shell/SideNav";
 import { MobileBrand } from "@/core/shell/MobileBrand";
 import { LazySettings } from "@/core/shell/LazySettings";
 import { listUserKeys } from "@/core/ai-keys";
@@ -29,10 +29,12 @@ export default async function PortalLayout({ children }: { children: React.React
   return (
     <div className="min-h-dvh">
       <SlotNotifier slots={slots} now={{ today, minute: nowMinutesIST() }} user={session.name} />
-      <TopNav user={session.name} avatarUrl={avatarUrl} hidden={hidden} />
+      <SideNav user={session.name} avatarUrl={avatarUrl} hidden={hidden} />
       <LazySettings user={session.name} keys={keys} />
       <MobileBrand />
-      <main className="mx-auto min-w-0 max-w-[1440px] pb-28 md:pb-10">{children}</main>
+      <main className="min-w-0 md:pl-[260px]">
+        <div className="mx-auto min-w-0 max-w-[1440px] pb-28 md:pb-10">{children}</div>
+      </main>
       <MobileTabBar hidden={hidden} />
     </div>
   );

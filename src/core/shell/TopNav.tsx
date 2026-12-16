@@ -43,7 +43,7 @@ function ModulePill({ hidden }: { hidden: string[] }) {
   const live = navModules(hidden);
   return (
     <NavSegmented label="Modules" className="mx-auto" size={live.length > 7 ? "sm" : "md"} value={live.find((m) => path.startsWith(m.href))?.key ?? ""}
-      items={live.map((m) => { const Icon = MODULE_ICON[m.icon]; return { value: m.key, label: m.label, href: m.href, icon: <Icon className="size-4" /> }; })} />
+      items={live.map((m) => { const Icon = MODULE_ICON[m.icon]; return { value: m.key, label: m.label, href: m.href, icon: <Icon className={cn("size-4", live.length > 7 && "hidden xl:block")} /> }; })} />
   );
 }
 

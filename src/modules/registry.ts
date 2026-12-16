@@ -1,6 +1,6 @@
 // Every module registers here. The sidebar and mobile tab bar are drawn from this list,
 // so adding a phase = add a folder under src/modules, a route under src/app/(portal), and a line here.
-export type ModuleIcon = "roster" | "clock" | "database" | "code" | "link" | "chat" | "team" | "chart";
+export type ModuleIcon = "roster" | "clock" | "database" | "code" | "link" | "chat" | "team" | "chart" | "pulse";
 
 export type PortalModule = {
   key: string;
@@ -22,6 +22,7 @@ export const MODULES: PortalModule[] = [
   { key: "tools", label: "Tools", href: "/tools", icon: "link", enabled: true },
   { key: "current-cx", label: "Current CX", href: "/people", icon: "team", enabled: true },
   { key: "work-distribution", label: "Workload", href: "/work-distribution", icon: "chart", enabled: true },
+  { key: "analytics", label: "Analytics", href: "/analytics", icon: "pulse", enabled: true },
   { key: "one-on-ones", label: "Team 1:1s", href: "/one-on-ones", icon: "chat", enabled: false },
 ];
 

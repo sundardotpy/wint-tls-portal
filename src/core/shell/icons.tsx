@@ -1,5 +1,5 @@
 // Maps each module's icon name in the registry to its icon.
-import { BarChart3, Clock, Code2, Database, Link2, MessageSquare, UserCog, Users } from "lucide-react";
+import { Activity, BarChart3, Clock, Code2, Database, Link2, MessageSquare, UserCog, Users } from "lucide-react";
 import type { ModuleIcon } from "@/modules/registry";
 
 export const MODULE_ICON: Record<ModuleIcon, React.ComponentType<{ className?: string }>> = {
@@ -11,4 +11,5 @@ export const MODULE_ICON: Record<ModuleIcon, React.ComponentType<{ className?: s
   chat: MessageSquare,
   team: UserCog,
   chart: BarChart3,
+  pulse: Activity,
 };

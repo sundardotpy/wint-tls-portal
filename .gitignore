@@ -35,3 +35,6 @@ db/seed/local/
 AGENTS.md
 CLAUDE.md
 graphify-out/
+
+# Robylon sign-in tokens (never commit)
+.robylon-token.json

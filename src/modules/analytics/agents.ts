@@ -1,0 +1,53 @@
+// Chats per agent from Robylon's AGENT_AVAILABILITY rows, matched to portal IRs, fewest chats first. Pure, so it can be tested.
+import { addDays } from "@/core/dates";
+
+export const CHAT_CAP = 7;
+export const NEW_IR_CAP = 5;
+const NEW_IR_DAYS = 30;
+
+export type AvailabilityRow = { agent_name: string; agent_status: { name: string }; active_tickets: { chats: number } };
+export type Ir = { id: number; name: string; aliases: string[]; joinedOn: string | null };
+export type AgentLoad = { id: number; name: string; status: string; chats: number; cap: number };
+
+export const nameKey = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+
+const namesOf = (ir: Ir) => [ir.name, ...ir.aliases].map(nameKey);
+const firstWord = (s: string) => nameKey(s).split(" ")[0];
+
+export function agentLoads(rows: AvailabilityRow[], irs: Ir[], today: string) {
+  const byName = new Map(rows.map((r) => [nameKey(r.agent_name), r]));
+  const exact = irs.map((ir) => namesOf(ir).map((n) => byName.get(n)).find(Boolean));
+  const used = new Set(exact.filter((r) => r !== undefined));
+  // Robylon often has the fuller name ("Vedansh Mishra"). A first name counts only when one IR and one agent have it.
+  const byFirstName = (ir: Ir) => {
+    for (const name of namesOf(ir).filter((n) => !n.includes(" "))) {
+      const hits = rows.filter((r) => !used.has(r) && firstWord(r.agent_name) === name);
+      if (hits.length === 1 && irs.filter((o) => namesOf(o).some((n) => firstWord(n) === name)).length === 1) return hits[0];
+    }
+  };
+  const newSince = addDays(today, -NEW_IR_DAYS);
+  const loads: AgentLoad[] = [];
+  /** IRs with no Robylon agent: shown on the page, never silently dropped. */
+  const unmatched: string[] = [];
+  /** First-name matches, shown so a wrong one can be spotted. */
+  const guessed: { name: string; robylon: string }[] = [];
+  irs.forEach((ir, i) => {
+    let row = exact[i];
+    if (!row) {
+      row = byFirstName(ir);
+      if (!row) return unmatched.push(ir.name);
+      used.add(row);
+      guessed.push({ name: ir.name, robylon: row.agent_name.trim() });
+    }
+    loads.push({
+      id: ir.id, name: ir.name, status: row.agent_status.name, chats: row.active_tickets.chats,
+      cap: ir.joinedOn && ir.joinedOn > newSince ? NEW_IR_CAP : CHAT_CAP,
+    });
+  });
+  loads.sort((a, b) => a.chats - b.chats || a.name.localeCompare(b.name));
+  /** Chats held by someone who is not a matched IR (a TL, say), so no chat drops out of sight. */
+  const others = rows.filter((r) => r.active_tickets.chats > 0 && !used.has(r))
+    .map((r) => ({ name: r.agent_name.trim(), chats: r.active_tickets.chats }))
+    .sort((a, b) => b.chats - a.chats);
+  return { loads, unmatched, guessed, others };
+}

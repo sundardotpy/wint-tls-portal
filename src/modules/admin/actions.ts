@@ -8,9 +8,11 @@ import { lockAdmin, requireAdmin, unlockAdmin } from "@/core/admin";
 import { clearSetting, getSetting, setSetting } from "@/core/config";
 import { settingDef, validateSetting } from "@/core/config-defs";
 import { openComposioLive } from "@/modules/composio/live";
+import { parseConnectors, type Connector } from "@/modules/composio/connectors";
 
 export type Res = { ok: boolean; message: string; text?: string };
 export type ComposioTest = { ok: true; message: string; tools: { name: string; description: string }[] } | { ok: false; message: string };
+export type ConnectorsResult = { ok: true; message: string; connectors: Connector[] } | { ok: false; message: string };
 const fail = (message: string): Res => ({ ok: false, message });
 const done = (path = "/admin") => revalidatePath(path);
 
@@ -54,6 +56,29 @@ export async function testComposio(): Promise<ComposioTest> {
     return { ok: true, message: `Connected to ${name}. ${tools.length} tool${tools.length === 1 ? "" : "s"} available.`, tools };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "Could not connect to Composio." };
+  }
+}
+
+/** Asks Composio which toolkits match the typed app names and whether each one is connected. */
+export async function fetchComposioConnectors(apps: string): Promise<ConnectorsResult> {
+  await requireAdmin();
+  const names = apps.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 5);
+  if (!names.length) return { ok: false, message: "Type at least one app or connector name (comma separated)." };
+  try {
+    const mcp = await openComposioLive();
+    const tools = await mcp.listTools();
+    if (!tools.some((t) => t.name === "COMPOSIO_SEARCH_TOOLS")) return { ok: false, message: "This MCP server does not expose COMPOSIO_SEARCH_TOOLS, so it cannot search connectors." };
+    const text = await mcp.callTool("COMPOSIO_SEARCH_TOOLS", {
+      queries: names.map((name) => ({ use_case: `read data from ${name}` })),
+      session: { generate_id: true },
+    });
+    let payload: unknown;
+    try { payload = JSON.parse(text); } catch { return { ok: false, message: "Composio returned a connector list that was not JSON." }; }
+    const connectors = parseConnectors(payload);
+    if (!connectors.length) return { ok: false, message: "Composio returned no connectors for those names." };
+    return { ok: true, message: `Found ${connectors.length} connector${connectors.length === 1 ? "" : "s"}.`, connectors };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Could not fetch connectors." };
   }
 }
 

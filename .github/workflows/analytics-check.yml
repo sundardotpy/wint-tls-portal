@@ -1,0 +1,18 @@
+# The hourly queue check (Vercel's Hobby plan only schedules once a day). Runs from the default branch, so only after merge,
+# and does nothing until the repository has the variable PORTAL_URL and the secret CRON_SECRET.
+name: Analytics hourly check
+on:
+  schedule:
+    - cron: "30 3-16 * * *" # 9 AM to 10 PM IST
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    if: vars.PORTAL_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$PORTAL_URL/api/analytics/check"
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          PORTAL_URL: ${{ vars.PORTAL_URL }}

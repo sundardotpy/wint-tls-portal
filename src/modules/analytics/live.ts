@@ -1,39 +1,86 @@
 // Live Robylon numbers for the Analytics page, straight from Robylon's MCP server with the team's sign-in.
 import "server-only";
+import { todayIST } from "@/core/dates";
 import { openMcp } from "@/modules/composio/client";
 import { accessToken, BASE } from "@/modules/robylon/connection";
 import type { AvailabilityRow } from "./agents";
+import { idleChats, lastSender, type From, type HeldSearch, type Overdue } from "./overdue";
 import type { QueueSearch } from "./queue";
+import type { PerformanceRow } from "./toggle";
 
 const WORKSPACE = "869519a6-ac5d-4ace-8694-a0f4667bd3bb"; // wintwealth, Asia/Kolkata
 // Every chat channel, never just the web widget: that one alone once showed 0 while 15 chats waited elsewhere.
 const CHAT_CHANNELS = ["ROBYLON", "WHATSAPP", "INSTAGRAM", "FACEBOOK", "SLACK", "APP_STORE", "GOOGLE_MY_BUSINESS", "GOOGLE_PLAY_STORE"];
+const OPEN = ["OPEN", "WAITING_ON_AGENT"];
 
-async function read() {
+async function connect() {
   const mcp = await openMcp({
     name: "Robylon", url: `${BASE}/mcp/`, headers: { authorization: `Bearer ${await accessToken()}` },
     refused: "Robylon refused the sign-in. Reconnect it on Admin > Composio.",
   });
-  const call = async <T>(tool: string, args: object) => JSON.parse(await mcp.callTool(tool, args)) as T;
-  const [availability, queue] = await Promise.all([
-    call<{ widget: { data: { rows: AvailabilityRow[] } } }>("get_analytics", { workspace: WORKSPACE, card: "AGENTS/AGENT_AVAILABILITY/KPI_AND_TABLE" }),
+  return async <T>(tool: string, args: object) => JSON.parse(await mcp.callTool(tool, { workspace: WORKSPACE, ...args })) as T;
+}
+
+async function read() {
+  const call = await connect();
+  const day = todayIST();
+  const card = <T>(name: string, args: object = {}) => call<{ widget: { data: { rows: T[] } } }>("get_analytics", { card: name, ...args }).then((r) => r.widget.data.rows);
+  const [rows, performance, queue] = await Promise.all([
+    card<AvailabilityRow>("AGENTS/AGENT_AVAILABILITY/KPI_AND_TABLE"),
+    card<PerformanceRow>("AGENTS/AGENT_PERFORMANCE/KPI_AND_TABLE", { start_date: day, end_date: day }),
     call<QueueSearch>("search_conversations", {
-      workspace: WORKSPACE, limit: 50, sort: "chat_first_user_message_at", sort_direction: "asc",
-      filters: { channels: CHAT_CHANNELS, chat_status: ["OPEN", "WAITING_ON_AGENT"], human_agents: ["Unassigned"] },
+      limit: 50, sort: "chat_first_user_message_at", sort_direction: "asc",
+      filters: { channels: CHAT_CHANNELS, chat_status: OPEN, human_agents: ["Unassigned"] },
     }),
   ]);
-  return { rows: availability.widget.data.rows, queue, readAt: new Date() };
+  return { day, rows, performance, queue, readAt: new Date() };
+}
+
+// Who spoke last on a chat cannot change unless its last activity does, so each transcript is read once.
+const senders = new Map<string, From>();
+
+async function readOverdue() {
+  const call = await connect();
+  const search = await call<HeldSearch>("search_conversations", {
+    limit: 50, sort: "last_element_updated_at", sort_direction: "asc",
+    filters: { channels: CHAT_CHANNELS, chat_status: OPEN, handled_by: ["HANDLED_BY_AI_AND_HUMAN_AGENT"] },
+  });
+  const idle = idleChats(search);
+  const chats: Overdue[] = [];
+  // ponytail: 8 transcripts at a time, at most one page of 50 chats; page further only if the list is ever that long.
+  for (let i = 0; i < idle.length; i += 8) {
+    chats.push(...await Promise.all(idle.slice(i, i + 8).map(async (c) => {
+      const key = `${c.ticket_id}:${c.last_activity_at}`;
+      let from = senders.get(key);
+      if (from === undefined) {
+        try {
+          from = lastSender((await call<{ turns: { author_type: string }[] }>("get_conversation", { ticket_id: c.ticket_id })).turns);
+          if (senders.size > 500) senders.clear();
+          senders.set(key, from);
+        } catch {
+          from = null; // shown as "not checked" rather than losing the whole list
+        }
+      }
+      return { shortId: c.short_id, agent: c.agent, minutes: c.minutes, from };
+    })));
+  }
+  /** Every chat on the page was idle and there are more: the list is not complete. */
+  return { chats, partial: search.total_count > search.conversations.length && idle.length === search.conversations.length };
 }
 
 // ponytail: one minute of cache per server instance, so refreshes and several TLs do not each wait on Robylon. A shared
 // cache only if Robylon starts rate limiting.
-let cached: { until: number; value: ReturnType<typeof read> } | null = null;
-
-export function readRobylonLive() {
-  if (!cached || cached.until < Date.now()) {
-    const value = read();
-    cached = { until: Date.now() + 60_000, value };
-    value.catch(() => { if (cached?.value === value) cached = null; });
-  }
-  return cached.value;
+function minute<T>(load: () => Promise<T>) {
+  let cached: { until: number; value: Promise<T> } | null = null;
+  return () => {
+    if (!cached || cached.until < Date.now()) {
+      const value = load();
+      cached = { until: Date.now() + 60_000, value };
+      value.catch(() => { if (cached?.value === value) cached = null; });
+    }
+    return cached.value;
+  };
 }
+
+export const readRobylonLive = minute(read);
+export const readOverdueChats = minute(readOverdue);

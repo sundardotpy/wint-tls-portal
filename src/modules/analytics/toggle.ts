@@ -1,17 +1,31 @@
-// Toggle time for one day from Robylon's status timeline. Assumes ONLINE is "toggle on" (tasks/plan.md, open question 1).
-export const REQUIRED_SECONDS = 7 * 3600;
+// The evening report: toggle time against 7 hours, per IR. Toggle on is Robylon's own "available" time, and break and calls
+// is the rest of the logged-in time, so both match Robylon's dashboard. Pure, so it can be tested.
+import { isWorking, STATUS_LABEL, type Status } from "@/core/channels";
+import { nameKey, type AgentLoad, type AvailabilityRow } from "./agents";
 
-export type Segment = { status: string; started_at: string; ended_at: string | null };
+export const REQUIRED_MINUTES = 7 * 60;
 
-const hmm = (s: number) => `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
+export type PerformanceRow = { agent_name: string; inflow: { chats: { new_assigned: number } } };
+export type ToggleRow = { personId: number; name: string; onMinutes: number; awayMinutes: number; chatsTaken: number; status: Status | null };
 
-/** Breaks and calls are the gaps between the first and last time online, so nights and time after logout do not count. */
-export function toggleDay(segments: Segment[], now = new Date()) {
-  const online = segments
-    .filter((s) => s.status === "ONLINE")
-    .map((s) => [Date.parse(s.started_at), s.ended_at ? Date.parse(s.ended_at) : now.getTime()]);
-  const on = Math.floor(online.reduce((sum, [from, to]) => sum + (to - from), 0) / 1000);
-  const span = online.length ? Math.floor((Math.max(...online.map((x) => x[1])) - Math.min(...online.map((x) => x[0]))) / 1000) : 0;
-  const short = Math.max(0, REQUIRED_SECONDS - on);
-  return { on: hmm(on), away: hmm(Math.max(0, span - on)), met: short === 0, verdict: short ? `Short by ${hmm(Math.ceil(short / 60) * 60)}` : "Met" };
+export const hmm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+
+export function toggleReport(loads: AgentLoad[], rows: AvailabilityRow[], performance: PerformanceRow[], roster: Map<number, Status>): ToggleRow[] {
+  const byName = new Map(rows.map((r) => [nameKey(r.agent_name), r]));
+  const taken = new Map(performance.map((r) => [nameKey(r.agent_name), r.inflow.chats.new_assigned]));
+  return loads.map((a) => {
+    const row = byName.get(nameKey(a.robylon));
+    const on = row?.available_time_minutes ?? 0;
+    return {
+      personId: a.id, name: a.name, onMinutes: on, awayMinutes: Math.max(0, (row?.logged_in_minutes ?? 0) - on),
+      chatsTaken: taken.get(nameKey(a.robylon)) ?? 0, status: roster.get(a.id) ?? null,
+    };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** `tone`: ok, short, or none when the day is not judged (off, half day, never logged in). */
+export function verdict(r: ToggleRow): { text: string; tone: "ok" | "short" | "none" } {
+  if (r.status && (!isWorking(r.status) || r.status === "half_day")) return { text: STATUS_LABEL[r.status], tone: "none" };
+  if (r.onMinutes + r.awayMinutes === 0) return { text: "Not logged in", tone: "none" };
+  return r.onMinutes >= REQUIRED_MINUTES ? { text: "Met", tone: "ok" } : { text: `Short by ${hmm(REQUIRED_MINUTES - r.onMinutes)}`, tone: "short" };
 }

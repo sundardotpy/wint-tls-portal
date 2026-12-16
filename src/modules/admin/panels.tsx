@@ -6,7 +6,7 @@ import { SETTINGS } from "@/core/config-defs";
 import { cn } from "@/core/ui/cn";
 import { todayIST } from "@/core/dates";
 import { connectedAt } from "@/modules/robylon/connection";
-import { checkDatabase, checkOllama, checkOpenCode, checkOpenRouter, fillTrainingFromRoster, giveEveryoneChatAndCalls } from "./actions";
+import { checkDatabase, checkOllama, checkOpenCode, checkOpenRouter, fillTrainingFromRoster, giveEveryoneChatAndCalls, testSlackAlert } from "./actions";
 import { ComposioTester } from "./components/ComposioTester";
 import { RosterSync } from "./components/RosterSync";
 import { Runs, SettingField } from "./components/AdminUI";
@@ -75,6 +75,10 @@ export function ComposioPanel({ o, robylonError }: { o: Overview; robylonError?:
   return (
     <Col>
       <RobylonCard error={robylonError} />
+      <Card title="Queue alert" blurb="When more than 15 chats are waiting, the scheduled check posts to Slack and names the TL on BOT chat. The check also saves the toggle report.">
+        <div>{["SLACK_ALERT_CHANNEL_ID", "SLACK_BOT_TOKEN", "CRON_SECRET"].map((k) => field(o, k))}</div>
+        <Runs actions={[{ label: "Send a test message", run: testSlackAlert, confirm: "Post a test message in the alert channel?" }]} />
+      </Card>
       <Card title="Connection" blurb="The MCP server configured on dashboard.composio.dev. The portal calls its tools with the project API key, so connect Google Sheets and Slack there instead of storing credentials here.">
         <div>{["COMPOSIO_MCP_URL", "COMPOSIO_API_KEY"].map((k) => field(o, k))}</div>
       </Card>

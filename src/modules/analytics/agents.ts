@@ -5,9 +5,12 @@ export const CHAT_CAP = 7;
 export const NEW_IR_CAP = 5;
 const NEW_IR_DAYS = 30;
 
-export type AvailabilityRow = { agent_name: string; agent_status: { name: string }; active_tickets: { chats: number } };
+export type AvailabilityRow = {
+  agent_name: string; agent_status: { name: string }; active_tickets: { chats: number };
+  available_time_minutes?: number; logged_in_minutes?: number;
+};
 export type Ir = { id: number; name: string; aliases: string[]; joinedOn: string | null };
-export type AgentLoad = { id: number; name: string; status: string; chats: number; cap: number };
+export type AgentLoad = { id: number; name: string; robylon: string; status: string; chats: number; cap: number };
 
 export const nameKey = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 
@@ -40,7 +43,7 @@ export function agentLoads(rows: AvailabilityRow[], irs: Ir[], today: string) {
       guessed.push({ name: ir.name, robylon: row.agent_name.trim() });
     }
     loads.push({
-      id: ir.id, name: ir.name, status: row.agent_status.name, chats: row.active_tickets.chats,
+      id: ir.id, name: ir.name, robylon: row.agent_name.trim(), status: row.agent_status.name, chats: row.active_tickets.chats,
       cap: ir.joinedOn && ir.joinedOn > newSince ? NEW_IR_CAP : CHAT_CAP,
     });
   });

@@ -20,7 +20,7 @@ describe("waitingQueue", () => {
 });
 
 describe("pullList", () => {
-  const agent = (id: number, chats: number) => ({ id, name: `IR ${id}`, status: "OFFLINE", chats, cap: 7 });
+  const agent = (id: number, chats: number) => ({ id, name: `IR ${id}`, robylon: `IR ${id}`, status: "OFFLINE", chats, cap: 7 });
   it("lists holders who are off or unmarked, not half days or empty queues", () => {
     const roster = new Map([[1, "leave"], [2, "week_off"], [4, "half_day"], [5, "leave"]] as const);
     expect(pullList([agent(1, 2), agent(2, 5), agent(3, 1), agent(4, 3), agent(5, 0)], new Map(roster)))

@@ -1,7 +1,12 @@
-// Checks chats-per-agent matching and ordering, and the toggle-time verdict against the 7 hour minimum.
-import { describe, expect, it } from "vitest";
+// Checks chats-per-agent matching, the toggle report and verdict, the overdue list and the alert text.
+import { describe, expect, it, vi } from "vitest";
 import { agentLoads } from "./agents";
-import { toggleDay } from "./toggle";
+import { alertText } from "./alert";
+import { byUrgency, idleChats, lastSender } from "./overdue";
+import { toggleReport, verdict } from "./toggle";
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/core/config", () => ({ getSetting: async () => "" }));
 
 const row = (agent_name: string, chats: number) => ({ agent_name, agent_status: { name: "ONLINE" }, active_tickets: { chats } });
 
@@ -14,8 +19,8 @@ describe("agentLoads", () => {
     ];
     expect(agentLoads([row("Pooja ", 6), row("arin", 2), row("A Lead", 4), row("Idle Lead", 0)], irs, "2026-12-16")).toEqual({
       loads: [
-        { id: 2, name: "Arin Jain", status: "ONLINE", chats: 2, cap: 5 },
-        { id: 1, name: "Pooja", status: "ONLINE", chats: 6, cap: 7 },
+        { id: 2, name: "Arin Jain", robylon: "arin", status: "ONLINE", chats: 2, cap: 5 },
+        { id: 1, name: "Pooja", robylon: "Pooja", status: "ONLINE", chats: 6, cap: 7 },
       ],
       unmatched: ["Nobody"],
       guessed: [],
@@ -34,19 +39,47 @@ describe("agentLoads first names", () => {
   });
 });
 
-const seg = (status: string, from: string, to: string | null) => ({ status, started_at: `2026-12-16T${from}Z`, ended_at: to && `2026-12-16T${to}Z` });
+describe("toggle report", () => {
+  const load = (id: number, robylon: string) => ({ id, name: `IR ${id}`, robylon, status: "ONLINE", chats: 0, cap: 7 });
+  const times = (name: string, available: number, loggedIn: number) => ({ ...row(name, 0), available_time_minutes: available, logged_in_minutes: loggedIn });
 
-describe("toggleDay", () => {
-  it("is met at exactly 7 hours and counts only the gaps between online spells as breaks", () => {
-    const day = [seg("OFFLINE", "00:00:00", "04:00:00"), seg("ONLINE", "04:00:00", "08:00:00"), seg("UNAVAILABLE", "08:00:00", "09:00:00"), seg("ONLINE", "09:00:00", "12:00:00"), seg("OFFLINE", "12:00:00", "18:00:00")];
-    expect(toggleDay(day)).toEqual({ on: "7:00", away: "1:00", met: true, verdict: "Met" });
+  it("takes toggle time from Robylon, the rest of the login as break, and new chats as taken", () => {
+    const [a, b] = toggleReport([load(1, "A"), load(2, "B")], [times("A", 420, 480), times("B", 0, 0)],
+      [{ agent_name: "a ", inflow: { chats: { new_assigned: 9 } } }], new Map([[2, "leave"]]));
+    expect(a).toEqual({ personId: 1, name: "IR 1", onMinutes: 420, awayMinutes: 60, chatsTaken: 9, status: null });
+    expect(verdict(a)).toEqual({ text: "Met", tone: "ok" });
+    expect(verdict(b)).toEqual({ text: "Leave", tone: "none" });
   });
 
-  it("is short by a minute at 6:59, counting a still-open spell up to now", () => {
-    expect(toggleDay([seg("ONLINE", "04:00:00", null)], new Date("2026-12-16T10:59:00Z"))).toEqual({ on: "6:59", away: "0:00", met: false, verdict: "Short by 0:01" });
+  it("is short by the minutes missing, and does not judge a half day or a day never logged in", () => {
+    const r = { personId: 1, name: "x", onMinutes: 419, awayMinutes: 10, chatsTaken: 0, status: "working" as const };
+    expect(verdict(r)).toEqual({ text: "Short by 0:01", tone: "short" });
+    expect(verdict({ ...r, status: "half_day" }).tone).toBe("none");
+    expect(verdict({ ...r, onMinutes: 0, awayMinutes: 0 }).text).toBe("Not logged in");
+  });
+});
+
+describe("overdue chats", () => {
+  const at = new Date("2026-12-16T10:00:00Z");
+  const chat = (short_id: number, last: string, agent: string | null = "A ") => ({ ticket_id: String(short_id), short_id, last_activity_at: `2026-12-16T${last}Z`, assigned_human_agent: agent });
+
+  it("takes held chats quiet for 20 minutes or more", () => {
+    const idle = idleChats({ total_count: 3, conversations: [chat(1, "09:40:00"), chat(2, "09:41:00"), chat(3, "08:00:00", null)] }, at);
+    expect(idle.map((c) => [c.short_id, c.agent, c.minutes])).toEqual([[1, "A", 20]]);
   });
 
-  it("is short by the whole 7 hours when never online", () => {
-    expect(toggleDay([seg("UNAVAILABLE", "00:00:00", "10:00:00")])).toMatchObject({ on: "0:00", away: "0:00", verdict: "Short by 7:00" });
+  it("reads who spoke last past system lines, and puts waiting customers first", () => {
+    expect(lastSender([{ author_type: "customer" }, { author_type: "system" }])).toBe("customer");
+    expect(lastSender([{ author_type: "customer" }, { author_type: "human_agent" }])).toBe("us");
+    expect(lastSender([])).toBeNull();
+    const c = (shortId: number, minutes: number, from: "customer" | "us") => ({ shortId, agent: "A", minutes, from });
+    expect([c(1, 90, "us"), c(2, 25, "customer"), c(3, 40, "customer")].sort(byUrgency).map((x) => x.shortId)).toEqual([3, 2, 1]);
+  });
+});
+
+describe("alertText", () => {
+  it("says how many wait and who is on BOT chat", () => {
+    expect(alertText(18, 12, ["Asha"])).toContain("18 chats are waiting (alert above 15), oldest 12 min. BOT chat today: Asha.");
+    expect(alertText(16, null, [])).not.toContain("BOT chat");
   });
 });

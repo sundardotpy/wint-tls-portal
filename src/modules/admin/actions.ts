@@ -7,6 +7,7 @@ import { todayIST } from "@/core/dates";
 import { lockAdmin, requireAdmin, unlockAdmin } from "@/core/admin";
 import { clearSetting, getSetting, setSetting } from "@/core/config";
 import { settingDef, validateSetting } from "@/core/config-defs";
+import { postSlack } from "@/modules/analytics/alert";
 import { openComposioLive } from "@/modules/composio/live";
 import { parseConnectors, type Connector } from "@/modules/composio/connectors";
 import { applyWeek, previewWeek } from "@/modules/roster/sheet/sync";
@@ -134,6 +135,12 @@ export async function checkOpenCode(): Promise<Res> {
   } catch {
     return fail("Could not reach OpenCode Go.");
   }
+}
+
+export async function testSlackAlert(): Promise<Res> {
+  await requireAdmin();
+  const sent = await postSlack("Test message from the CX TL Portal: queue alerts will be posted here.");
+  return sent.ok ? { ok: true, message: "Sent. Check the channel." } : fail(sent.error);
 }
 
 // ---- Roster sheet ----

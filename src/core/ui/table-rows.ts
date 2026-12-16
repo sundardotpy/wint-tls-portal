@@ -1,0 +1,15 @@
+// What a DataTable shows: rows narrowed by search and filter, then sorted. Pure, so it can be tested.
+export type Cell = { sort: string | number; view: React.ReactNode };
+export type Row = { id: string | number; search: string; filter?: string; cells: Cell[] };
+export type Sort = { column: number; desc: boolean } | null;
+
+export function arrange(rows: Row[], query: string, filter: string | null, sort: Sort) {
+  const q = query.trim().toLowerCase();
+  const kept = rows.filter((r) => (!q || r.search.toLowerCase().includes(q)) && (!filter || r.filter === filter));
+  if (!sort) return kept;
+  const dir = sort.desc ? -1 : 1;
+  return kept.sort((a, b) => {
+    const x = a.cells[sort.column].sort, y = b.cells[sort.column].sort;
+    return dir * (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y)));
+  });
+}

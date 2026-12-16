@@ -7,7 +7,7 @@ import type { ToggleRow } from "./toggle";
 
 export async function getIrs(): Promise<Ir[]> {
   const r = await pool.query(`
-    select id::int as id, name, aliases, to_char(joined_on, 'YYYY-MM-DD') as "joinedOn"
+    select id::int as id, name, aliases, to_char(joined_on, 'YYYY-MM-DD') as "joinedOn", avatar_url as "avatarUrl"
       from people where team = 'ir' and is_active order by name`);
   return r.rows as Ir[];
 }

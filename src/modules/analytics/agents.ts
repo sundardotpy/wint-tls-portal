@@ -9,7 +9,7 @@ export type AvailabilityRow = {
   id: string; agent_name: string; agent_status: { name: string }; active_tickets: { chats: number; emails?: number };
   available_time_minutes?: number; logged_in_minutes?: number;
 };
-export type Ir = { id: number; name: string; aliases: string[]; joinedOn: string | null };
+export type Ir = { id: number; name: string; aliases: string[]; joinedOn: string | null; avatarUrl?: string | null };
 export type AgentLoad = { id: number; name: string; robylon: string; status: string; chats: number; emails: number; cap: number };
 
 export const nameKey = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
@@ -55,7 +55,10 @@ export function agentLoads(rows: AvailabilityRow[], irs: Ir[], today: string) {
   return { loads, unmatched, guessed, others };
 }
 
-export type Held = { assigned_human_agent: string | null; resolution_status: string };
+export type Held = {
+  assigned_human_agent: string | null; resolution_status: string;
+  short_id?: number; last_activity_at?: string; summary?: string | null;
+};
 
 /** Each agent's chats split into Open and Waiting on agent, keyed by nameKey. */
 export function statusCounts(chats: Held[]) {

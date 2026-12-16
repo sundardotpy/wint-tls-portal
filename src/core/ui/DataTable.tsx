@@ -4,6 +4,7 @@
 import { ChevronDown, ChevronsUpDown, ChevronUp, Info, Search } from "lucide-react";
 import { useState } from "react";
 import { cn } from "./cn";
+import { Sheet } from "./Sheet";
 import { arrange, type Row, type Sort } from "./table-rows";
 
 export type Column = { label: string; hint?: string; right?: boolean };
@@ -14,7 +15,9 @@ export function DataTable({ columns, rows, filters = [], sortBy = null, empty, n
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>(sortBy);
+  const [openId, setOpenId] = useState<Row["id"] | null>(null);
   const shown = arrange(rows, query, filter, sort);
+  const open = rows.find((r) => r.id === openId);
   return (
     <div className="overflow-hidden rounded-[18px] border border-line bg-surface">
       <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
@@ -56,8 +59,13 @@ export function DataTable({ columns, rows, filters = [], sortBy = null, empty, n
           </thead>
           <tbody>
             {shown.map((r) => (
-              <tr key={r.id} className="hover:bg-canvas">
-                {r.cells.map((cell, i) => <td key={i} className={cn("border-b border-line px-4 py-2.5", columns[i].right && "text-right tabular-nums")}>{cell.view}</td>)}
+              <tr key={r.id} onClick={r.detail ? () => setOpenId(r.id) : undefined} className={cn("hover:bg-canvas", r.detail && "cursor-pointer")}>
+                {r.cells.map((cell, i) => (
+                  <td key={i} className={cn("border-b border-line px-4 py-2.5", columns[i].right && "text-right tabular-nums")}>
+                    {/* The first cell is a button, so a keyboard can open the row too. */}
+                    {i === 0 && r.detail ? <button type="button" aria-haspopup="dialog" className="rounded-md text-left focus-visible:outline-2 focus-visible:outline-brand-600">{cell.view}</button> : cell.view}
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>
@@ -65,6 +73,7 @@ export function DataTable({ columns, rows, filters = [], sortBy = null, empty, n
         {!shown.length && <p className="px-4 py-8 text-center text-[13px] text-ink-2">{rows.length ? `No ${noun} match.` : empty}</p>}
       </div>
       <p className="border-t border-line px-4 py-2.5 text-xs text-ink-3">Showing {shown.length} of {rows.length} {noun}</p>
+      <Sheet open={!!open?.detail} onClose={() => setOpenId(null)} title={open?.title}>{open?.detail}</Sheet>
     </div>
   );
 }

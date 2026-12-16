@@ -1,11 +1,12 @@
 // The Analytics views: summary tiles, and tables for agents, chats open too long, chats to pull and the toggle report.
 import Link from "next/link";
+import { STATUS_LABEL, type Status } from "@/core/channels";
 import { Avatar } from "@/core/ui/Avatar";
 import { cn } from "@/core/ui/cn";
 import { DataTable } from "@/core/ui/DataTable";
 import { Tag, type TagKind } from "@/core/ui/Tag";
 import { Empty } from "@/modules/work-distribution/components/ui";
-import { nameKey, statusCounts, type agentLoads, type Held } from "../agents";
+import { nameKey, statusCounts, type AgentLoad, type agentLoads, type Held } from "../agents";
 import { readOverdueChats } from "../live";
 import { byUrgency, OVERDUE_MINUTES } from "../overdue";
 import type { pullList } from "../pull";
@@ -23,10 +24,13 @@ const STATUS: Record<string, { label: string; kind: TagKind; dot: string }> = {
 };
 const statusOf = (s: string) => STATUS[s] ?? { label: s, kind: "neutral" as const, dot: "bg-line-strong" };
 
-const Person = ({ name, dot }: { name: string; dot?: string }) => (
+/** Photo links by name (see nameKey). */
+type Photos = Map<string, string>;
+
+const Person = ({ name, photos, dot }: { name: string; photos: Photos; dot?: string }) => (
   <span className="flex items-center gap-2.5">
     <span className="relative">
-      <Avatar name={name} />
+      <Avatar name={name} src={photos.get(nameKey(name))} />
       {dot && <span className={cn("absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-surface", dot)} aria-hidden />}
     </span>
     <span className="whitespace-nowrap font-semibold">{name}</span>
@@ -71,7 +75,64 @@ export function Summary({ queue, loads, others, pull }: { queue: ReturnType<type
   );
 }
 
-export function Agents({ loads, others, unmatched, guessed, today, held }: ReturnType<typeof agentLoads> & { today: ToggleRow[]; held: Held[] | null }) {
+const Fact = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <div className="rounded-[14px] border border-line px-3.5 py-2.5">
+    <dt className="text-[11px] font-semibold text-ink-3">{label}</dt>
+    <dd className="mt-0.5 text-[15px] font-semibold tabular-nums">{children}</dd>
+  </div>
+);
+
+/** What opens when an agent's row is clicked: today's numbers and the chats they hold, waiting ones first. */
+function AgentDetail({ a, t, n, chats, roster, now }: {
+  a: AgentLoad; t?: ToggleRow; n: { open: number; waiting: number } | null; chats: Held[] | null; roster?: Status; now: Date;
+}) {
+  const s = statusOf(a.status), v = t && verdict(t);
+  const quiet = (c: Held) => (c.last_activity_at ? Math.max(0, Math.floor((now.getTime() - Date.parse(c.last_activity_at)) / 60_000)) : 0);
+  const waiting = (c: Held) => c.resolution_status === "WAITING_ON_AGENT";
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <Tag kind={s.kind}>{s.label}</Tag>
+        <span className="text-[12px] text-ink-2">Roster today: {roster ? STATUS_LABEL[roster] : "Not marked"}</span>
+      </div>
+      <dl className="grid grid-cols-2 gap-2">
+        <Fact label="Chats">{a.chats} of {a.cap}</Fact>
+        <Fact label="Emails">{a.emails}</Fact>
+        <Fact label="Open">{n?.open ?? "–"}</Fact>
+        <Fact label="Waiting on agent">{n?.waiting ?? "–"}</Fact>
+        <Fact label="Chats taken today">{t?.chatsTaken ?? "–"}</Fact>
+        <Fact label="Toggle on">{t ? hmm(t.onMinutes) : "–"}</Fact>
+        <Fact label="Break and calls">{t ? hmm(t.awayMinutes) : "–"}</Fact>
+        <Fact label="Against 7 h">{v?.text ?? "–"}</Fact>
+      </dl>
+      <section>
+        <h3 className="mb-1 text-[12px] font-semibold text-ink-2">Chats held now</h3>
+        {chats === null ? (
+          <p className="text-[13px] text-ink-2">Could not read the chats from Robylon.</p>
+        ) : !chats.length ? (
+          <p className="text-[13px] text-ink-2">No chats.</p>
+        ) : (
+          <ul>
+            {[...chats].sort((x, y) => Number(waiting(y)) - Number(waiting(x)) || quiet(y) - quiet(x)).map((c) => (
+              <li key={c.short_id} className="border-b border-line py-2.5 text-[13px] last:border-0">
+                <span className="flex items-center gap-2">
+                  <span className="tabular-nums text-ink-2">#{c.short_id}</span>
+                  <Tag kind={waiting(c) ? "warn" : "neutral"}>{waiting(c) ? "Waiting on agent" : "Open"}</Tag>
+                  <span className="ml-auto whitespace-nowrap tabular-nums text-ink-3">quiet {wait(quiet(c))}</span>
+                </span>
+                {c.summary && <span className="mt-1 block text-ink-2">{c.summary}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}
+
+export function Agents({ loads, others, unmatched, guessed, today, held, now, roster, photos }: ReturnType<typeof agentLoads> & {
+  today: ToggleRow[]; held: Held[] | null; now: Date; roster: Map<number, Status>; photos: Photos;
+}) {
   const times = new Map(today.map((r) => [r.personId, r]));
   const counts = held && statusCounts(held);
   return (
@@ -90,8 +151,10 @@ export function Agents({ loads, others, unmatched, guessed, today, held }: Retur
           const n = counts && (counts.get(nameKey(a.robylon)) ?? { open: 0, waiting: 0 });
           return {
             id: a.id, search: a.name, filter: s.label,
+            title: <span className="flex items-center gap-3"><Avatar name={a.name} src={photos.get(nameKey(a.name))} size={40} />{a.name}</span>,
+            detail: <AgentDetail a={a} t={t} n={n} chats={held && held.filter((h) => nameKey(h.assigned_human_agent ?? "") === nameKey(a.robylon))} roster={roster.get(a.id)} now={now} />,
             cells: [
-              { sort: a.name, view: <Person name={a.name} dot={s.dot} /> },
+              { sort: a.name, view: <Person name={a.name} photos={photos} dot={s.dot} /> },
               { sort: s.label, view: <Tag kind={s.kind}>{s.label}</Tag> },
               { sort: a.chats, view: (
                 <span className="inline-flex items-center gap-2">
@@ -117,21 +180,21 @@ export function Agents({ loads, others, unmatched, guessed, today, held }: Retur
   );
 }
 
-export function PullList({ list, rosterEnds }: { list: ReturnType<typeof pullList>; rosterEnds: string | null }) {
+export function PullList({ list, rosterEnds, photos }: { list: ReturnType<typeof pullList>; rosterEnds: string | null; photos: Photos }) {
   if (list === null) return <Empty>The roster has nothing for today{rosterEnds ? `; its last day is ${rosterEnds}` : ""}. Fill it in to see this list.</Empty>;
   return (
     <DataTable noun="agents" empty="Nobody who is off is holding a chat."
       columns={[{ label: "Agent" }, { label: "Roster today" }, { label: "Chats held", right: true }]}
       rows={list.map((a) => ({
         id: a.id, search: a.name,
-        cells: [{ sort: a.name, view: <Person name={a.name} /> }, { sort: a.why, view: <Tag kind="warn">{a.why}</Tag> }, { sort: a.chats, view: a.chats }],
+        cells: [{ sort: a.name, view: <Person name={a.name} photos={photos} /> }, { sort: a.why, view: <Tag kind="warn">{a.why}</Tag> }, { sort: a.chats, view: a.chats }],
       }))} />
   );
 }
 
 const FROM = { customer: ["warn", "Customer waiting"], us: ["neutral", "We replied last"], unknown: ["neutral", "Not checked"] } as const;
 
-export async function OverdueChats() {
+export async function OverdueChats({ photos }: { photos: Photos }) {
   const result = await readOverdueChats().catch((e: unknown) => (e instanceof Error ? e.message : "Could not read Robylon."));
   if (typeof result === "string") return <Empty>{result}</Empty>;
   return (
@@ -148,7 +211,7 @@ export async function OverdueChats() {
             id: c.shortId, search: `${c.shortId} ${c.agent}`, filter: label,
             cells: [
               { sort: c.shortId, view: <span className="tabular-nums text-ink-2">#{c.shortId}</span> },
-              { sort: c.agent, view: <Person name={c.agent} /> },
+              { sort: c.agent, view: <Person name={c.agent} photos={photos} /> },
               { sort: label, view: <Tag kind={kind}>{label}</Tag> },
               { sort: c.minutes, view: wait(c.minutes) },
             ],
@@ -161,7 +224,7 @@ export async function OverdueChats() {
 
 const TONE: Record<"ok" | "short" | "none", TagKind> = { ok: "half", short: "leave", none: "neutral" };
 
-export function ToggleReport({ rows, days, day, today, note }: { rows: ToggleRow[]; days: string[] | null; day: string; today: string; note: string }) {
+export function ToggleReport({ rows, days, day, today, note, photos }: { rows: ToggleRow[]; days: string[] | null; day: string; today: string; note: string; photos: Photos }) {
   return (
     <div className="flex flex-col gap-2">
       <p className="text-[12px] leading-5 text-ink-2">Toggle on is Robylon&apos;s available time; break and calls is the rest of the logged-in time. {note}</p>
@@ -185,7 +248,7 @@ export function ToggleReport({ rows, days, day, today, note }: { rows: ToggleRow
           return {
             id: r.personId, search: r.name, filter: v.tone === "ok" ? "Met" : v.tone === "short" ? "Short" : "Not judged",
             cells: [
-              { sort: r.name, view: <Person name={r.name} /> },
+              { sort: r.name, view: <Person name={r.name} photos={photos} /> },
               { sort: r.onMinutes, view: <Meter value={r.onMinutes} of={REQUIRED_MINUTES} text={hmm(r.onMinutes)} /> },
               { sort: r.awayMinutes, view: hmm(r.awayMinutes) },
               { sort: r.chatsTaken, view: r.chatsTaken },

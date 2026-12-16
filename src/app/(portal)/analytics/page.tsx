@@ -2,7 +2,7 @@
 import { Suspense } from "react";
 import { requireSession } from "@/core/auth";
 import { todayIST } from "@/core/dates";
-import { agentLoads } from "@/modules/analytics/agents";
+import { agentLoads, nameKey } from "@/modules/analytics/agents";
 import { Agents, OverdueChats, PullList, Summary, ToggleReport } from "@/modules/analytics/components/Analytics";
 import { Refresh } from "@/modules/analytics/components/Refresh";
 import { Tabs } from "@/modules/analytics/components/Tabs";
@@ -30,12 +30,19 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   // Every visit keeps the latest numbers; the evening check saves them when nobody is looking.
   if (todays.length) await saveToggle(today, todays);
   const pull = agents ? pullList(agents.loads, roster.statuses) : null;
+  // Photos by name, under both the portal's spelling and Robylon's.
+  const photos = new Map(irs.flatMap((ir) => (ir.avatarUrl ? [[nameKey(ir.name), ir.avatarUrl] as const] : [])));
+  for (const a of agents?.loads ?? []) {
+    const photo = photos.get(nameKey(a.name));
+    if (photo) photos.set(nameKey(a.robylon), photo);
+  }
   const days = await toggleDays();
   const asked = (await searchParams).day;
   const day = asked && days?.includes(asked) ? asked : today;
   const saved = day === today ? null : await savedToggle(day);
   const report = (
     <ToggleReport rows={saved?.rows ?? todays} days={days} day={day} today={today}
+      photos={photos}
       note={saved?.savedAt ? `Saved at ${clock.format(saved.savedAt)}.` : typeof live === "string" ? "" : `So far today, at ${clock.format(live.readAt)}.`} />
   );
   return (
@@ -56,9 +63,9 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         <div className="flex flex-col gap-4">
           <Summary queue={waitingQueue(live.queue)} loads={agents.loads} others={agents.others} pull={pull} />
           <Tabs tabs={[
-            { value: "agents", label: "Agents", content: <Agents {...agents} today={todays} held={typeof live === "string" ? null : live.held} /> },
-            { value: "overdue", label: "Open too long", content: <Suspense fallback={<Empty>Checking which chats have gone quiet…</Empty>}><OverdueChats /></Suspense> },
-            { value: "pull", label: "Chats to pull", content: <PullList list={pull} rosterEnds={roster.lastDay} /> },
+            { value: "agents", label: "Agents", content: <Agents {...agents} today={todays} held={live.held} now={live.readAt} roster={roster.statuses} photos={photos} /> },
+            { value: "overdue", label: "Open too long", content: <Suspense fallback={<Empty>Checking which chats have gone quiet…</Empty>}><OverdueChats photos={photos} /></Suspense> },
+            { value: "pull", label: "Chats to pull", content: <PullList list={pull} rosterEnds={roster.lastDay} photos={photos} /> },
             { value: "toggle", label: "Toggle report", content: report },
           ]} />
         </div>

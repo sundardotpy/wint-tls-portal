@@ -1,6 +1,7 @@
 // What a DataTable shows: rows narrowed by search and filter, then sorted. Pure, so it can be tested.
 export type Cell = { sort: string | number; view: React.ReactNode };
-export type Row = { id: string | number; search: string; filter?: string; cells: Cell[] };
+/** A row with `detail` can be clicked: it opens in a panel headed by `title`. */
+export type Row = { id: string | number; search: string; filter?: string; cells: Cell[]; title?: React.ReactNode; detail?: React.ReactNode };
 export type Sort = { column: number; desc: boolean } | null;
 
 export function arrange(rows: Row[], query: string, filter: string | null, sort: Sort) {

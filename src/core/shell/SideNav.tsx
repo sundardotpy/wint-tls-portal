@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Search, X } from "lucide-react";
 import { MODULE_GROUPS, navModules, type PortalModule } from "@/modules/registry";
 import { cn } from "../ui/cn";
@@ -14,6 +14,7 @@ import { UserMenu } from "./UserMenu";
 import { ThemeToggle } from "./ThemeToggle";
 import { NotifyButton } from "./SlotNotifier";
 import { openSettings } from "./settings-events";
+import { LogoJump, type LogoFlight } from "./LogoJump";
 
 const WIDTH = 260;
 
@@ -22,7 +23,35 @@ export function SideNav({ user, avatarUrl, hidden }: { user: string; avatarUrl?:
   const path = usePathname();
   const live = useMemo(() => navModules(hidden), [hidden]);
   const [query, setQuery] = useState("");
+  const [flight, setFlight] = useState<LogoFlight | null>(null);
+  const [flying, setFlying] = useState(false);
   const search = useRef<HTMLInputElement>(null);
+  const logoRef = useRef<HTMLSpanElement>(null);
+  const userRef = useRef<HTMLDivElement>(null);
+
+  const startFlight = useCallback(() => {
+    if (flying) return;
+    const logo = logoRef.current?.getBoundingClientRect();
+    const user = userRef.current?.getBoundingClientRect();
+    if (!logo || !user || logo.width === 0 || user.width === 0) return;
+    setFlight({
+      startX: logo.left + logo.width / 2,
+      startY: logo.top + logo.height / 2,
+      landX: Math.min(user.right - 30, user.left + 96),
+      landY: user.top - 38,
+    });
+    setFlying(true);
+  }, [flying]);
+
+  const finishFlight = useCallback(() => {
+    setFlight(null);
+    setFlying(false);
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener("wtl:theme-logo-jump", startFlight);
+    return () => window.removeEventListener("wtl:theme-logo-jump", startFlight);
+  }, [startFlight]);
 
   // Cmd/Ctrl-K focuses the quick search, the way the Slack switcher does.
   useEffect(() => {
@@ -42,7 +71,7 @@ export function SideNav({ user, avatarUrl, hidden }: { user: string; avatarUrl?:
   return (
     <nav aria-label="Modules" style={{ width: WIDTH }}
       className="fixed inset-y-0 left-0 z-30 hidden w-[260px] flex-col border-r border-line bg-sunken md:flex">
-      <WorkspaceMenu />
+      <WorkspaceMenu logoRef={logoRef} logoHidden={flying} />
 
       <div className="px-3 pb-1">
         <label className="flex items-center gap-2 rounded-[10px] border border-line bg-surface px-2.5 py-2 text-ink-3 transition-colors focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/20">
@@ -86,7 +115,7 @@ export function SideNav({ user, avatarUrl, hidden }: { user: string; avatarUrl?:
       </div>
 
       <div className="border-t border-line p-3">
-        <div className="flex items-center gap-2.5 rounded-[12px] px-1 py-1">
+        <div ref={userRef} className="flex items-center gap-2.5 rounded-[12px] px-1 py-1">
           <UserMenu user={user} avatarUrl={avatarUrl} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[13px] font-semibold leading-tight">{user}</p>
@@ -96,6 +125,8 @@ export function SideNav({ user, avatarUrl, hidden }: { user: string; avatarUrl?:
           <ThemeToggle bare />
         </div>
       </div>
+
+      <LogoJump flight={flight} onDone={finishFlight} />
     </nav>
   );
 }
@@ -130,7 +161,7 @@ function NavRow({ module, active }: { module: PortalModule; active: boolean }) {
 }
 
 /** The workspace row at the top: the mark, the name and the workspace menu. */
-function WorkspaceMenu() {
+function WorkspaceMenu({ logoRef, logoHidden }: { logoRef: RefObject<HTMLSpanElement | null>; logoHidden: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -145,10 +176,10 @@ function WorkspaceMenu() {
     <div ref={ref} className="relative border-b border-line px-3 py-3">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}
         className="flex w-full items-center gap-2.5 rounded-[10px] px-1.5 py-1.5 text-left transition-colors hover:bg-ink/5">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-[10px] border border-line bg-surface">
-          <Logo className="h-5 w-auto" />
+        <span ref={logoRef} className="flex size-8 shrink-0 items-center justify-center rounded-[10px] border border-line bg-surface p-1">
+          <Logo className={cn("h-auto max-w-full object-contain", logoHidden && "opacity-0")} />
         </span>
-        <span className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">CX TL Portal</span>
+        <span className="min-w-0 flex-1 truncate text-[15px] font-semibold leading-none tracking-tight">CX TL Portal</span>
         <ChevronDown className={cn("size-4 shrink-0 text-ink-3 transition-transform duration-200", open && "rotate-180")} strokeWidth={2} />
       </button>
       {open && (

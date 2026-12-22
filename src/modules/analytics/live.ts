@@ -4,6 +4,7 @@ import { addDays, todayIST } from "@/core/dates";
 import { openMcp } from "@/modules/composio/client";
 import { accessToken, BASE } from "@/modules/robylon/connection";
 import type { AvailabilityRow, Held } from "./agents";
+import { EMAIL_CHANNEL, EMAIL_INBOX_STATUSES, type EmailConversation, type PerfRow } from "./emails";
 import { idleChats, lastSender, retry, type From, type HeldSearch, type Overdue } from "./overdue";
 import type { QueueSearch } from "./queue";
 
@@ -22,15 +23,16 @@ async function connect() {
 
 type Call = Awaited<ReturnType<typeof connect>>;
 
-/** Every page of a conversation search. */
-async function searchAll(call: Call, args: object) {
-  const chats: Held[] = [];
+/** Every page of a conversation search (up to `maxPages` pages of 50). */
+async function searchAll<T = Held>(call: Call, args: object, maxPages = 20) {
+  const chats: T[] = [];
   let cursor: string | undefined;
-  do {
-    const page = await call<{ conversations: Held[]; next_cursor?: string }>("search_conversations", { ...args, limit: 50, cursor });
-    chats.push(...page.conversations);
-    cursor = page.next_cursor;
-  } while (cursor);
+  for (let page = 0; page < maxPages; page++) {
+    const res = await call<{ conversations: T[]; next_cursor?: string }>("search_conversations", { ...args, limit: 50, cursor });
+    chats.push(...res.conversations);
+    cursor = res.next_cursor;
+    if (!cursor || res.conversations.length === 0) break;
+  }
   return chats;
 }
 
@@ -59,7 +61,35 @@ async function read() {
       filters: { channels: CHAT_CHANNELS, chat_status: OPEN, human_agents: ["Unassigned"] },
     }),
   ]);
-  return { day, rows, held, taken, queue, readAt: new Date() };
+  // Email metrics: run cleanly after chat calls (with retry) to avoid Robylon 429 bursts, degrading gracefully on partial failure.
+  const perf = await retry(
+    () => call<{ widget?: { data?: { rows?: PerfRow[] } } }>("get_analytics", {
+      card: "AGENTS/AGENT_PERFORMANCE/KPI_AND_TABLE",
+      start_date: day,
+      end_date: day,
+      aggregation_type: "DAILY",
+    }).then((r) => r.widget?.data?.rows ?? []),
+    [1000, 3000],
+  ).catch(() => [] as PerfRow[]);
+  const activeEmails = await retry(
+    () => searchAll<EmailConversation>(call, {
+      start_date: addDays(day, -7),
+      end_date: day,
+      sort: "chat_first_user_message_at",
+      sort_direction: "asc",
+      filters: { channels: [...EMAIL_CHANNEL], chat_status: [...EMAIL_INBOX_STATUSES] },
+    }, 10),
+    [1000, 3000],
+  ).catch(() => [] as EmailConversation[]);
+  const closedEmailsToday = await retry(
+    () => searchAll<EmailConversation>(call, {
+      start_date: day,
+      end_date: day,
+      filters: { channels: [...EMAIL_CHANNEL], chat_status: ["CLOSED"], date_range_type: "CLOSED_AT" },
+    }, 6),
+    [1000, 3000],
+  ).catch(() => [] as EmailConversation[]);
+  return { day, rows, held, taken, queue, perf, activeEmails, closedEmailsToday, readAt: new Date() };
 }
 
 // Who spoke last on a chat cannot change unless its last activity does, so each transcript is read once.

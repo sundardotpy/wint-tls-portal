@@ -17,5 +17,11 @@ describe("arrange", () => {
   it("narrows by search and filter together", () => {
     expect(names(arrange(rows, " a ", "Online", null))).toEqual(["Bela", "Chirag"]);
     expect(names(arrange(rows, "ash", "Online", null))).toEqual([]);
+    const tagged = [
+      { ...row("Bela", 10, "Online"), filter: ["Online", "Has Inbox"] },
+      { ...row("Asha", 0, "Offline"), filter: ["Offline"] },
+    ];
+    expect(names(arrange(tagged, "", "Has Inbox", null))).toEqual(["Bela"]);
+    expect(names(arrange(tagged, "", "Online", null))).toEqual(["Bela"]);
   });
 });

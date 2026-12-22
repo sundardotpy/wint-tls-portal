@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { statusCounts, agentLoads } from "./agents";
 import { alertText } from "./alert";
+import { CUSTOMER_RESPONDED, emailLoads, type EmailConversation } from "./emails";
 import { byUrgency, idleChats, lastSender, retry } from "./overdue";
 import { toggleReport, verdict } from "./toggle";
 
@@ -101,5 +102,69 @@ describe("retry", () => {
     const down = vi.fn().mockRejectedValue(new Error("still down"));
     await expect(retry(down, [0, 0])).rejects.toThrow("still down");
     expect(down).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("emailLoads", () => {
+  const now = new Date("2026-12-22T15:00:00Z"); // 20:30 IST
+  const email = (partial: Partial<EmailConversation> & { ticket_id: string; short_id: number }): EmailConversation => ({
+    assigned_human_agent: null,
+    resolution_status: "OPEN",
+    created_at: "2026-12-22T12:00:00Z",
+    first_customer_message_at: "2026-12-22T12:00:00Z",
+    last_activity_at: "2026-12-22T12:05:00Z",
+    closed_at: null,
+    requester_name: "Investor",
+    preview: "Help",
+    extra: { subject: "Bond query" },
+    ...partial,
+  });
+
+  it("pins agents with In inbox > 0 first, counts OPEN + Customer reponded + WAITING_ON_AGENT, and combines closed today", () => {
+    const irs = [
+      { id: 1, name: "Asha", aliases: [], joinedOn: null },
+      { id: 2, name: "Pooja Verma", aliases: ["Pooja"], joinedOn: null },
+      { id: 3, name: "Divya Dalmia", aliases: ["Divya"], joinedOn: null },
+    ];
+    const rows = [
+      { id: "rb-1", agent_name: "Asha", agent_status: { name: "OFFLINE" }, active_tickets: { chats: 0, emails: 0 } },
+      { id: "rb-2", agent_name: "Pooja  ", agent_status: { name: "ONLINE" }, active_tickets: { chats: 1, emails: 0 } },
+      { id: "rb-3", agent_name: "Divya", agent_status: { name: "BREAK" }, active_tickets: { chats: 0, emails: 0 } },
+    ];
+    const perfRows = [
+      { id: "rb-2", agent_name: "Pooja  ", inflow: { emails: { new_assigned: 7 } }, tickets_closed: { emails: { number: 3 } } },
+      { id: "rb-3", agent_name: "Divya", inflow: { emails: { new_assigned: 4 } }, tickets_closed: { emails: { number: 2 } } },
+    ];
+    const activeEmails: EmailConversation[] = [
+      email({ ticket_id: "e1", short_id: 101, assigned_human_agent: "Pooja", resolution_status: "OPEN" }),
+      email({ ticket_id: "e2", short_id: 102, assigned_human_agent: "Pooja ", resolution_status: CUSTOMER_RESPONDED, first_customer_message_at: "2026-12-21T10:00:00Z" }),
+      email({ ticket_id: "e3", short_id: 103, assigned_human_agent: "Pooja Verma", resolution_status: "WAITING_ON_AGENT" }),
+      email({ ticket_id: "e4", short_id: 104, assigned_human_agent: "Divya", resolution_status: "OPEN" }),
+      email({ ticket_id: "e5", short_id: 105, assigned_human_agent: "Lead User", resolution_status: CUSTOMER_RESPONDED }),
+      email({ ticket_id: "e6", short_id: 106, assigned_human_agent: null, resolution_status: "OPEN", first_customer_message_at: "2026-12-21T09:00:00Z" }),
+      email({ ticket_id: "e7", short_id: 107, assigned_human_agent: null, resolution_status: CUSTOMER_RESPONDED }),
+      email({ ticket_id: "e8", short_id: 108, assigned_human_agent: "Asha", resolution_status: "Answered" }),
+    ];
+    const closedEmailsToday: EmailConversation[] = [
+      ...Array.from({ length: 4 }, (_, i) => email({ ticket_id: `c${i}`, short_id: 200 + i, assigned_human_agent: "Pooja", resolution_status: "CLOSED", closed_at: "2026-12-22T14:00:00Z" })),
+      email({ ticket_id: "c-prev", short_id: 299, assigned_human_agent: "Asha", resolution_status: "CLOSED", closed_at: "2026-12-21T18:29:00Z" }),
+    ];
+
+    const res = emailLoads({ rows, irs, perfRows, activeEmails, closedEmailsToday, today: "2026-12-22", now });
+    expect(res.loads.map((l) => l.name)).toEqual(["Pooja Verma", "Divya Dalmia", "Lead User", "Asha"]);
+    expect(res.loads[0]).toMatchObject({ inInbox: 3, takenToday: 7, closedToday: 4, status: "ONLINE" });
+    expect(res.loads[1]).toMatchObject({ inInbox: 1, takenToday: 4, closedToday: 2, status: "BREAK" });
+    expect(res.loads[3]).toMatchObject({ inInbox: 0, takenToday: 0, closedToday: 0 });
+    expect(res.summary).toEqual({
+      agentsWithInbox: 3,
+      totalAssignedInbox: 5,
+      unassignedOpen: 1,
+      customerResponded: 3,
+      customerRespondedUnassigned: 1,
+      waitingOnAgent: 1,
+      openTooLongCount: 2,
+    });
+    expect(res.overdue.map((t) => t.shortId)).toEqual([106, 102]);
+    expect(res.toPull.map((t) => t.shortId)).toEqual([106, 107]);
   });
 });

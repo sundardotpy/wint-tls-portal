@@ -1,12 +1,13 @@
-// Route /analytics: the deck's controls from Robylon (queue, chats to pull, open too long, chats per agent, toggle report).
+// Route /analytics: the deck's controls from Robylon for Emails & Chats (agents, open too long, to pull, toggle report).
 import { Suspense } from "react";
 import { requireSession } from "@/core/auth";
 import { todayIST } from "@/core/dates";
 import { agentLoads, nameKey } from "@/modules/analytics/agents";
-import { Agents, OverdueChats, PullList, Summary, ToggleReport } from "@/modules/analytics/components/Analytics";
+import { Agents, EmailAgents, EmailOverdue, EmailPullList, EmailSummary, OverdueChats, PullList, Summary, ToggleReport } from "@/modules/analytics/components/Analytics";
 import { Refresh } from "@/modules/analytics/components/Refresh";
 import { KeepSnapshot } from "@/modules/analytics/components/Snapshot";
 import { Tabs } from "@/modules/analytics/components/Tabs";
+import { emailLoads } from "@/modules/analytics/emails";
 import { readRobylonLive } from "@/modules/analytics/live";
 import { pullList } from "@/modules/analytics/pull";
 import { getIrs, getRosterStatuses, savedToggle, saveToggle, toggleDays } from "@/modules/analytics/queries";
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 const clock = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
 
-export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ day?: string }> }) {
+export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ day?: string; channel?: string }> }) {
   await requireSession();
   const today = todayIST();
   const [live, irs, roster] = await Promise.all([
@@ -27,6 +28,15 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     getRosterStatuses(today),
   ]);
   const agents = typeof live === "string" ? null : agentLoads(live.rows, irs, today);
+  const emails = typeof live === "string" ? null : emailLoads({
+    rows: live.rows,
+    irs,
+    perfRows: live.perf,
+    activeEmails: live.activeEmails,
+    closedEmailsToday: live.closedEmailsToday,
+    today,
+    now: live.readAt,
+  });
   const todays = typeof live === "string" || !agents || live.day !== today ? [] : toggleReport(agents.loads, live.rows, live.taken, roster.statuses);
   // Every visit keeps the latest numbers; the evening check saves them when nobody is looking.
   if (todays.length) await saveToggle(today, todays);
@@ -38,7 +48,8 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     if (photo) photos.set(nameKey(a.robylon), photo);
   }
   const days = await toggleDays();
-  const asked = (await searchParams).day;
+  const sp = await searchParams;
+  const asked = sp.day;
   const day = asked && days?.includes(asked) ? asked : today;
   const saved = day === today ? null : await savedToggle(day);
   const report = (
@@ -46,6 +57,8 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       photos={photos}
       note={saved?.savedAt ? `Saved at ${clock.format(saved.savedAt)}.` : typeof live === "string" ? "" : `So far today, at ${clock.format(live.readAt)}.`} />
   );
+  const initialChannel = sp.channel === "chats" || Boolean(asked) ? "chats" : "emails";
+
   return (
     // Only a good read of today is worth showing again: not an error, and not a saved day someone picked.
     <KeepSnapshot readAt={typeof live === "string" || day !== today ? null : live.readAt.getTime()}>
@@ -56,21 +69,48 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           <Refresh readAt={typeof live === "string" ? null : live.readAt.getTime()} />
         </div>
       </header>
-      {typeof live === "string" || !agents ? (
+      {typeof live === "string" || !agents || !emails ? (
         <div className="flex flex-col gap-4">
           <Empty>{String(live)}</Empty>
           {!!days?.length && report}
         </div>
       ) : (
-        <div className="flex flex-col gap-4">
-          <Summary queue={waitingQueue(live.queue)} loads={agents.loads} others={agents.others} pull={pull} />
-          <Tabs tabs={[
-            { value: "agents", label: "Agents", content: <Agents {...agents} today={todays} held={live.held} now={live.readAt} roster={roster.statuses} photos={photos} /> },
-            { value: "overdue", label: "Open too long", content: <Suspense fallback={<Empty>Checking which chats have gone quiet…</Empty>}><OverdueChats photos={photos} /></Suspense> },
-            { value: "pull", label: "Chats to pull", content: <PullList list={pull} rosterEnds={roster.lastDay} photos={photos} /> },
-            { value: "toggle", label: "Toggle report", content: report },
-          ]} />
-        </div>
+        <Tabs
+          label="Channel"
+          square={false}
+          initialValue={initialChannel}
+          tabs={[
+            {
+              value: "emails",
+              label: "Emails",
+              content: (
+                <div className="flex flex-col gap-4">
+                  <EmailSummary summary={emails.summary} />
+                  <Tabs tabs={[
+                    { value: "agents", label: "Agents", content: <EmailAgents loads={emails.loads} unmatched={emails.unmatched} guessed={emails.guessed} now={live.readAt} roster={roster.statuses} photos={photos} /> },
+                    { value: "overdue", label: `Open too long (${emails.overdue.length})`, content: <EmailOverdue items={emails.overdue} photos={photos} /> },
+                    { value: "pull", label: `Emails to pull (${emails.toPull.length})`, content: <EmailPullList items={emails.toPull} /> },
+                  ]} />
+                </div>
+              ),
+            },
+            {
+              value: "chats",
+              label: "Chats",
+              content: (
+                <div className="flex flex-col gap-4">
+                  <Summary queue={waitingQueue(live.queue)} loads={agents.loads} others={agents.others} pull={pull} />
+                  <Tabs tabs={[
+                    { value: "agents", label: "Agents", content: <Agents {...agents} today={todays} held={live.held} emailCounts={emails.byRobylonName} now={live.readAt} roster={roster.statuses} photos={photos} /> },
+                    { value: "overdue", label: "Open too long", content: <Suspense fallback={<Empty>Checking which chats have gone quiet…</Empty>}><OverdueChats photos={photos} /></Suspense> },
+                    { value: "pull", label: "Chats to pull", content: <PullList list={pull} rosterEnds={roster.lastDay} photos={photos} /> },
+                    { value: "toggle", label: "Toggle report", content: report },
+                  ]} />
+                </div>
+              ),
+            },
+          ]}
+        />
       )}
     </KeepSnapshot>
   );

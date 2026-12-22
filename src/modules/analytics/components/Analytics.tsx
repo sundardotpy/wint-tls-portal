@@ -7,6 +7,7 @@ import { DataTable } from "@/core/ui/DataTable";
 import { Tag, type TagKind } from "@/core/ui/Tag";
 import { Empty } from "@/modules/work-distribution/components/ui";
 import { nameKey, statusCounts, type AgentLoad, type agentLoads, type Held } from "../agents";
+import { CUSTOMER_RESPONDED, EMAIL_OVERDUE_MINUTES, type EmailAgentLoad, type EmailQueueTicket, type emailLoads } from "../emails";
 import { readOverdueChats } from "../live";
 import { byUrgency, OVERDUE_MINUTES } from "../overdue";
 import type { pullList } from "../pull";
@@ -28,6 +29,7 @@ const wait = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m 
 const STATUS: Record<string, { label: string; kind: TagKind; dot: string }> = {
   ONLINE: { label: "Online", kind: "half", dot: "bg-brand-600" },
   UNAVAILABLE: { label: "Unavailable", kind: "extra", dot: "bg-extra" },
+  BREAK: { label: "Break", kind: "shift", dot: "bg-shift" },
   OFFLINE: { label: "Offline", kind: "neutral", dot: "bg-line-strong" },
 };
 const statusOf = (s: string) => STATUS[s] ?? { label: s, kind: "neutral" as const, dot: "bg-line-strong" };
@@ -76,7 +78,7 @@ export function Summary({ queue, loads, others, pull }: { queue: ReturnType<type
         note={queue.alert ? <b className="font-semibold text-leave">Above {QUEUE_ALERT_OVER}: ask agents to take chats.</b>
           : queue.oldestMinutes === null ? "Nobody is waiting." : `Oldest one wrote in ${wait(queue.oldestMinutes)} ago.`} />
       <Tile label="Chats with IRs" value={held} note={`Room for ${capacity} across IRs not offline.${elsewhere ? ` ${elsewhere} more with others.` : ""}`} />
-      <Tile label="IRs online" value={count("ONLINE")} note={`${count("UNAVAILABLE")} unavailable · ${count("OFFLINE")} offline`} />
+      <Tile label="IRs online" value={count("ONLINE")} note={`${count("UNAVAILABLE")} unavailable · ${count("BREAK")} break · ${count("OFFLINE")} offline`} />
       <Tile label="Chats to pull" value={pull ? pull.reduce((n, a) => n + a.chats, 0) : "–"}
         note={pull ? `Held by ${pull.length} off or unmarked today.` : "Today's roster is not filled in."} />
     </div>
@@ -91,8 +93,8 @@ const Fact = ({ label, children }: { label: string; children: React.ReactNode })
 );
 
 /** What opens when an agent's row is clicked: today's numbers and the chats they hold, waiting ones first. */
-function AgentDetail({ a, t, n, chats, roster, now }: {
-  a: AgentLoad; t?: ToggleRow; n: { open: number; waiting: number } | null; chats: Held[] | null; roster?: Status; now: Date;
+function AgentDetail({ a, t, n, chats, emailCount, roster, now }: {
+  a: AgentLoad; t?: ToggleRow; n: { open: number; waiting: number } | null; chats: Held[] | null; emailCount: number; roster?: Status; now: Date;
 }) {
   const s = statusOf(a.status), v = t && verdict(t);
   const quiet = (c: Held) => (c.last_activity_at ? Math.max(0, Math.floor((now.getTime() - Date.parse(c.last_activity_at)) / 60_000)) : 0);
@@ -105,7 +107,7 @@ function AgentDetail({ a, t, n, chats, roster, now }: {
       </div>
       <dl className="grid grid-cols-2 gap-2">
         <Fact label="Chats">{a.chats} of {a.cap}</Fact>
-        <Fact label="Emails">{a.emails}</Fact>
+        <Fact label="Emails">{emailCount}</Fact>
         <Fact label="Open">{n?.open ?? "–"}</Fact>
         <Fact label="Waiting on agent">{n?.waiting ?? "–"}</Fact>
         <Fact label="Chats taken today">{t?.chatsTaken ?? "–"}</Fact>
@@ -138,15 +140,15 @@ function AgentDetail({ a, t, n, chats, roster, now }: {
   );
 }
 
-export function Agents({ loads, others, unmatched, guessed, today, held, now, roster, photos }: ReturnType<typeof agentLoads> & {
-  today: ToggleRow[]; held: Held[] | null; now: Date; roster: Map<number, Status>; photos: Photos;
+export function Agents({ loads, others, unmatched, guessed, today, held, emailCounts, now, roster, photos }: ReturnType<typeof agentLoads> & {
+  today: ToggleRow[]; held: Held[] | null; emailCounts?: Map<string, number>; now: Date; roster: Map<number, Status>; photos: Photos;
 }) {
   const times = new Map(today.map((r) => [r.personId, r]));
   const counts = held && statusCounts(held);
   return (
     <div className="flex flex-col gap-2">
       <DataTable noun="agents" empty="No IR matched a Robylon agent." sortBy={{ column: 2, desc: false }}
-        filters={["Online", "Unavailable", "Offline"]}
+        filters={["Online", "Unavailable", "Break", "Offline"]}
         columns={[
           { label: "Agent" }, { label: "Status" },
           { label: "Chats", hint: "Chats held now against the cap: 7, or 5 for someone who joined in the last 30 days. Emails do not count towards it" },
@@ -157,17 +159,18 @@ export function Agents({ loads, others, unmatched, guessed, today, held, now, ro
         rows={loads.map((a) => {
           const s = statusOf(a.status), t = times.get(a.id);
           const n = counts && (counts.get(nameKey(a.robylon)) ?? { open: 0, waiting: 0 });
+          const emails = Math.max(a.emails, emailCounts?.get(nameKey(a.robylon)) ?? 0);
           return {
             id: a.id, search: a.name, filter: s.label,
             title: <span className="flex items-center gap-3"><Avatar name={a.name} src={photos.get(nameKey(a.name))} size={40} />{a.name}</span>,
-            detail: <AgentDetail a={a} t={t} n={n} chats={held && held.filter((h) => nameKey(h.assigned_human_agent ?? "") === nameKey(a.robylon))} roster={roster.get(a.id)} now={now} />,
+            detail: <AgentDetail a={a} t={t} n={n} chats={held && held.filter((h) => nameKey(h.assigned_human_agent ?? "") === nameKey(a.robylon))} emailCount={emails} roster={roster.get(a.id)} now={now} />,
             cells: [
               { sort: a.name, view: <Person name={a.name} photos={photos} dot={s.dot} /> },
               { sort: s.label, view: <Tag kind={s.kind}>{s.label}</Tag> },
               { sort: a.chats, view: (
                 <span className="inline-flex items-center gap-2">
                   <Meter value={a.chats} of={a.cap} over={a.chats > a.cap} text={`${a.chats} of ${a.cap}`} />
-                  {a.emails > 0 && <span className="whitespace-nowrap text-ink-3">+{a.emails} {a.emails === 1 ? "email" : "emails"}</span>}
+                  {emails > 0 && <span className="whitespace-nowrap text-ink-3">+{emails} {emails === 1 ? "email" : "emails"}</span>}
                 </span>
               ) },
               { sort: n?.open ?? -1, view: n?.open ?? "–" },
@@ -265,5 +268,177 @@ export function ToggleReport({ rows, days, day, today, note, photos }: { rows: T
           };
         })} />
     </div>
+  );
+}
+
+const EMAIL_STATUS: Record<string, { kind: TagKind; label: string }> = {
+  [CUSTOMER_RESPONDED]: { kind: "extra", label: "Customer responded" },
+  WAITING_ON_AGENT: { kind: "leave", label: "Waiting on agent" },
+  OPEN: { kind: "edited", label: "Open" },
+};
+const emailStatusOf = (status: string) => EMAIL_STATUS[status] ?? { kind: "neutral" as const, label: status };
+
+export function EmailSummary({ summary }: { summary: ReturnType<typeof emailLoads>["summary"] }) {
+  return (
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <Tile label="Agents w/ inbox" value={summary.agentsWithInbox}
+        note={`${summary.totalAssignedInbox} active ${summary.totalAssignedInbox === 1 ? "email" : "emails"} assigned right now.`} />
+      <Tile label="Unassigned open" alert={summary.unassignedOpen > 15} value={summary.unassignedOpen}
+        note={summary.unassignedOpen ? "OPEN emails (last 7 days) waiting in the queue." : "No unassigned OPEN emails."} />
+      <Tile label="Customer responded" value={summary.customerResponded}
+        note={`${summary.customerRespondedUnassigned} unassigned · active replies waiting.`} />
+      <Tile label="Waiting on agent" value={summary.waitingOnAgent}
+        note={`${summary.openTooLongCount} open over 24 h.`} />
+    </div>
+  );
+}
+
+function EmailAgentDetail({ a, roster, now }: { a: EmailAgentLoad; roster?: Status; now: Date }) {
+  const s = statusOf(a.status);
+  const age = (c: EmailAgentLoad["held"][number]) => {
+    const t = Date.parse(c.first_customer_message_at || c.created_at);
+    return Number.isFinite(t) ? Math.max(0, Math.floor((now.getTime() - t) / 60_000)) : 0;
+  };
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <Tag kind={s.kind}>{s.label}</Tag>
+        <span className="text-[12px] text-ink-2">Roster today: {roster ? STATUS_LABEL[roster] : "Not marked"}</span>
+      </div>
+      <dl className="grid grid-cols-3 gap-2">
+        <Fact label="In inbox">{a.inInbox}</Fact>
+        <Fact label="Taken today">{a.takenToday}</Fact>
+        <Fact label="Closed today">{a.closedToday}</Fact>
+      </dl>
+      <section>
+        <h3 className="mb-1 text-[12px] font-semibold text-ink-2">Inbox emails now</h3>
+        {!a.held.length ? (
+          <p className="text-[13px] text-ink-2">No active inbox emails.</p>
+        ) : (
+          <ul>
+            {[...a.held].sort((x, y) => age(y) - age(x)).map((c) => {
+              const st = emailStatusOf(c.resolution_status);
+              const subj = (c.extra?.subject || c.preview || "").trim();
+              return (
+                <li key={c.ticket_id} className="border-b border-line py-2.5 text-[13px] last:border-0">
+                  <span className="flex items-center gap-2">
+                    <ChatLink id={c.short_id} />
+                    <Tag kind={st.kind}>{st.label}</Tag>
+                    <span className="ml-auto whitespace-nowrap tabular-nums text-ink-3">{wait(age(c))}</span>
+                  </span>
+                  {subj && <span className="mt-1 block text-ink-2">{subj}</span>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}
+
+export function EmailAgents({ loads, unmatched, guessed, now, roster, photos }: Pick<ReturnType<typeof emailLoads>, "loads" | "unmatched" | "guessed"> & {
+  now: Date; roster: Map<number, Status>; photos: Photos;
+}) {
+  const maxInbox = Math.max(1, ...loads.map((l) => l.inInbox));
+  return (
+    <div className="flex flex-col gap-2">
+      <DataTable noun="agents" empty="No agents found." sortBy={null}
+        filters={["Has Inbox", "Online", "Unavailable", "Break", "Offline"]}
+        columns={[
+          { label: "Agent" },
+          { label: "Status" },
+          { label: "In inbox", hint: "Assigned OPEN, Customer responded, and Waiting on agent emails. Agents with active inbox emails are pinned to the top" },
+          { label: "Taken today", hint: "Emails newly assigned to this agent today in IST (from Robylon daily rollup)", right: true },
+          { label: "Closed today", hint: "Emails closed today in IST while assigned to this agent", right: true },
+        ]}
+        rows={loads.map((a) => {
+          const s = statusOf(a.status);
+          return {
+            id: a.key,
+            search: `${a.name} ${a.robylon}`,
+            filter: a.inInbox > 0 ? ["Has Inbox", s.label] : s.label,
+            title: <span className="flex items-center gap-3"><Avatar name={a.name} src={photos.get(nameKey(a.name))} size={40} />{a.name}</span>,
+            detail: <EmailAgentDetail a={a} roster={a.personId ? roster.get(a.personId) : undefined} now={now} />,
+            cells: [
+              { sort: a.name, view: <Person name={a.name} photos={photos} dot={s.dot} /> },
+              { sort: s.label, view: <Tag kind={s.kind}>{s.label}</Tag> },
+              {
+                sort: a.inInbox,
+                view: <Meter value={a.inInbox} of={maxInbox} over={a.inInbox >= 5} text={a.inInbox} />,
+              },
+              { sort: a.takenToday, view: a.takenToday },
+              { sort: a.closedToday, view: a.closedToday },
+            ],
+          };
+        })} />
+      {!!(guessed.length || unmatched.length) && (
+        <details className="text-[12px] leading-5 text-ink-2">
+          <summary className="cursor-pointer font-semibold">How names were matched{unmatched.length ? ` · ${unmatched.length} not found` : ""}</summary>
+          {!!guessed.length && <p className="mt-1">Matched by first name: {guessed.map((g) => `${g.name} = ${g.robylon}`).join(", ")}.</p>}
+          {!!unmatched.length && <p className="mt-1">No Robylon agent with this name: {unmatched.join(", ")}. Add their Robylon spelling as an alias.</p>}
+        </details>
+      )}
+    </div>
+  );
+}
+
+export function EmailOverdue({ items, photos }: { items: EmailQueueTicket[]; photos: Photos }) {
+  return (
+    <DataTable noun="emails" empty="No email has been open over 24 hours."
+      filters={["Customer responded", "Waiting on agent", "Open"]}
+      columns={[
+        { label: "Email", hint: "Opens the ticket in Robylon" },
+        { label: "Subject" },
+        { label: "Agent" },
+        { label: "Status" },
+        { label: "Open for", hint: `${Math.floor(EMAIL_OVERDUE_MINUTES / 60)} hours or more since the customer wrote in`, right: true },
+      ]}
+      rows={items.map((t) => {
+        const st = emailStatusOf(t.status);
+        return {
+          id: t.ticketId,
+          search: `${t.shortId} ${t.subject} ${t.requesterName} ${t.assignee ?? ""}`,
+          filter: st.label,
+          href: chatUrl(t.shortId),
+          cells: [
+            { sort: t.shortId, view: <ChatLink id={t.shortId} /> },
+            { sort: t.subject, view: <span className="block max-w-[340px] truncate" title={t.subject}>{t.subject}</span> },
+            { sort: t.assignee ?? "Unassigned", view: t.assignee ? <Person name={t.assignee} photos={photos} /> : <span className="text-ink-3">Unassigned</span> },
+            { sort: st.label, view: <Tag kind={st.kind}>{st.label}</Tag> },
+            { sort: t.minutes, view: wait(t.minutes) },
+          ],
+        };
+      })} />
+  );
+}
+
+export function EmailPullList({ items }: { items: EmailQueueTicket[] }) {
+  return (
+    <DataTable noun="emails" empty="No unassigned inbox emails to pull."
+      filters={["Customer responded", "Waiting on agent", "Open"]}
+      columns={[
+        { label: "Email", hint: "Opens the ticket in Robylon" },
+        { label: "Subject" },
+        { label: "Customer" },
+        { label: "Status" },
+        { label: "Waiting", hint: "Time since the customer first wrote in", right: true },
+      ]}
+      rows={items.map((t) => {
+        const st = emailStatusOf(t.status);
+        return {
+          id: t.ticketId,
+          search: `${t.shortId} ${t.subject} ${t.requesterName}`,
+          filter: st.label,
+          href: chatUrl(t.shortId),
+          cells: [
+            { sort: t.shortId, view: <ChatLink id={t.shortId} /> },
+            { sort: t.subject, view: <span className="block max-w-[340px] truncate" title={t.subject}>{t.subject}</span> },
+            { sort: t.requesterName, view: <span className="text-ink-2">{t.requesterName}</span> },
+            { sort: st.label, view: <Tag kind={st.kind}>{st.label}</Tag> },
+            { sort: t.minutes, view: wait(t.minutes) },
+          ],
+        };
+      })} />
   );
 }

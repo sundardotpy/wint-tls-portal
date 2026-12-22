@@ -422,7 +422,7 @@ export function EmailPullList({ items }: { items: EmailQueueTicket[] }) {
         { label: "Subject" },
         { label: "Customer" },
         { label: "Status" },
-        { label: "Waiting", right: true },
+        { label: "Waiting", hint: "Time since the customer first wrote in", right: true },
       ]}
       rows={items.map((t) => {
         const st = emailStatusOf(t.status);

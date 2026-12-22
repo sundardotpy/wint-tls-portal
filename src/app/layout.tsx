@@ -5,6 +5,7 @@ import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "@fontsource/instrument-serif";
 import "./globals.css";
+import { ThemeScript } from "./ThemeScript";
 
 export const metadata: Metadata = {
   title: "CX TL Portal",
@@ -24,7 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <ThemeScript code={themeScript} />
       </head>
       <body className="min-h-dvh font-sans">{children}</body>
     </html>

@@ -5,7 +5,7 @@ import { ChevronDown, ChevronsUpDown, ChevronUp, Info, Search } from "lucide-rea
 import { useState } from "react";
 import { cn } from "./cn";
 import { Sheet } from "./Sheet";
-import { arrange, type Row, type Sort } from "./table-rows";
+import { arrange, rowMatchesFilter, type Row, type Sort } from "./table-rows";
 
 export type Column = { label: string; hint?: string; right?: boolean };
 
@@ -30,7 +30,7 @@ export function DataTable({ columns, rows, filters = [], sortBy = null, empty, n
             {[null, ...filters].map((f) => (
               <button key={f ?? "All"} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}
                 className={cn("min-h-8 rounded-full border px-3 text-[12px] font-semibold", filter === f ? "border-ink bg-ink text-surface" : "border-line text-ink-2 hover:bg-sunken")}>
-                {f ?? "All"} <span className="ml-0.5 font-medium tabular-nums opacity-70">{f ? rows.filter((r) => r.filter === f).length : rows.length}</span>
+                {f ?? "All"} <span className="ml-0.5 font-medium tabular-nums opacity-70">{f ? rows.filter((r) => rowMatchesFilter(r, f)).length : rows.length}</span>
               </button>
             ))}
           </div>

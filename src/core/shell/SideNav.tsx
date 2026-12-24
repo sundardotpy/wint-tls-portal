@@ -16,7 +16,6 @@ import { NotifyButton } from "./SlotNotifier";
 import { openSettings } from "./settings-events";
 import { LogoJump, type LogoFlight } from "./LogoJump";
 
-const WIDTH = 260;
 
 /** The left nav for a laptop. Mobile uses MobileTabBar. */
 export function SideNav({ user, avatarUrl, hidden }: { user: string; avatarUrl?: string | null; hidden: string[] }) {
@@ -69,7 +68,7 @@ export function SideNav({ user, avatarUrl, hidden }: { user: string; avatarUrl?:
   const matches = q ? live.filter((m) => m.label.toLowerCase().includes(q)) : [];
 
   return (
-    <nav aria-label="Modules" style={{ width: WIDTH }}
+    <nav aria-label="Modules"
       className="fixed inset-y-0 left-0 z-30 hidden w-[260px] flex-col border-r border-line bg-sunken md:flex">
       <WorkspaceMenu logoRef={logoRef} logoHidden={flying} />
 

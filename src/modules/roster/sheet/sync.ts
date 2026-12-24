@@ -9,7 +9,7 @@ import { openComposioLive } from "@/modules/composio/live";
 import { readTool } from "@/modules/composio/read";
 import { DEFAULT_MODEL, interpretCells } from "./ai";
 import { parseSheet, sheetNotes, type SheetCell } from "./grid";
-import type { ParsedCell, PersonRef } from "./parse";
+import type { ParsedCell } from "./parse";
 import { buildDay, combos, fingerprint, type Entry } from "./plan";
 import { tlChanges, type TeamPerson, type TlChange } from "./teams";
 

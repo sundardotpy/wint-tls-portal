@@ -34,18 +34,11 @@ export async function publishSlots(input: z.input<typeof Publish>): Promise<{ ok
   try {
     await client.query("begin");
     await client.query("delete from tl_slots where date = $1", [date]);
-    for (let i = 0; i < order.length; i++) {
+    for (const [i, tlId] of [...order, ...evening].entries()) {
       await client.query(
         `insert into tl_slots (date, position, tl_id, start_time, end_time, published_at, published_by)
          values ($1, $2, $3, $4, $5, now(), $6)`,
-        [date, i + 1, order[i], minutesToTime(slots[i].start), minutesToTime(slots[i].end), session.name],
-      );
-    }
-    for (let i = 0; i < evening.length; i++) {
-      await client.query(
-        `insert into tl_slots (date, position, tl_id, start_time, end_time, published_at, published_by)
-         values ($1, $2, $3, $4, $5, now(), $6)`,
-        [date, order.length + i + 1, evening[i], minutesToTime(slots[order.length + i].start), minutesToTime(slots[order.length + i].end), session.name],
+        [date, i + 1, tlId, minutesToTime(slots[i].start), minutesToTime(slots[i].end), session.name],
       );
     }
     await client.query("commit");

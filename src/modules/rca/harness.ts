@@ -8,7 +8,7 @@ import { sourceContacts, type Contact } from "./found";
 import { BREAK_POINTS, CAUSES, JOURNEYS, OUTCOMES, PATTERNS } from "./framework";
 import { BADGE_TONES, EDGE_TONES, NODE_KINDS, ROW_TONES, RcaGraphSchema, normaliseGraph, type RcaGraph } from "./graph";
 import { hintFromValues, mergeIdentifiers, type IdHandle } from "./identifiers";
-import { streamCompletion, type ChatMessage, type LlmRole, type StreamResult, type ToolCallOut, type ToolSpec } from "./llm";
+import { streamCompletion, type ChatMessage, type LlmRole, type StreamResult, type ToolSpec } from "./llm";
 import { maskText } from "./mask";
 import { SKILL_NAMES, loadSkill } from "./skills";
 import { substituteHandles } from "./sources/handles";
@@ -62,8 +62,7 @@ export type HarnessEvent =
   | { type: "tool_start"; id: string; tool: string; label: string; queryPreview: string }
   | { type: "tool_done"; id: string; tool: string; label: string; status: "ok" | "empty" | "error"; ref?: string; error?: string; text?: string; customer?: string; contacts?: Contact[] }
   | { type: "text_delta"; delta: string }
-  | { type: "prompt_card"; card: PromptCardPayload }
-  | { type: "rca_published"; result: RcaPublishedPayload };
+  | { type: "prompt_card"; card: PromptCardPayload };
 
 /** A source read on an earlier turn of this chat, so follow-ups still have the evidence. */
 export type PriorSource = {
@@ -762,7 +761,6 @@ export async function runHarnessTurn(opts: {
           tree,
           graph: cleanGraph,
         };
-        opts.onEvent({ type: "rca_published", result: published });
         return {
           evidence,
           handles,

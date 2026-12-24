@@ -9,17 +9,20 @@ Internal portal for Wint Wealth's CX team leads. One place for the daily roster,
 | Nav tab | Route | What it does |
 |---|---|---|
 | Roster | `/roster` | The day's roster as board, table or week. TLs override a person's day; rules stop bad saves. |
-| TL Slots | `/slots` | Splits 10 AM to 7 PM across the TLs on duty, arranged by drag and drop, then published. Browser alert before a slot starts. |
+| TL Slots | `/slots` | Splits 10 AM to 7 PM (9 PM when a 12-to-9 TL is on duty) across the TLs on duty, arranged by drag and drop, then published. Browser alert before a slot starts. |
 | SQL Repo | `/sql` | Numbered SQL templates for support and ops. Fills in the user's details and builds the query; it never runs against the Wint database. Changes are listed as "Queries to run with Shashank". |
 | Tools | `/tools` | Links to the sheets, dashboards and portals the team uses. |
 | Current CX | `/people` | The people on the CX floor: add, edit, turn off. |
 | Workload | `/work-distribution` | Pick a task and a time frame: who is trained on it and who is not getting their share. |
+| Analytics | `/analytics` | Live Robylon view: chats per agent, waiting queue, overdue chats, morning pull list, toggle time and the email workload. |
+| RCA | `/rca` | Agent chat that turns a phone number, chat link or Slack thread into a sourced root cause record. Desktop only. Spec: [docs/RCA_MODULE.md](docs/RCA_MODULE.md). |
+| Actions | `/actions` | Runs a fixed list of Wint admin API actions, each one logged. Desktop only. |
 
 Roster and TL Slots are always on. Everyone can hide the other tabs in Settings > Tabs.
 
 ## Composio MCP
 
-External data (Robylon, Google Sheets, Slack) comes through one Composio MCP connector. Configure the connections and allowed tools on [dashboard.composio.dev](https://dashboard.composio.dev), then save the MCP server URL and project API key under **Admin > Composio**. The same page tests the connection, lists the exposed tools and runs one with JSON arguments.
+Google Sheets (roster sync) and the RCA sources (Robylon, Slack, CX QA Ops) come through one Composio MCP connector. Analytics reads Robylon directly, with its own sign-in on **Admin > Composio**; RCA uses that sign-in first when there is one. Configure the connections and allowed tools on [dashboard.composio.dev](https://dashboard.composio.dev), then save the MCP server URL and project API key under **Admin > Composio**. The same page tests the connection, lists the exposed tools and runs one with JSON arguments.
 
 Code: `src/modules/composio/` (MCP client) and `src/modules/admin/panels.tsx` (the admin tab).
 
@@ -35,7 +38,7 @@ Checks: `npm test` (vitest), `npm run typecheck`. SQL templates can also be run 
 
 ## Environment variables
 
-Copy `.env.example`. Only the first four are needed to run the portal.
+Copy `.env.example`. Only the first three are needed to run the portal. All but the first five can also be saved, encrypted, on the Admin page, where they win over the environment.
 
 | Variable | Used for |
 |---|---|
@@ -43,20 +46,25 @@ Copy `.env.example`. Only the first four are needed to run the portal.
 | `ACCESS_KEY` | The shared team key for sign in |
 | `SESSION_SECRET` | Signs the login cookie and encrypts saved secrets. Changing it makes saved settings unreadable |
 | `ROSTER_VIEW_KEY` | The key in the public read-only roster link `/view/<key>`. Unset means off |
-| `COMPOSIO_MCP_URL`, `COMPOSIO_API_KEY` | Composio MCP connector (also saved encrypted on Admin > Composio) |
+| `ADMIN_PASSWORD` | Opens `/admin`, on top of the team login. Unset means the admin area is off |
+| `COMPOSIO_MCP_URL`, `COMPOSIO_API_KEY` | Composio MCP connector |
+| `CRON_SECRET` | What the scheduler sends to `/api/analytics/check` |
+| `SLACK_BOT_TOKEN`, `SLACK_ALERT_CHANNEL_ID` | The queue alert in Slack. Unset means no alert |
+| `WINT_ADMIN_API_SECRET` | Account reactivation on the Actions tab |
+| `OPENCODE_API_KEY`, `OPENCODE_MODEL` | Reads roster cells and powers RCA |
+| `RCA_FETCH_MODEL`, `RCA_ANALYST_MODEL` | Override the two RCA models |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | Free-models router for AI write-ups |
 
 ## Repo map
 
 ```
 db/migrations/        SQL migrations (dbmate), numbered; each rolls back cleanly. Conventions: db/README.md
-db/seed/              tools-bookmarks.csv (source of the tools migration)
-docs/                 DEPLOY.md
-scripts/              build_tools_migration.py
-src/app/              routes: (portal) pages, (public) read-only roster, login, api (wint)
+docs/                 DEPLOY.md, RCA_MODULE.md
+tasks/                todo.md: what is still open
+src/app/              routes: (portal) pages, (public) read-only roster, login, api (wint, analytics, rca, robylon)
 src/core/             db, auth, dates (IST), channels, AI keys, app shell (nav, settings, notifiers), UI pieces
 src/modules/          one folder per module; registry.ts drives the nav
-  roster/ slots/ sql/ tools/ people/ work-distribution/ composio/
+  roster/ slots/ sql/ tools/ people/ work-distribution/ analytics/ rca/ wint-actions/ admin/ composio/ robylon/
 ```
 
 Every source file starts with a comment saying what it is. Read that first.

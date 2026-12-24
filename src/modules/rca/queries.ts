@@ -103,49 +103,20 @@ export async function listMessages(sessionId: number): Promise<RcaMessage[]> {
   return r.rows as RcaMessage[];
 }
 
-export async function listCases(ownerName: string, limit = 50): Promise<RcaCase[]> {
+export async function getCaseDetail(id: number, ownerName?: string): Promise<RcaCaseDetail | null> {
   const r = await pool.query(
     `select c.id, c.session_id as "sessionId", c.case_key as "caseKey", c.journey, c.problem, c.expected, c.actual,
             c.break_point as "breakPoint", c.break_reason as "breakReason", c.cause, c.escalation_trigger as "escalationTrigger",
             c.action, c.action_owner as "actionOwner", c.action_due::text as "actionDue", c.outcome, c.confidence,
             c.confidence_reason as "confidenceReason", c.pattern_tags as "patternTags",
             c.confirmed_by as "confirmedBy", c.confirmed_at::text as "confirmedAt",
-            c.created_at::text as "createdAt", c.updated_at::text as "updatedAt"
+            c.created_at::text as "createdAt", c.updated_at::text as "updatedAt",
+            c.writeup, c.graph, c.timeline, c.tree, c.sources
        from rca_cases c
        join rca_sessions s on s.id = c.session_id
-      where s.name = $1
-      order by c.updated_at desc limit $2`,
-    [ownerName, limit],
+      where c.id = $1 and ($2::text is null or s.name = $2)`,
+    [id, ownerName ?? null],
   );
-  return r.rows as RcaCase[];
-}
-
-export async function getCaseDetail(id: number, ownerName?: string): Promise<RcaCaseDetail | null> {
-  const r = ownerName
-    ? await pool.query(
-        `select c.id, c.session_id as "sessionId", c.case_key as "caseKey", c.journey, c.problem, c.expected, c.actual,
-                c.break_point as "breakPoint", c.break_reason as "breakReason", c.cause, c.escalation_trigger as "escalationTrigger",
-                c.action, c.action_owner as "actionOwner", c.action_due::text as "actionDue", c.outcome, c.confidence,
-                c.confidence_reason as "confidenceReason", c.pattern_tags as "patternTags",
-                c.confirmed_by as "confirmedBy", c.confirmed_at::text as "confirmedAt",
-                c.created_at::text as "createdAt", c.updated_at::text as "updatedAt",
-                c.writeup, c.graph, c.timeline, c.tree, c.sources
-           from rca_cases c
-           join rca_sessions s on s.id = c.session_id
-          where c.id = $1 and s.name = $2`,
-        [id, ownerName],
-      )
-    : await pool.query(
-        `select id, session_id as "sessionId", case_key as "caseKey", journey, problem, expected, actual,
-                break_point as "breakPoint", break_reason as "breakReason", cause, escalation_trigger as "escalationTrigger",
-                action, action_owner as "actionOwner", action_due::text as "actionDue", outcome, confidence,
-                confidence_reason as "confidenceReason", pattern_tags as "patternTags",
-                confirmed_by as "confirmedBy", confirmed_at::text as "confirmedAt",
-                created_at::text as "createdAt", updated_at::text as "updatedAt",
-                writeup, graph, timeline, tree, sources
-           from rca_cases where id = $1`,
-        [id],
-      );
   return (r.rows[0] as RcaCaseDetail) ?? null;
 }
 

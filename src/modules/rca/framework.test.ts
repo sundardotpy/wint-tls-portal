@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CAUSES, CAUSE_LABEL, HANDOFFS, HANDOFF_LABEL, JOURNEYS, JOURNEY_LABEL,
-  OUTCOMES, OUTCOME_LABEL, PATTERNS, PATTERN_LABEL, TREE_STAGES, TREE_STATES, TREE_STATE_LABEL, labelOf, normaliseStage,
+  OUTCOMES, OUTCOME_LABEL, PATTERNS, PATTERN_LABEL, TREE_STAGES, labelOf, normaliseStage,
 } from "./framework";
 
 describe("the RCA vocabulary", () => {
@@ -24,7 +24,6 @@ describe("the RCA vocabulary", () => {
     for (const c of CAUSES) expect(CAUSE_LABEL[c]).toBeTruthy();
     for (const j of JOURNEYS) expect(JOURNEY_LABEL[j]).toBeTruthy();
     for (const o of OUTCOMES) expect(OUTCOME_LABEL[o]).toBeTruthy();
-    for (const s of TREE_STATES) expect(TREE_STATE_LABEL[s]).toBeTruthy();
   });
 });
 

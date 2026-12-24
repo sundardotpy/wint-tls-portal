@@ -111,8 +111,7 @@ export function PeopleView({ people, today, canManage }: { people: PersonRow[]; 
                   <div className="min-w-0 flex-1 basis-44">
                     <p className="flex items-center gap-1.5">
                       <span className="truncate text-[14px] font-semibold">{p.name}</span>
-                      {p.team === "ir" && <LevelTag level={p.level} />}
-                      {p.team !== "ir" && p.level && <LevelTag level={p.level} />}
+                      <LevelTag level={p.level} />
                     </p>
                     <p className="truncate text-[12px] text-ink-2">
                       {p.team === "ir" ? (p.tlName ? `Team ${p.tlName}` : "No TL assigned") : TEAM_NAME[p.team]}

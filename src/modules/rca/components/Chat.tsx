@@ -8,7 +8,7 @@ import { Activity } from "./Activity";
 import { AskTlCard, SqlPromptCard } from "./PromptCards";
 import { RichText } from "./RichText";
 import { WriteupCard } from "./WriteupCard";
-import type { Draft, Evidence, Line } from "./types";
+import type { Draft, Line } from "./types";
 
 type Group = Line | { role: "tools"; rows: Line[] };
 
@@ -54,7 +54,6 @@ export function Chat({
   onSaveCase: (caseId: number, patch: Draft) => Promise<boolean>;
   onConfirmCase: (caseId: number, patch: Draft) => Promise<boolean>;
   confirmedCaseId: number | null;
-  evidence: Evidence[];
   children?: React.ReactNode;
 }) {
   const box = useRef<HTMLTextAreaElement>(null);

@@ -45,12 +45,12 @@ export async function clearSetting(key: string) {
 export type SettingStatus = {
   key: string; source: "admin" | "env" | "none";
   /** Shown for plain settings only; secrets show last4. */
-  value: string | null; last4: string | null; updatedAt: string | null; updatedBy: string | null;
+  value: string | null; last4: string | null;
 };
 
 /** Where each setting comes from right now, without ever returning a secret. */
 export async function settingStatuses(): Promise<Record<string, SettingStatus>> {
-  const rows = (await pool.query("select key, value_enc, updated_by, updated_at from admin_settings")).rows as { key: string; value_enc: string; updated_by: string; updated_at: string }[];
+  const rows = (await pool.query("select key, value_enc from admin_settings")).rows as { key: string; value_enc: string }[];
   const saved = new Map(rows.map((r) => [r.key, r]));
   const out: Record<string, SettingStatus> = {};
   for (const def of SETTINGS) {
@@ -60,7 +60,6 @@ export async function settingStatuses(): Promise<Record<string, SettingStatus>> 
     out[def.key] = {
       key: def.key, source: fromRow ? "admin" : process.env[def.key] ? "env" : "none",
       value: value && !def.secret ? value : null, last4: value && def.secret ? last4(value) : null,
-      updatedAt: fromRow && row ? new Date(row.updated_at).toISOString() : null, updatedBy: fromRow && row ? row.updated_by : null,
     };
   }
   return out;

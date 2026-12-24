@@ -105,22 +105,6 @@ export function normaliseGraph(raw: RcaGraph): RcaGraph {
   return { nodes, edges };
 }
 
-export function validateGraph(graph: RcaGraph | null | undefined): { ok: true } | { ok: false; error: string } {
-  if (!graph || !graph.nodes?.length) return { ok: false, error: "Graph has no nodes." };
-  const ids = new Set<string>();
-  for (const n of graph.nodes) {
-    if (!n.id || !n.title?.trim()) return { ok: false, error: "Every card node needs an id and title." };
-    if (ids.has(n.id)) return { ok: false, error: `Duplicate card node id: ${n.id}.` };
-    ids.add(n.id);
-  }
-  for (const e of graph.edges) {
-    if (!ids.has(e.fromNode) || !ids.has(e.toNode)) {
-      return { ok: false, error: `Edge ${e.id} points to a missing node.` };
-    }
-  }
-  return { ok: true };
-}
-
 /** Converts a legacy linear TreeNode + draft fields into an interactive node-of-cards graph. */
 export function graphFromLegacyTree(
   root: TreeNode | null | undefined,

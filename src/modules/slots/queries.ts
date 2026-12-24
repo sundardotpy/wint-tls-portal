@@ -5,7 +5,7 @@ import { timeToMinutes } from "@/core/dates";
 import { effectiveShift, type Shift } from "@/core/channels";
 
 export type DutyTL = { personId: number; name: string; avatarUrl: string | null; status: string; availability: string; channels: string[]; evening: boolean };
-export type PublishedSlot = { position: number; personId: number; name: string; start: number; end: number; publishedAt: string | null; publishedBy: string | null; avatarUrl: string | null };
+export type PublishedSlot = { personId: number; name: string; start: number; end: number; publishedAt: string | null; publishedBy: string | null; avatarUrl: string | null };
 
 /** TLs in the slot rotation who are on duty that day (working, extra day or half day). */
 export async function getDutyTLs(date: string): Promise<{ onDuty: DutyTL[]; off: DutyTL[] }> {
@@ -22,11 +22,10 @@ export async function getDutyTLs(date: string): Promise<{ onDuty: DutyTL[]; off:
 
 export async function getPublished(date: string): Promise<PublishedSlot[]> {
   const r = await pool.query(`
-    select s.position, s.tl_id as "personId", p.name, s.start_time::text as st, s.end_time::text as et,
+    select s.tl_id as "personId", p.name, s.start_time::text as st, s.end_time::text as et,
            s.published_at as "publishedAt", s.published_by as "publishedBy", p.avatar_url as "avatarUrl"
       from tl_slots s join people p on p.id = s.tl_id where s.date = $1 order by s.position`, [date]);
   return (r.rows as Record<string, unknown>[]).map((x) => ({
-    position: Number(x.position),
     personId: Number(x.personId),
     name: String(x.name),
     start: timeToMinutes(String(x.st)),

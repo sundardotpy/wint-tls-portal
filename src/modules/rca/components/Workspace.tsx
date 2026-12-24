@@ -430,7 +430,6 @@ export function Workspace({
           onSaveCase={(id, patch) => persistCase(id, "save", patch)}
           onConfirmCase={(id, patch) => persistCase(id, "confirm", patch)}
           confirmedCaseId={confirmedCaseId}
-          evidence={evidence}
         >
           {evidenceOpen && (
             <EvidencePanel

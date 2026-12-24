@@ -1,11 +1,9 @@
 "use client";
-// The portal's segmented control: RubberSegment in the page palette, so every switch looks and moves the same. The thumb stretches
-// across the gap and squashes into place, and can be dragged. NavSegmented is the same control where each choice is a page.
-
-import { useRouter } from "next/navigation";
+// The portal's segmented control, on shadcn's ToggleGroup. NavSegmented looks the same, and each choice is a link to a page.
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { cn } from "./cn";
-import RubberSegment from "./RubberSegment";
+import { cn } from "cn";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 export type SegmentedItem = { value: string; label: React.ReactNode; icon?: React.ReactNode };
 type Props = {
@@ -18,28 +16,52 @@ type Props = {
   square?: boolean;
   /** Stretch to the width of the row, with equal slots. */
   fill?: boolean;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md";
   /** Layout classes for the control's wrapper (margins, alignment). */
   className?: string;
 };
+type Look = Pick<Props, "square" | "fill" | "size">;
 
-const HEIGHT = { sm: 28, md: 36, lg: 44 };
+const scroller = "no-scrollbar max-w-full overflow-x-auto";
+const track = ({ square, fill }: Look) => cn("flex w-max gap-0.5 bg-sunken p-1", square ? "rounded-md" : "rounded-full", fill && "w-full");
+const item = ({ square, fill, size }: Look, on: boolean) => cn(
+  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap font-medium text-ink-2 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+  size === "sm" ? "h-7 min-w-7 px-2.5 text-xs pointer-coarse:h-9" : "h-8 px-3.5 text-[13px] pointer-coarse:h-10",
+  square ? "rounded-[7px]" : "rounded-full", fill && "min-w-0 flex-1",
+  on && "bg-surface font-semibold text-ink shadow-sm",
+);
 
-export function Segmented({ items, value, onChange, label, square, fill, size = "md", className }: Props) {
-  // The pick shows at once; the parent's value catches up when its state or route does.
+/** The pick shows at once; the parent's value catches up when its state or route does. */
+function useShown(value: string) {
   const [shown, setShown] = useState(value);
   useEffect(() => setShown(value), [value]);
+  return [shown, setShown] as const;
+}
+
+export function Segmented({ items, value, onChange, label, className, ...look }: Props) {
+  const [shown, setShown] = useShown(value);
   return (
-    <div className={cn("no-scrollbar -my-1 max-w-full py-1", fill ? "w-full" : "overflow-x-auto", className)}>
-    <RubberSegment aria-label={label} items={items} value={shown} onChange={(v) => { setShown(v); onChange(v); }}
-      trackColor="var(--bg-sunken)" thumbColor="var(--bg-surface)" textColor="var(--text)" activeTextColor="var(--text)"
-      size={size} radius={square ? 10 : HEIGHT[size] / 2} inset={square ? 3 : 4} equalSlots={!!fill}
-      stretch={100} squash={3} speed={1} glide={75} draggable className={cn("rubber-segment--portal", fill && "rubber-segment--fill")} />
+    <div className={cn(scroller, look.fill && "w-full", className)}>
+      {/* An empty value is a click on the choice already made. */}
+      <ToggleGroup type="single" aria-label={label} spacing={1} value={shown} onValueChange={(v) => { if (v) { setShown(v); onChange(v); } }} className={track(look)}>
+        {items.map((i) => (
+          <ToggleGroupItem key={i.value} value={i.value} className={cn(item(look, i.value === shown), "hover:bg-transparent data-[state=on]:bg-surface data-[state=on]:text-ink")}>{i.icon}{i.label}</ToggleGroupItem>
+        ))}
+      </ToggleGroup>
     </div>
   );
 }
 
-export function NavSegmented({ items, ...rest }: Omit<Props, "onChange" | "items"> & { items: (SegmentedItem & { href: string })[] }) {
-  const router = useRouter();
-  return <Segmented {...rest} items={items} onChange={(v) => { const to = items.find((i) => i.value === v)?.href; if (to) router.push(to); }} />;
+export function NavSegmented({ items, value, label, className, ...look }: Omit<Props, "onChange" | "items"> & { items: (SegmentedItem & { href: string })[] }) {
+  const [shown, setShown] = useShown(value);
+  return (
+    <nav aria-label={label} className={cn(scroller, look.fill && "w-full", className)}>
+      <div className={track(look)}>
+        {items.map((i) => (
+          <Link key={i.value} href={i.href} aria-current={i.value === shown ? "page" : undefined} className={item(look, i.value === shown)}
+            onClick={(e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey) setShown(i.value); }}>{i.icon}{i.label}</Link>
+        ))}
+      </div>
+    </nav>
+  );
 }

@@ -1,9 +1,11 @@
 // The six areas of the admin page. Each is a server component built from the same controls as before, laid out in two columns on a wide
 // screen so no area needs a long scroll.
+import { Alert } from "@/components/ui/alert";
+import { Card } from "@/components/ui/card";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { SETTINGS } from "@/core/config-defs";
-import { cn } from "@/core/ui/cn";
+import { cn } from "cn";
 import { todayIST } from "@/core/dates";
 import { connectedAt } from "@/modules/robylon/connection";
 import { checkDatabase, checkOpenCode, checkOpenRouter, fillTrainingFromRoster, giveEveryoneChatAndCalls, testRcaModels, testSlackAlert } from "./actions";
@@ -12,17 +14,9 @@ import { RosterSync } from "@/modules/roster/components/RosterSync";
 import { Runs, SettingField } from "./components/AdminUI";
 import type { AdminOverview } from "./queries";
 import { tabHref, type Tile, type Tone } from "./status";
+import { TitledCard } from "@/core/ui/TitledCard";
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-
-export function Card({ title, blurb, children, className }: { title: string; blurb?: string; children: React.ReactNode; className?: string }) {
-  return (
-    <section className={cn("flex flex-col gap-4 rounded-[22px] border border-line bg-surface p-5 md:p-6", className)}>
-      <header><h2 className="text-[16px] font-semibold">{title}</h2>{blurb && <p className="mt-1 text-[13px] leading-5 text-ink-2">{blurb}</p>}</header>
-      {children}
-    </section>
-  );
-}
 
 const Cols = ({ children, even }: { children: React.ReactNode; even?: boolean }) => <div className={cn("grid gap-5 xl:grid-cols-2", even ? "xl:items-stretch" : "xl:items-start")}>{children}</div>;
 const Col = ({ children }: { children: React.ReactNode }) => <div className="flex min-w-0 flex-col gap-5">{children}</div>;
@@ -45,10 +39,10 @@ export function OverviewPanel({ tiles }: { tiles: Tile[] }) {
     <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {tiles.map((t) => (
         <li key={t.title} className="contents">
-          <Link href={tabHref(t.tab)} className="group flex flex-col sm:min-h-[116px] gap-2 rounded-[20px] border border-line bg-surface p-5 transition-colors hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
+          <Card asChild className="group gap-2 p-5 transition-colors hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-[116px]"><Link href={tabHref(t.tab)}>
             <span className="flex items-center gap-2 text-[14px] font-semibold"><Dot tone={t.tone} />{t.title}<ChevronRight aria-hidden className="ml-auto size-4 text-ink-3 transition-transform duration-200 group-hover:translate-x-0.5" /></span>
             <span className="text-[13px] leading-5 text-ink-2">{t.text}</span>
-          </Link>
+          </Link></Card>
         </li>
       ))}
     </ul>
@@ -59,13 +53,13 @@ export function OverviewPanel({ tiles }: { tiles: Tile[] }) {
 async function RobylonCard({ error }: { error?: string }) {
   const since = await connectedAt();
   return (
-    <Card title="Robylon" blurb="The Analytics page reads Robylon directly, with one sign-in for the whole team. Robylon has no API key, so sign in with a Robylon account that can see the Wint Wealth workspace.">
-      {error && <p role="alert" className="text-[13px] font-medium text-leave">{error}</p>}
+    <TitledCard title="Robylon" hint="The Analytics page reads Robylon directly, with one sign-in for the whole team. Robylon has no API key, so sign in with a Robylon account that can see the Wint Wealth workspace.">
+      {error && <Alert variant="destructive">{error}</Alert>}
       <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px]">
         <span>{since ? `Connected on ${when(since.toISOString())}.` : "Not connected."}</span>
         <a href="/api/robylon/connect" className="font-semibold text-brand-700 underline">{since ? "Reconnect" : "Connect Robylon"}</a>
       </p>
-    </Card>
+    </TitledCard>
   );
 }
 
@@ -73,19 +67,19 @@ export function ComposioPanel({ o, robylonError }: { o: AdminOverview; robylonEr
   return (
     <Col>
       <RobylonCard error={robylonError} />
-      <Card title="Queue alert" blurb="When more than 15 chats are waiting, the scheduled check posts to Slack and names the TL on BOT chat. The check also saves the toggle report.">
+      <TitledCard title="Queue alert" hint="When more than 15 chats are waiting, the scheduled check posts to Slack and names the TL on BOT chat. The check also saves the toggle report.">
         <div>{["SLACK_ALERT_CHANNEL_ID", "SLACK_BOT_TOKEN", "CRON_SECRET"].map((k) => field(o, k))}</div>
         <Runs actions={[{ label: "Send a test message", run: testSlackAlert, confirm: "Post a test message in the alert channel?" }]} />
-      </Card>
-      <Card title="Connection" blurb="The MCP server configured on dashboard.composio.dev. The portal calls its tools with the project API key, so connect Google Sheets and Slack there instead of storing credentials here.">
+      </TitledCard>
+      <TitledCard title="Connection" hint="The MCP server configured on dashboard.composio.dev. The portal calls its tools with the project API key, so connect Google Sheets and Slack there instead of storing credentials here.">
         <div>{["COMPOSIO_MCP_URL", "COMPOSIO_API_KEY"].map((k) => field(o, k))}</div>
-      </Card>
-      <Card title="Test" blurb="Connects over MCP, lists the tools the server exposes, and lets you run one to check the result.">
+      </TitledCard>
+      <TitledCard title="Test" hint="Connects over MCP, lists the tools the server exposes, and lets you run one to check the result.">
         <ComposioTester />
-      </Card>
-      <Card title="Roster from the sheet" blurb="Reads one week of the Roster CX Team tab through Google Sheets on Composio. OpenCode Go (key under AI keys) reads each kind of cell; it gets the tags, colour and team, not names. Sync today writes at once; a week is written only when you press Write.">
+      </TitledCard>
+      <TitledCard title="Roster from the sheet" hint="Reads one week of the Roster CX Team tab through Google Sheets on Composio. OpenCode Go (key under AI keys) reads each kind of cell; it gets the tags, colour and team, not names. Sync today writes at once; a week is written only when you press Write.">
         <RosterSync start={todayIST()} />
-      </Card>
+      </TitledCard>
     </Col>
   );
 }
@@ -94,10 +88,10 @@ export function ComposioPanel({ o, robylonError }: { o: AdminOverview; robylonEr
 export function WintPanel({ o }: { o: AdminOverview }) {
   return (
     <Cols>
-      <Card title="Shared secret" blurb="Account reactivation needs a secret on top of the TL's own auth code. It is kept here, encrypted, and sent by the portal: TLs never see it. Everything else a TL needs (their agent ID and auth code) stays in their own browser.">
+      <TitledCard title="Shared secret" hint="Account reactivation needs a secret on top of the TL's own auth code. It is kept here, encrypted, and sent by the portal: TLs never see it. Everything else a TL needs (their agent ID and auth code) stays in their own browser.">
         <div>{field(o, "WINT_ADMIN_API_SECRET")}</div>
-      </Card>
-      <Card title="Action log" blurb="Every action run from the Actions tab: who, what, to whom (a user ID, or the last four digits of a mobile), and how it went. It never holds an auth code or a response.">
+      </TitledCard>
+      <TitledCard title="Action log" hint="Every action run from the Actions tab: who, what, to whom (a user ID, or the last four digits of a mobile), and how it went. It never holds an auth code or a response.">
         {o.actions.length ? (
           <ul className="text-[13px]">
             {o.actions.map((a, i) => (
@@ -110,7 +104,7 @@ export function WintPanel({ o }: { o: AdminOverview }) {
             ))}
           </ul>
         ) : <p className="text-[13px] text-ink-3">Nothing run yet.</p>}
-      </Card>
+      </TitledCard>
     </Cols>
   );
 }
@@ -119,17 +113,17 @@ export function WintPanel({ o }: { o: AdminOverview }) {
 export function AiPanel({ o }: { o: AdminOverview }) {
   return (
     <Cols>
-      <Card title="OpenCode Go & RCA Models" blurb="Reads roster cells and runs the two-model RCA harness (fetcher + analyst).">
+      <TitledCard title="OpenCode Go & RCA Models" hint="Reads roster cells and runs the two-model RCA harness (fetcher + analyst).">
         <div>{["OPENCODE_API_KEY", "OPENCODE_MODEL", "RCA_FETCH_MODEL", "RCA_ANALYST_MODEL"].map((k) => field(o, k))}</div>
         <Runs actions={[
           { label: "Check the key", run: checkOpenCode },
           { label: "Test RCA models", run: testRcaModels },
         ]} />
-      </Card>
-      <Card title="OpenRouter" blurb="Fallback router when OpenCode Go is not set.">
+      </TitledCard>
+      <TitledCard title="OpenRouter" hint="Fallback router when OpenCode Go is not set.">
         <div>{["OPENROUTER_API_KEY", "OPENROUTER_MODEL"].map((k) => field(o, k))}</div>
         <Runs actions={[{ label: "Check the key", run: checkOpenRouter }]} />
-      </Card>
+      </TitledCard>
     </Cols>
   );
 }
@@ -138,18 +132,18 @@ export function AiPanel({ o }: { o: AdminOverview }) {
 export function DatabasePanel({ o }: { o: AdminOverview }) {
   return (
     <Cols>
-      <Card title="What is in it" blurb={`Connected to ${o.db.name}. Latest migration ${o.db.latest} (${o.db.applied} applied).`}>
+      <TitledCard title="What is in it" hint={`Connected to ${o.db.name}. Latest migration ${o.db.latest} (${o.db.applied} applied).`}>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-0 text-[13px]">
           {Object.entries(o.db.counts).map(([t, n]) => <div key={t} className="flex justify-between gap-2 border-t border-line py-2"><dt className="text-ink-2">{t}</dt><dd className="font-medium">{n ?? "missing"}</dd></div>)}
         </dl>
-      </Card>
-      <Card title="Helpers" blurb="These only add rows or check the connection.">
+      </TitledCard>
+      <TitledCard title="Helpers" hint="These only add rows or check the connection.">
         <Runs actions={[
           { label: "Check the connection", run: checkDatabase },
           { label: "Fill Tasks Trained from the roster", run: fillTrainingFromRoster, confirm: "Add training rows for anyone who has held a task on the roster? Existing rows are kept." },
           { label: "Give everyone Chat and Calls", run: giveEveryoneChatAndCalls, confirm: "Mark every active associate as trained on Chat and Calls? Existing rows are kept." },
         ]} />
-      </Card>
+      </TitledCard>
     </Cols>
   );
 }

@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { navModules } from "@/modules/registry";
 import { MODULE_ICON } from "./icons";
-import { cn } from "../ui/cn";
+import { cn } from "cn";
 
 /** Phone tab bar. The tinted capsule behind the icon slides to the tab you tap, starting at the tap rather than when the page arrives. */
 export function MobileTabBar({ hidden }: { hidden: string[] }) {
@@ -47,7 +47,7 @@ export function MobileTabBar({ hidden }: { hidden: string[] }) {
         return (
           <Link key={m.key} href={m.href} data-key={m.key} aria-current={m.key === current ? "page" : undefined} onClick={() => setTarget(m.key)}
             className="relative z-10 flex min-h-11 flex-1 flex-col items-center justify-center gap-1 active:scale-[0.96]">
-            <span data-cap className="flex h-[30px] w-14 items-center justify-center rounded-full">
+            <span data-cap className={cn("flex h-[30px] w-14 items-center justify-center rounded-full", on && !box && "bg-brand-50")}>
               <Icon className={cn("size-5 transition-colors duration-200", on ? "text-ink" : "text-ink-3")} />
             </span>
             <span className={cn("text-[11px] transition-colors duration-200", on ? "font-semibold text-ink" : "font-medium text-ink-3")}>{m.label}</span>

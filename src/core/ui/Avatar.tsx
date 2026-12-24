@@ -1,5 +1,5 @@
 // Round avatar: the person's profile photo, or their initials.
-import { cn } from "./cn";
+import { cn } from "cn";
 
 export const initials = (n: string) =>
   n.split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase();

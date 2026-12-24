@@ -1,8 +1,9 @@
 // Route /admin: settings, connection checks and database helpers, behind the admin password (on top of the team login).
 // One area shows at a time (?tab=), with an overview of what is healthy first.
+import { Alert } from "@/components/ui/alert";
 import { requireSession } from "@/core/auth";
 import { adminEnabled, adminUser } from "@/core/admin";
-import { Button } from "@/core/ui/Button";
+import { Button } from "@/components/ui/button";
 import { lock } from "@/modules/admin/actions";
 import { AdminNav } from "@/modules/admin/AdminNav";
 import { GateForm } from "@/modules/admin/components/AdminUI";
@@ -21,7 +22,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     return (
       <div className="mx-auto flex max-w-sm flex-col gap-5 px-5 py-16">
         <header><h1 className="display text-[40px]">Admin</h1><p className="mt-1 text-[13px] text-ink-2">Settings, connection checks and database helpers.</p></header>
-        {adminEnabled() ? <GateForm /> : <p className="rounded-[14px] bg-extra-bg px-4 py-3 text-sm font-medium text-extra">The admin area is switched off. Set ADMIN_PASSWORD on the server to turn it on.</p>}
+        {adminEnabled() ? <GateForm /> : <Alert role="status" variant="warning">The admin area is switched off. Set ADMIN_PASSWORD on the server to turn it on.</Alert>}
       </div>
     );
   }
@@ -40,7 +41,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <h1 className="display text-[48px] md:text-[44px]">Admin</h1>
           <p className="mt-1 text-[13px] text-ink-2">Unlocked for {name}. A value saved here is used instead of the environment variable of the same name.</p>
         </div>
-        <form action={lock}><Button>Lock</Button></form>
+        <form action={lock}><Button variant="outline">Lock</Button></form>
       </header>
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-10">

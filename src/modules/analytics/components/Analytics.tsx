@@ -1,11 +1,16 @@
 // The Analytics views: summary tiles, and tables for agents, chats open too long, chats to pull and the toggle report.
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import { STATUS_LABEL, type Status } from "@/core/channels";
 import { Avatar } from "@/core/ui/Avatar";
-import { cn } from "@/core/ui/cn";
+import { cn } from "cn";
 import { DataTable } from "@/core/ui/DataTable";
 import { Tag, type TagKind } from "@/core/ui/Tag";
-import { Empty } from "@/modules/work-distribution/components/ui";
+import { Empty } from "@/components/ui/empty";
+import { Card } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Button } from "@/components/ui/button";
+import { Alert } from "@/components/ui/alert";
 import { nameKey, statusCounts, type AgentLoad, type agentLoads, type Held } from "../agents";
 import { CUSTOMER_RESPONDED, EMAIL_OVERDUE_MINUTES, type EmailAgentLoad, type EmailQueueTicket, type emailLoads } from "../emails";
 import { readOverdueChats } from "../live";
@@ -59,11 +64,11 @@ const Meter = ({ value, of, text, over }: { value: number; of: number; text: Rea
 
 function Tile({ label, value, note, alert }: { label: string; value: React.ReactNode; note: React.ReactNode; alert?: boolean }) {
   return (
-    <div className={cn("rounded-[18px] border border-line bg-surface p-4", alert && "border-leave bg-leave-bg")} role={alert ? "alert" : undefined}>
+    <Card className={cn("gap-0 p-4", alert && "border-leave bg-leave-bg")} role={alert ? "alert" : undefined}>
       <p className="text-[12px] font-semibold text-ink-2">{label}</p>
       <p className={cn("display mt-2 text-[40px]", alert && "text-leave")}>{value}</p>
       <p className="mt-1 text-[12px] leading-5 text-ink-2">{note}</p>
-    </div>
+    </Card>
   );
 }
 
@@ -86,7 +91,7 @@ export function Summary({ queue, loads, others, pull }: { queue: ReturnType<type
 }
 
 const Fact = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <div className="rounded-[14px] border border-line px-3.5 py-2.5">
+  <div className="rounded-lg border border-line px-3.5 py-2.5">
     <dt className="text-[11px] font-semibold text-ink-3">{label}</dt>
     <dd className="mt-0.5 text-[15px] font-semibold tabular-nums">{children}</dd>
   </div>
@@ -180,12 +185,12 @@ export function Agents({ loads, others, unmatched, guessed, today, held, emailCo
           };
         })} />
       {!!(guessed.length || others.length || unmatched.length) && (
-        <details className="text-[12px] leading-5 text-ink-2">
-          <summary className="cursor-pointer font-semibold">How names were matched{unmatched.length ? ` · ${unmatched.length} not found` : ""}</summary>
+        <Collapsible className="text-[12px] leading-5 text-ink-2">
+          <CollapsibleTrigger asChild><Button type="button" variant="quiet" size="sm" className="group -ml-3">How names were matched{unmatched.length ? ` · ${unmatched.length} not found` : ""}<ChevronDown className="transition-transform group-data-[state=open]:rotate-180" /></Button></CollapsibleTrigger><CollapsibleContent className="px-1">
           {!!guessed.length && <p className="mt-1">Matched by first name: {guessed.map((g) => `${g.name} = ${g.robylon}`).join(", ")}.</p>}
           {!!others.length && <p className="mt-1">Also holding chats, not matched to an IR: {others.map((o) => `${o.name} (${o.chats})`).join(", ")}.</p>}
           {!!unmatched.length && <p className="mt-1">No Robylon agent with this name: {unmatched.join(", ")}. Add their Robylon spelling as an alias.</p>}
-        </details>
+        </CollapsibleContent></Collapsible>
       )}
     </div>
   );
@@ -240,12 +245,11 @@ export function ToggleReport({ rows, days, day, today, note, photos }: { rows: T
     <div className="flex flex-col gap-2">
       <p className="text-[12px] leading-5 text-ink-2">Toggle on is Robylon&apos;s available time; break and calls is the rest of the logged-in time. {note}</p>
       {days === null ? (
-        <p className="text-[12px] font-medium text-extra">History is not being saved: the database change for it has not been applied.</p>
+        <Alert role="status" variant="warning">History is not being saved: the database change for it has not been applied.</Alert>
       ) : (
         <nav aria-label="Saved days" className="flex flex-wrap gap-1.5 text-[12px] font-semibold">
           {[today, ...days.filter((d) => d !== today)].map((d) => (
-            <Link key={d} href={d === today ? "/analytics" : `/analytics?day=${d}`} scroll={false} aria-current={d === day ? "page" : undefined}
-              className={cn("rounded-full border px-3 py-1", d === day ? "border-ink bg-ink text-surface" : "border-line text-ink-2 hover:bg-sunken")}>{d === today ? "Today" : d.slice(5)}</Link>
+            <Button key={d} asChild size="sm" variant={d === day ? "default" : "outline"}><Link href={d === today ? "/analytics" : `/analytics?day=${d}`} scroll={false} aria-current={d === day ? "page" : undefined}>{d === today ? "Today" : d.slice(5)}</Link></Button>
           ))}
         </nav>
       )}
@@ -373,11 +377,11 @@ export function EmailAgents({ loads, unmatched, guessed, now, roster, photos }: 
           };
         })} />
       {!!(guessed.length || unmatched.length) && (
-        <details className="text-[12px] leading-5 text-ink-2">
-          <summary className="cursor-pointer font-semibold">How names were matched{unmatched.length ? ` · ${unmatched.length} not found` : ""}</summary>
+        <Collapsible className="text-[12px] leading-5 text-ink-2">
+          <CollapsibleTrigger asChild><Button type="button" variant="quiet" size="sm" className="group -ml-3">How names were matched{unmatched.length ? ` · ${unmatched.length} not found` : ""}<ChevronDown className="transition-transform group-data-[state=open]:rotate-180" /></Button></CollapsibleTrigger><CollapsibleContent className="px-1">
           {!!guessed.length && <p className="mt-1">Matched by first name: {guessed.map((g) => `${g.name} = ${g.robylon}`).join(", ")}.</p>}
           {!!unmatched.length && <p className="mt-1">No Robylon agent with this name: {unmatched.join(", ")}. Add their Robylon spelling as an alias.</p>}
-        </details>
+        </CollapsibleContent></Collapsible>
       )}
     </div>
   );

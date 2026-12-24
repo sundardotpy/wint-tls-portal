@@ -1,4 +1,7 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "./shadcn.css";
+@custom-variant dark (&:is([data-theme="dark"] *));
 
 /* Warm paper palette from the Paper redesign ("CX TL Portal · Samantha redesign"). */
 :root {
@@ -94,12 +97,36 @@
   --color-shift-bg: var(--shift-bg);
   --color-late: var(--late);
   --color-late-bg: var(--late-bg);
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  /* shadcn/ui names (src/components/ui) on the same palette. */
+  --color-background: var(--bg-canvas);
+  --color-foreground: var(--text);
+  --color-card: var(--bg-surface);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--bg-surface);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--text);
+  --color-primary-foreground: var(--bg-surface);
+  --color-secondary: var(--bg-sunken);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--bg-sunken);
+  --color-muted-foreground: var(--text-2);
+  --color-accent: var(--bg-sunken);
+  --color-accent-foreground: var(--text);
+  --color-destructive: var(--leave);
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-ring: var(--brand-600);
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument), ui-serif, Georgia, serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --radius-md: 10px;
   --radius-lg: 14px;
   --radius-xl: 18px;
   --radius-2xl: 24px;
+}
+
+@layer base {
+  * { border-color: var(--border); }
 }
 
 html,
@@ -129,35 +156,15 @@ body {
   display: none;
 }
 
-/* Checkbox in the warm palette: soft border, moss fill with a paper-coloured tick. */
-.check {
-  appearance: none;
-  display: inline-grid;
-  place-content: center;
-  border: 1.5px solid var(--border-strong);
-  border-radius: 7px;
-  background: var(--bg-surface);
-  cursor: pointer;
-  transition: background-color 0.15s, border-color 0.15s, transform 0.1s;
-}
-.check:hover { border-color: var(--brand-600); }
-.check:active { transform: scale(0.94); }
-.check:checked {
-  background: var(--brand-600) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fbfaf5' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7'/%3E%3C/svg%3E") center / 72% no-repeat;
-  border-color: var(--brand-600);
-}
-.check:focus-visible { outline: 2px solid var(--brand-600); outline-offset: 2px; }
+/* The space for the scrollbar is always kept, so a short page, a long page and an open dialog are all the same width.
+   Radix pads the body for the scrollbar it hides; with the space kept, that padding would be the jump. */
+html { scrollbar-gutter: stable; }
+html body[data-scroll-locked] { margin-right: 0 !important; }
 
-/* Small motion. Everything here is switched off for people who ask for less movement. */
-@keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
-@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
-.pop { animation: pop 0.14s ease-out both; transform-origin: top; }
-.skeleton {
-  border-radius: 18px;
-  background: linear-gradient(90deg, var(--bg-sunken) 30%, color-mix(in srgb, var(--bg-sunken) 55%, var(--bg-surface)) 50%, var(--bg-sunken) 70%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s linear infinite;
-}
+/* ThemeToggle sets this for one frame, so every colour changes together instead of fading at its own speed. */
+.theme-switching * { transition: none !important; }
+
+/* People who ask for less movement get none. Not zero: Radix waits for an animation to end before it closes a panel. */
 @media (prefers-reduced-motion: reduce) {
-  .pop, .skeleton { animation: none; }
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

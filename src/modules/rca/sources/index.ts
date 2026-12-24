@@ -9,11 +9,7 @@ const WRITE_WORDS = new Set([
   "MOVE", "RENAME", "SCHEDULE", "MERGE", "GRANT", "REVOKE", "SUBSCRIBE", "UNSUBSCRIBE", "MANAGE",
 ]);
 
-export const CX_QA_OPS_READ_ALLOWLIST = new Set([
-  "CUSTOM_CX_QA_OPS_SEARCH_KB",
-  "CUSTOM_CX_QA_OPS_GET_GAP_TOPIC",
-  "CUSTOM_CX_QA_OPS_LIST_OPEN_AGENT_ISSUES",
-]);
+export const CX_QA_OPS_READ_ALLOWLIST = new Set(["CUSTOM_CX_QA_OPS_SEARCH_KB"]);
 
 export const SLACK_READ_ALLOWLIST = new Set([
   "SLACK_SEARCH_MESSAGES",
@@ -49,7 +45,7 @@ export function checkReadOnlyGate(slug: string, allow: Set<string> = ALL_READ_AL
   if (!slug || slug === "COMPOSIO_PROXY_EXECUTE") return "refused: proxy execution is disabled.";
   if (isWriteTool(slug)) return "refused: the RCA module only reads.";
   if (/cx_qa_ops/i.test(slug) && !CX_QA_OPS_READ_ALLOWLIST.has(slug)) {
-    return "refused: CX QA Ops is strictly read-only; only KB search, gap topic, and open-issue reads are allowed.";
+    return "refused: CX QA Ops is strictly read-only; only the KB search is allowed.";
   }
   if (!allow.has(slug)) return "refused: that tool is not on the read allowlist.";
   return null;

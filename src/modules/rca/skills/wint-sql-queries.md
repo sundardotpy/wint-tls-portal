@@ -1,14 +1,12 @@
-# Wint SQL Queries (RCA Read-Only Edition)
+# Writing the database check
 
-Use this skill whenever root cause analysis requires checking **live Wint customer database state** (KYC status/rejection, e-sign vs address proof name mismatch, bank account ownership, FD orders/Unity FD/Upswing PCI, demat details, AUM/Ivory grace period, referral mapping, mobile/email change cooling period, TRAI block status, or account deletion).
+Add a `dataCheck` when the answer sits in the Wint database: KYC status or rejection reason, e-sign and PAN names, bank account, FD orders, demat, AUM, referral mapping, mobile or email change cooling period, a blocked number, account deletion. The team lead runs it in Metabase and pastes the result back.
 
-## Hard Rules
-
-1. **Check `sql_list_templates` first.** If an existing read template in `/sql` already answers the question, reuse its exact table/column structure.
-2. **Strictly read-only (`SELECT` / `WITH` only) inside `propose_sql`.** Never emit `UPDATE`, `DELETE`, `INSERT`, `DROP`, `ALTER`, or `TRUNCATE` in `propose_sql`. If the final RCA fix requires a data change (e.g., `fix_esign_name`, `trai_reactivation`, `remove_mobile_change_cooling`, `pan_name_after_nsdl`), **reference that `/sql` template name in the final RCA write-up/action** ("Run `/sql` template `fix_esign_name` with Shashank").
-3. **Use handles for PII.** Write `'{{primary}}'` or `'{{secondary_1}}'` inside single quotes for phone numbers, emails, or PANs. The server substitutes the real value into the TL's Metabase SQL card without exposing raw PII to the model. For non-PII numeric `userid`, use the numeric value directly or `{{handle}}` if stored as a handle.
-4. **Never invent columns.** Use only confirmed tables/columns below. If you need an unconfirmed column, **list it in `guessedColumns`** and give a 1-line check note.
-5. **Postgres syntax & IST dates:** `(ts AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata')::date`. Select only needed columns; never `select *` on large tables without a `where`.
+1. **Start from a tested /sql template** when one fits. Join or trim it; keep its tables and columns.
+2. **One read-only statement** (`select`, or `with … select`). When data has to be changed, name the template in a next step instead: "Run /sql template `fix_esign_name` with Shashank".
+3. **Identifiers are handles:** `'{{mobile}}'`, `'{{email}}'`, `'{{pan}}'` in quotes, `{{userid}}` for the user ID. Use one even if it is not in the list of identifiers: the team lead is asked to fill it in. Never write a masked value (`…5983`).
+4. **Only the tables and columns below or in the templates.** List anything else in `unconfirmed`. For bonds, repayments and orders there are no confirmed tables: point to the Finder tab in `stillUnclear` instead of guessing a query.
+5. Select the few columns that settle the question. Dates in IST: `(ts at time zone 'UTC' at time zone 'Asia/Kolkata')::date`.
 
 ## Confirmed Tables & Columns
 

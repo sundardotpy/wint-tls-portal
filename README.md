@@ -15,7 +15,7 @@ Internal portal for Wint Wealth's CX team leads. One place for the daily roster,
 | Current CX | `/people` | The people on the CX floor: add, edit, turn off. |
 | Workload | `/work-distribution` | Pick a task and a time frame: who is trained on it and who is not getting their share. |
 | Analytics | `/analytics` | Live Robylon view: chats per agent, waiting queue, overdue chats, morning pull list, toggle time and the email workload. |
-| RCA | `/rca` | Agent chat that turns a phone number, chat link or Slack thread into a sourced root cause record. Desktop only. Spec: [docs/RCA_MODULE.md](docs/RCA_MODULE.md). |
+| RCA | `/rca` | Paste a Slack thread or Robylon link: what happened, what went wrong, what to do next, and a SQL query when more data is needed. Not in the phone tab bar. How it works: [docs/RCA_MODULE.md](docs/RCA_MODULE.md). |
 | Actions | `/actions` | Runs a fixed list of Wint admin API actions, each one logged. Desktop only. |
 
 Roster and TL Slots are always on. Everyone can hide the other tabs in Settings > Tabs.

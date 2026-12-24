@@ -4,6 +4,7 @@ import "server-only";
 import { pool } from "@/core/db";
 import { openMcp } from "@/modules/composio/client";
 import { accessToken, BASE, NotConnected } from "@/modules/robylon/connection";
+import { when } from "../dates";
 import { stripNotes } from "../mask";
 import { checkReadOnlyGate, sanitizeArgs } from "./index";
 
@@ -63,17 +64,23 @@ export function compactConversation(raw: unknown): string {
   }));
 
   const meta = conversationMeta(obj);
+  // Robylon says how many notes it left out in a line of its own.
+  const left = (Array.isArray(obj.notes) ? obj.notes : []).map((n) => Number(String(n).match(/^(\d+) internal note/)?.[1] ?? 0));
+  const notes = Math.max(withheld, ...left);
+  const day = (v: unknown) => (v ? when(String(v)) : undefined);
   return JSON.stringify({
     ticket_id: meta.ticket_id ?? meta.id,
     short_id: meta.short_id,
     status: meta.chat_status ?? meta.status ?? meta.resolution_status,
     channel: meta.channel,
-    created_at: meta.created_at,
-    handed_over_at: meta.handed_over_at,
-    closed_at: meta.closed_at,
+    times_are: "IST",
+    created_at: day(meta.created_at),
+    handed_over_at: day(meta.handed_over_at),
+    closed_at: day(meta.closed_at),
+    customer_rating: meta.rating ?? undefined,
     customer_phone: meta.customer_phone ?? meta.phone ?? meta.mobile,
     customer_email: meta.customer_email ?? meta.email,
-    withheld_internal_notes: withheld || undefined,
+    withheld_internal_notes: notes || undefined,
     turns: compactTurns,
   });
 }
@@ -95,6 +102,7 @@ export function compactSearchList(raw: unknown): string {
       ? ((obj.data as Record<string, unknown>).conversations as Record<string, unknown>[])
       : null;
   if (!convs) return JSON.stringify(obj).slice(0, 8_000);
+  if (!convs.length) return "";
 
   return JSON.stringify({
     total_count: obj.total_count ?? convs.length,
@@ -103,8 +111,8 @@ export function compactSearchList(raw: unknown): string {
       short_id: c.short_id,
       status: c.chat_status ?? c.status ?? c.resolution_status,
       channel: c.channel,
-      created_at: c.created_at,
-      last_activity_at: c.last_activity_at ?? c.updated_at,
+      created_at: c.created_at ? when(String(c.created_at)) : undefined,
+      last_activity_at: c.last_activity_at ? when(String(c.last_activity_at)) : undefined,
       agent: c.assigned_human_agent ?? c.owner,
       subject: c.subject ?? c.last_message ?? c.preview,
       share_url: c.short_id ? `https://app.robylon.ai/unified-inbox/share/${c.short_id}` : undefined,
@@ -193,7 +201,9 @@ export function createRobylonGateway(
     const done = (res: unknown, source: "robylon_oauth" | "composio") => {
       const meta = conversationMeta(res);
       const ref = shareRef || (meta.short_id ? `https://app.robylon.ai/unified-inbox/share/${meta.short_id}` : "");
-      return { raw: compactConversation(res), ref, customer: String(meta.requester_name ?? ""), source };
+      // Robylon stars out some names ("****kumar"). Half a name helps nobody, so it counts as unknown.
+      const name = String(meta.requester_name ?? "");
+      return { raw: compactConversation(res), ref, customer: name.includes("*") ? "" : name, source };
     };
 
     const tryDirect = async (id: string) => {
@@ -217,8 +227,9 @@ export function createRobylonGateway(
       if (/^\d+$/.test(cleanId)) {
         try {
           const found = await searchConversations({ query: cleanId, limit: 5 });
-          const parsed = JSON.parse(found.raw) as { conversations?: { ticket_id?: string }[] };
-          const uuid = parsed.conversations?.[0]?.ticket_id;
+          const parsed = JSON.parse(found.raw) as { conversations?: { ticket_id?: string; short_id?: number }[] };
+          // Search is free text: only the chat with this number will do, the first hit can be another customer's.
+          const uuid = parsed.conversations?.find((c) => String(c.short_id) === cleanId)?.ticket_id;
           if (uuid && uuid !== cleanId) {
             const retry = await tryDirect(uuid);
             if (retry) return done(retry, "robylon_oauth");

@@ -1,91 +1,33 @@
-// Shared UI types for the chat-first RCA workspace, controlled prompt cards, write-up, and interactive node-of-cards graph.
+// The lines of an RCA chat as the page shows them, and how saved messages become them.
 import type { FoundView } from "../found";
-import type { RcaGraph } from "../graph";
-import type { AskTlCardPayload, SqlCardPayload } from "../harness";
+import type { RcaMessage } from "../queries";
+import type { Summary } from "../summary";
 
-export type ToolRow = {
-  id?: string;
-  tool: string;
-  label?: string;
-  queryPreview?: string;
-  status: "running" | "ok" | "empty" | "error";
-  ref?: string;
-  error?: string;
-};
+export type Call = { id: string; label: string; queryPreview: string; status: "running" | "ok" | "empty" | "error"; ref?: string; error?: string };
+export type SummaryLine = { caseId: number; summary: Summary; found?: FoundView };
+export type Line = { id: string } & (
+  | { role: "tl"; body: string; isResult?: boolean }
+  | { role: "tool"; call: Call }
+  /** Shown while the page is open; it is not saved. */
+  | { role: "thinking"; text: string; running: boolean; startedAt: number; seconds: number }
+  | { role: "agent"; body: string }
+  | ({ role: "summary" } & SummaryLine)
+);
 
-export type TimelineItem = { at: string; source: string; ref: string; what: string };
-
-export type Line = {
-  id: number | string;
-  role: "user" | "agent" | "tool";
-  body?: string;
-  tool?: string;
-  label?: string;
-  queryPreview?: string;
-  status?: "running" | "ok" | "empty" | "error";
-  ref?: string;
-  error?: string;
-  promptCard?: AskTlCardPayload | SqlCardPayload;
-  answered?: boolean;
-  published?: {
-    caseId: number;
-    confidence: string;
-    confidenceReason: string;
-    writeup: string;
-    draft: Draft;
-    graph: RcaGraph;
-    timeline: TimelineItem[];
-    found?: FoundView;
-  };
-};
-
-export type Draft = {
-  journey: string;
-  problem: string;
-  expected: string;
-  actual: string;
-  breakPoint: string;
-  breakReason: string;
-  cause: string;
-  escalationTrigger: string;
-  action: string;
-  actionOwner: string;
-  actionDue: string | null;
-  outcome: string;
-  confidence: string;
-  confidenceReason: string;
-  patternTags: string[];
-  timeline: TimelineItem[];
-  tree: TreeNode;
-  sources: { source: string; status: string; ref: string; note: string }[];
-};
-
-export type TreeNode = {
-  id: string;
-  stage: string;
-  label: string;
-  state: string;
-  owner?: string | null;
-  cause?: string;
-  ref?: string;
-  children?: TreeNode[];
-};
-
-export type Evidence = {
-  id: number;
-  kind: string;
-  title: string;
-  body: string;
-  ref: string | null;
-  addedBy: string;
-  createdAt: string;
-};
-
-export type SessionSummary = {
-  id: number;
-  title: string;
-  status: string;
-  confidence: string | null;
-  activeCaseId: number | null;
-  updatedAt: string;
-};
+export function toLines(messages: RcaMessage[]): Line[] {
+  return messages.flatMap((m): Line[] => {
+    const id = String(m.id);
+    const meta = m.metadata as { kind?: string; label?: string; queryPreview?: string; error?: string } & Partial<SummaryLine>;
+    if (m.role === "tl") return [{ id, role: "tl", body: m.body, isResult: meta.kind === "sql_result" }];
+    if (m.role === "tool") {
+      return [{ id, role: "tool", call: {
+        id, label: meta.label ?? m.toolName ?? "", queryPreview: meta.queryPreview ?? m.body, status: (m.toolStatus as Call["status"]) ?? "ok",
+        ref: m.sourceRef ?? undefined, error: meta.error,
+      } }];
+    }
+    if (m.role !== "agent") return [];
+    if (meta.kind === "rca_summary" && meta.summary && meta.caseId) return [{ id, role: "summary", caseId: meta.caseId, summary: meta.summary, found: meta.found }];
+    // Write-ups from before the summary was split into parts show as their text.
+    return [{ id, role: "agent", body: m.body }];
+  });
+}

@@ -129,6 +129,8 @@ export async function streamCompletion(opts: {
   sessionKey?: string;
   signal?: AbortSignal;
   onTextDelta?: (delta: string) => void;
+  /** The model's thinking, as it comes. */
+  onReasoningDelta?: (delta: string) => void;
   onToolName?: (name: string) => void;
   fetchFn?: typeof fetch;
 }): Promise<StreamResult> {
@@ -218,6 +220,9 @@ export async function streamCompletion(opts: {
           choices?: {
             delta?: {
               content?: string;
+              /** OpenCode Go and DeepSeek send the thinking here; OpenRouter calls it `reasoning`. */
+              reasoning_content?: string;
+              reasoning?: string;
               tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[];
             };
           }[];
@@ -225,6 +230,8 @@ export async function streamCompletion(opts: {
         try { chunk = JSON.parse(data); } catch { continue; }
         const delta = chunk.choices?.[0]?.delta;
         if (!delta) continue;
+        const thinking = delta.reasoning_content || delta.reasoning;
+        if (typeof thinking === "string" && thinking) opts.onReasoningDelta?.(thinking);
         if (typeof delta.content === "string" && delta.content) {
           content += delta.content;
           opts.onTextDelta?.(delta.content);

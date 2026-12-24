@@ -1,14 +1,18 @@
 "use client";
 // Side panel to change one person's day (status, shift, half, channels, note).
 
-import * as Dialog from "@radix-ui/react-dialog";
-import { Check, X } from "lucide-react";
+import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { Check } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 import { CHANNELS, CHANNEL_LABEL, STATUS_LABEL, TEAM_LABEL, isWorking, type Channel, type Half, type Shift, type Status } from "@/core/channels";
 import { shortDate } from "@/core/dates";
 import { Tag } from "@/core/ui/Tag";
-import { Button } from "@/core/ui/Button";
-import { cn } from "@/core/ui/cn";
+import { Button } from "@/components/ui/button";
+import { Alert } from "@/components/ui/alert";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { KeepWhileClosing } from "@/core/ui/SidePanel";
 import { Segmented } from "@/core/ui/Segmented";
 import { saveOverride } from "../actions";
 import type { RosterRow } from "../types";
@@ -41,7 +45,6 @@ export function OverridePanel({ row, onClose }: { row: RosterRow | null; onClose
   }, [row]);
 
   const takesChannels = row && (row.team === "ir" || row.team === "tl") && isWorking(status);
-  const toggle = (c: Channel) => setChannels((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c]));
 
   function save() {
     if (!row) return;
@@ -62,41 +65,24 @@ export function OverridePanel({ row, onClose }: { row: RosterRow | null; onClose
   }
 
   return (
-    <Dialog.Root open={!!row} onOpenChange={(o) => !o && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-[#0f1a16]/40" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          className={cn(
-            "fixed z-50 flex flex-col bg-surface shadow-2xl outline-none",
-            "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-[20px]",
-            "md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[440px] md:rounded-none",
-          )}
-        >
-          {row && (
+    <Sheet open={!!row} onOpenChange={(o) => !o && onClose()}>
+        <SheetContent aria-describedby={undefined}>
+          <KeepWhileClosing open={!!row}>{row && (
             <>
-              <div className="flex justify-center pt-2.5 md:hidden"><span className="h-1 w-10 rounded bg-line-strong" /></div>
-              <div className="flex items-center gap-3 border-b border-line px-5 pb-4 pt-3 md:px-6 md:pt-5">
+              <div className="flex items-center gap-3 border-b border-line py-4 pr-16 pl-5 md:pl-6">
                 <div className="mr-auto">
-                  <Dialog.Title className="text-lg font-bold">{row.name}</Dialog.Title>
+                  <SheetTitle className="text-lg font-bold">{row.name}</SheetTitle>
                   <p className="text-xs text-ink-3">{shortDate(row.date)} · {TEAM_LABEL[row.team]}{row.tlName ? ` · Team ${row.tlName}` : ""}</p>
                 </div>
                 {row.source === "app" && <Tag kind="edited">Edited{row.updatedBy ? ` by ${row.updatedBy}` : ""}</Tag>}
-                <Dialog.Close aria-label="Close" className="rounded-md p-1.5 hover:bg-sunken"><X className="size-5" /></Dialog.Close>
               </div>
 
               <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-5 py-5 md:px-6">
                 <div className="flex flex-col gap-2">
                   <span className="text-xs font-semibold text-ink-2">Status</span>
-                  <div className="flex flex-wrap gap-2">
-                    {EDITABLE_STATUSES.map((s) => (
-                      <button key={s} type="button" onClick={() => setStatus(s)} aria-pressed={status === s}
-                        className={cn("min-h-9 rounded-lg border px-3 text-[13px] font-medium",
-                          status === s ? "border-brand-600 bg-brand-50 text-brand-700" : "border-line text-ink-2")}>
-                        {STATUS_LABEL[s]}
-                      </button>
-                    ))}
-                  </div>
+                  <ToggleGroup type="single" variant="outline" spacing={2} aria-label="Status" value={status} onValueChange={(v) => v && setStatus(v as Status)} className="flex-wrap">
+                    {EDITABLE_STATUSES.map((s) => <ToggleGroupItem key={s} value={s}>{STATUS_LABEL[s]}</ToggleGroupItem>)}
+                  </ToggleGroup>
                 </div>
 
                 {(status === "half_day" || status === "extra_day") && (
@@ -113,21 +99,14 @@ export function OverridePanel({ row, onClose }: { row: RosterRow | null; onClose
                       {row.team === "tl" ? "Supervising" : "Channels"}
                       {!takesChannels && <span className="font-normal text-ink-3"> · none on a non working day</span>}
                     </span>
-                    <div className="flex flex-wrap gap-2">
-                      {CHANNELS.map((c) => {
-                        const blocked = row.team === "ir" && c === "calls" && !row.isCallingTeam;
-                        const on = channels.includes(c);
-                        return (
-                          <button key={c} type="button" disabled={!takesChannels || blocked} onClick={() => toggle(c)} aria-pressed={on}
-                            title={blocked ? "Only calling team IRs take calls" : undefined}
-                            className={cn("flex min-h-10 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium disabled:opacity-40",
-                              on ? "border-brand-600 bg-brand-50 text-brand-700" : "border-line text-ink-2")}>
-                            {on && <Check className="size-4 text-brand-600" />}
-                            {CHANNEL_LABEL[c]}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <ToggleGroup type="multiple" variant="outline" size="lg" spacing={2} aria-label={row.team === "tl" ? "Supervising" : "Channels"} disabled={!takesChannels}
+                      value={channels} onValueChange={(v) => setChannels(v as Channel[])} className="flex-wrap">
+                      {CHANNELS.map((c) => (
+                        <ToggleGroupItem key={c} value={c} disabled={row.team === "ir" && c === "calls" && !row.isCallingTeam}>
+                          {channels.includes(c) && <Check className="text-brand-600" />}{CHANNEL_LABEL[c]}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
                     {row.team === "ir" && !row.isCallingTeam && <p className="text-[11px] text-ink-3">Not on the calling team, so Calls is off.</p>}
                   </div>
                 )}
@@ -143,29 +122,26 @@ export function OverridePanel({ row, onClose }: { row: RosterRow | null; onClose
                     <span className="block text-sm font-medium">Marked late</span>
                     <span className="block text-xs text-ink-3">Shows a Late tag on the board</span>
                   </span>
-                  <input type="checkbox" checked={late} onChange={(e) => setLate(e.target.checked)} className="peer sr-only" />
-                  <span className="relative h-6 w-10 rounded-full bg-line-strong transition-colors duration-200 peer-checked:bg-brand-600 peer-focus-visible:outline-2 peer-focus-visible:outline-brand-600 after:absolute after:left-[3px] after:top-[3px] after:size-[18px] after:rounded-full after:bg-surface after:shadow-sm after:transition-transform after:duration-300 after:ease-[cubic-bezier(0.3,1.2,0.4,1)] peer-checked:after:translate-x-4 motion-reduce:after:transition-none" />
+                  <Switch checked={late} onCheckedChange={setLate} />
                 </label>
 
                 <label className="flex flex-col gap-2">
                   <span className="text-xs font-semibold text-ink-2">Note (optional)</span>
-                  <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={300}
-                    placeholder="Why the change, for the other TLs"
-                    className="rounded-[10px] border border-line bg-surface px-3 py-2.5 text-base outline-none focus:border-brand-600 md:text-sm" />
+                  <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={300}
+                    placeholder="Why the change, for the other TLs" />
                 </label>
 
                 <p className="text-[11px] text-ink-3">Changes last until the 9:40 AM sync rewrites this day from the sheet.</p>
               </div>
 
-              {error && <p role="alert" className="mx-5 mb-2 rounded-lg bg-leave-bg px-3 py-2 text-sm font-medium text-leave md:mx-6">{error}</p>}
+              {error && <Alert variant="destructive" className="mx-5 mb-2 w-auto md:mx-6">{error}</Alert>}
               <div className="flex items-center justify-end gap-2.5 border-t border-line px-5 py-4 pb-[max(env(safe-area-inset-bottom),16px)] md:px-6">
-                <Dialog.Close asChild><Button variant="secondary">Cancel</Button></Dialog.Close>
-                <Button variant="primary" onClick={save} disabled={pending} className="flex-1 md:flex-none">{pending ? "Saving…" : "Save changes"}</Button>
+                <SheetClose asChild><Button variant="outline">Cancel</Button></SheetClose>
+                <Button onClick={save} disabled={pending} className="flex-1 md:flex-none">{pending ? "Saving…" : "Save changes"}</Button>
               </div>
             </>
-          )}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          )}</KeepWhileClosing>
+        </SheetContent>
+    </Sheet>
   );
 }

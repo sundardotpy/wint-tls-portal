@@ -5,7 +5,10 @@ import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { CHANNEL_LABEL, STATUS_LABEL, TEAM_LABEL, isWorking, type Channel } from "@/core/channels";
 import { Tag, STATUS_TAG } from "@/core/ui/Tag";
-import { cn } from "@/core/ui/cn";
+import { cn } from "cn";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { PersonCard } from "./PersonCard";
 import type { RosterRow } from "../types";
 
@@ -13,8 +16,10 @@ const ORDER: Channel[] = ["email", "chat", "calls", "orm", "sip", "repayment", "
 
 /** A person chip in the availability lists: a button when the roster is editable, plain text when it is read-only. */
 function Pill({ row, onOpen, children }: { row: RosterRow; onOpen?: (r: RosterRow) => void; children: React.ReactNode }) {
-  const cls = "flex min-h-9 items-center gap-2 rounded-full border border-line bg-canvas py-1 pl-3 pr-1.5 text-xs font-medium";
-  return onOpen ? <button onClick={() => onOpen(row)} className={cls}>{children}</button> : <span className={cls}>{children}</span>;
+  const cls = "min-h-9 rounded-full bg-canvas py-1 pl-3 pr-1.5 text-xs font-medium";
+  return onOpen
+    ? <Button variant="outline" onClick={() => onOpen(row)} className={cls}>{children}</Button>
+    : <span className={cn("flex items-center gap-2 border", cls)}>{children}</span>;
 }
 
 const VISIBLE = 5;          // doers visible before the list scrolls
@@ -28,10 +33,10 @@ function ChannelCard({ channel, rows, flagged, filtered, onOpen }: {
   const doers = rows.filter((r) => r.role === "doer");
   const scrolls = doers.length > VISIBLE;
   return (
-    <section aria-label={CHANNEL_LABEL[channel]} className="flex flex-col gap-2 rounded-[14px] border border-line bg-surface p-3">
+    <Card asChild className="gap-2 p-3"><section aria-label={CHANNEL_LABEL[channel]}>
       <header className="flex items-center gap-2 px-1 pb-1">
         <h2 className="text-sm font-semibold">{CHANNEL_LABEL[channel]}</h2>
-        <span className="rounded-full bg-sunken px-[7px] py-px text-[11px] font-semibold text-ink-2">{doers.length}</span>
+        <Badge variant="secondary">{doers.length}</Badge>
         {flagged.length > 0 && <span title={flagged.join(", ")} className="ml-auto"><AlertTriangle className="size-4 text-extra" /></span>}
       </header>
       {rows.length === 0 && <p className="px-1 py-3 text-xs text-ink-3">{filtered ? `No match on ${CHANNEL_LABEL[channel]}.` : `Nobody on ${CHANNEL_LABEL[channel]} yet.`}</p>}
@@ -52,7 +57,7 @@ function ChannelCard({ channel, rows, flagged, filtered, onOpen }: {
         </div>
       )}
       {scrolls && <p className="px-1 text-[11px] font-medium text-ink-3">{atEnd ? `All ${doers.length} shown` : `Scroll for ${doers.length - VISIBLE} more`}</p>}
-    </section>
+    </section></Card>
   );
 }
 
@@ -74,20 +79,20 @@ export function Board({ rows, violations, onOpen, filtered, beforeOthers }: {
             flagged={violations.filter((v) => v.channel === c).map((v) => v.rule)} filtered={filtered} onOpen={onOpen} />
         ))}
         {unassigned.length > 0 && (
-          <section className="flex flex-col gap-2 rounded-[14px] border border-dashed border-line-strong bg-surface p-3">
+          <Card asChild className="gap-2 border-dashed border-line-strong p-3"><section>
             <header className="flex items-center gap-2 px-1 pb-1">
               <h2 className="text-sm font-semibold">No channel yet</h2>
-              <span className="rounded-full bg-sunken px-[7px] py-px text-[11px] font-semibold text-ink-2">{unassigned.length}</span>
+              <Badge variant="secondary">{unassigned.length}</Badge>
             </header>
             {unassigned.map((r) => <PersonCard key={r.entryId} row={r} onOpen={onOpen} />)}
-          </section>
+          </section></Card>
         )}
       </div>
 
       {beforeOthers}
 
       {others.length > 0 && (
-        <section className="rounded-[14px] border border-line bg-surface px-4 py-3.5">
+        <Card asChild className="gap-0 px-4 py-3.5"><section>
           <h2 className="mb-2.5 text-sm font-semibold">Other teams · availability only</h2>
           <div className="flex flex-wrap gap-2">
             {others.map((r) => (
@@ -97,10 +102,10 @@ export function Board({ rows, violations, onOpen, filtered, beforeOthers }: {
               </Pill>
             ))}
           </div>
-        </section>
+        </section></Card>
       )}
 
-      <section className="rounded-[14px] border border-line bg-surface px-4 py-3.5">
+      <Card asChild className="gap-0 px-4 py-3.5"><section>
         <h2 className="mb-2.5 text-sm font-semibold">Not working today · {off.length}</h2>
         {off.length === 0 ? <p className="text-xs text-ink-3">Everyone is in.</p> : (
           <div className="flex flex-wrap gap-2">
@@ -112,7 +117,7 @@ export function Board({ rows, violations, onOpen, filtered, beforeOthers }: {
             ))}
           </div>
         )}
-      </section>
+      </section></Card>
     </div>
   );
 }

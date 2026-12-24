@@ -1,7 +1,8 @@
 // One person's card on the board.
 import { Avatar } from "@/core/ui/Avatar";
 import { LevelTag, Tag } from "@/core/ui/Tag";
-import { cn } from "@/core/ui/cn";
+import { cn } from "cn";
+import { Item } from "@/components/ui/item";
 import type { RosterRow } from "../types";
 
 export function metaFor(r: RosterRow): string {
@@ -18,8 +19,7 @@ export function metaFor(r: RosterRow): string {
 export function PersonCard({ row, onOpen }: { row: RosterRow; onOpen?: (r: RosterRow) => void }) {
   const tl = row.team === "tl";
   const className = cn(
-    "flex w-full items-center gap-2.5 rounded-[10px] border px-2.5 py-2 text-left",
-    onOpen && "transition-colors hover:border-brand-500 focus-visible:outline-2 focus-visible:outline-brand-600",
+    "w-full rounded-md",
     tl ? "border-brand-100 bg-brand-50" : "border-line bg-surface",
   );
   const body = (
@@ -41,6 +41,6 @@ export function PersonCard({ row, onOpen }: { row: RosterRow; onOpen?: (r: Roste
     </>
   );
   return onOpen
-    ? <button type="button" onClick={() => onOpen(row)} className={className}>{body}</button>
-    : <div className={className}>{body}</div>;
+    ? <Item asChild size="sm" className={cn(className, "hover:border-brand-500")}><button type="button" onClick={() => onOpen(row)}>{body}</button></Item>
+    : <Item size="sm" className={className}>{body}</Item>;
 }

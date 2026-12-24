@@ -18,8 +18,8 @@ export function MobileBrand() {
     <div className="flex items-center gap-2.5 px-4 pb-1 pt-4 md:hidden">
       <Logo className="h-6 shrink-0" />
       <span className="display mr-auto text-[22px]">CX TL Portal</span>
-      <NotifyButton className="flex size-10 items-center justify-center rounded-[14px] border border-line bg-surface text-ink-2 disabled:opacity-40" />
-      <SettingsButton className="flex size-10 items-center justify-center rounded-[14px] border border-line bg-surface text-ink-2" />
+      <NotifyButton />
+      <SettingsButton />
       <ThemeToggle />
     </div>
   );

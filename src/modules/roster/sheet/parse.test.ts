@@ -1,6 +1,6 @@
 // Checks how one roster cell is read by the written rules.
 import { describe, expect, it } from "vitest";
-import { matchPerson, parseCell, statusFromFill, tagsOf, type Fill, type PersonRef, type Team } from "./parse";
+import { matchPerson, parseCell, statusFromFill, tagsOf, type Fill, type PersonRef } from "./parse";
 
 const RED = { red: 1 }, LIME = { green: 1 }, YELLOW = { red: 1, green: 1 }, PINK = { red: 0.91764706, green: 0.81960785, blue: 0.8627451 };
 const WHITE = { red: 1, green: 1, blue: 1 }, SAGE = { red: 0.7137255, green: 0.84313726, blue: 0.65882355 };

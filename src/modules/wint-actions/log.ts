@@ -15,10 +15,10 @@ export async function finish(id: number, r: { ok: boolean; status: number; detai
   try { await pool.query("update wint_action_log set ok = $2, status = $3, detail = $4 where id = $1", [id, r.ok, r.status, r.detail.slice(0, 200)]); } catch { /* the row already exists from begin */ }
 }
 
-export type ActionLogRow = { at: string; who: string; action: string; target: string; ok: boolean | null; status: number | null; detail: string | null };
+export type ActionLogRow = { at: string; who: string; action: string; target: string; ok: boolean | null; status: number | null };
 export async function recentActions(limit = 40): Promise<ActionLogRow[]> {
   try {
-    const r = await pool.query("select at, who, action, target, ok, status, detail from wint_action_log order by id desc limit $1", [limit]);
+    const r = await pool.query("select at, who, action, target, ok, status from wint_action_log order by id desc limit $1", [limit]);
     return r.rows.map((x) => ({ ...x, at: new Date(x.at).toISOString() }));
   } catch {
     return [];

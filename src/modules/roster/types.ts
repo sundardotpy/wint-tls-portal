@@ -27,9 +27,6 @@ export type RosterRow = {
 export type Staffing = {
   channel: Channel;
   doers: number;
-  supervisors: number;
-  typicalLow: number | null;
-  typicalHigh: number | null;
 };
 
 export type Violation = { channel: string; rule: string; detail: string };

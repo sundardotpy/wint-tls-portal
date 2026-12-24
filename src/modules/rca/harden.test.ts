@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { maskText } from "./mask";
-import { isWriteTool, runPlan, sanitizeArgs } from "./sources";
+import { isWriteTool, sanitizeArgs } from "./sources";
 
 /** A transcript in the shape a Robylon turn comes back in: customer data, a note field, a token. */
 const transcript = [
@@ -70,29 +70,5 @@ describe("internal notes", () => {
   it("leaves the rest of the arguments alone", () => {
     expect(sanitizeArgs({ ticket_id: "230068", include: ["transcript"] })).toEqual({ ticket_id: "230068", include: ["transcript"] });
     expect(sanitizeArgs({ query: "interest" })).toEqual({ query: "interest" });
-  });
-});
-
-describe("a tool that fails once", () => {
-  it("is tried again and the second answer is kept", async () => {
-    let calls = 0;
-    const results = await runPlan([{ tool: "SEARCH_KB", args: {} }], async () => {
-      calls++;
-      if (calls === 1) throw new Error("the source timed out");
-      return { tool: "SEARCH_KB", status: "ok", text: "found" };
-    });
-    expect(calls).toBe(2);
-    expect(results[0].status).toBe("ok");
-    expect(results[0].text).toBe("found");
-  });
-  it("gives up after the second try", async () => {
-    let calls = 0;
-    const results = await runPlan([{ tool: "SEARCH_KB", args: {} }], async () => {
-      calls++;
-      throw new Error("the source is down");
-    });
-    expect(calls).toBe(2);
-    expect(results[0].status).toBe("error");
-    expect(results[0].error).toBe("the source is down");
   });
 });

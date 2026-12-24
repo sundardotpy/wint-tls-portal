@@ -104,14 +104,6 @@ export const SOURCE_LABEL: Record<TimelineSource, string> = {
 
 export const TREE_STATES = ["ok", "late", "wrong", "no_owner", "not_happened", "unknown"] as const;
 export type TreeState = (typeof TREE_STATES)[number];
-export const TREE_STATE_LABEL: Record<TreeState, string> = {
-  ok: "Worked",
-  late: "Late",
-  wrong: "Wrong",
-  no_owner: "No owner",
-  not_happened: "Never happened",
-  unknown: "Unknown",
-};
 
 /** The stages a tree node can sit on: the five handoffs, the two ends, and unknown. */
 export const TREE_STAGES = [...HANDOFFS, "customer", "issuer", "unknown"] as const;

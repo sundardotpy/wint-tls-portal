@@ -149,10 +149,8 @@ body {
 .check:focus-visible { outline: 2px solid var(--brand-600); outline-offset: 2px; }
 
 /* Small motion. Everything here is switched off for people who ask for less movement. */
-@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
 @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
-.rise { animation: rise 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 .pop { animation: pop 0.14s ease-out both; transform-origin: top; }
 .skeleton {
   border-radius: 18px;
@@ -161,5 +159,5 @@ body {
   animation: shimmer 1.4s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .rise, .pop, .skeleton { animation: none; }
+  .pop, .skeleton { animation: none; }
 }

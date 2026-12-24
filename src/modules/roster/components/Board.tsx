@@ -7,7 +7,7 @@ import { CHANNEL_LABEL, STATUS_LABEL, TEAM_LABEL, isWorking, type Channel } from
 import { Tag, STATUS_TAG } from "@/core/ui/Tag";
 import { cn } from "@/core/ui/cn";
 import { PersonCard } from "./PersonCard";
-import type { RosterRow, Staffing } from "../types";
+import type { RosterRow } from "../types";
 
 const ORDER: Channel[] = ["email", "chat", "calls", "orm", "sip", "repayment", "mld"];
 
@@ -20,8 +20,8 @@ function Pill({ row, onOpen, children }: { row: RosterRow; onOpen?: (r: RosterRo
 const VISIBLE = 5;          // doers visible before the list scrolls
 const ROW = 62;             // person card height (54) + gap (8)
 
-function ChannelCard({ channel, rows, staffing, flagged, filtered, onOpen }: {
-  channel: Channel; rows: RosterRow[]; staffing?: Staffing; flagged: string[]; filtered: boolean; onOpen?: (r: RosterRow) => void;
+function ChannelCard({ channel, rows, flagged, filtered, onOpen }: {
+  channel: Channel; rows: RosterRow[]; flagged: string[]; filtered: boolean; onOpen?: (r: RosterRow) => void;
 }) {
   const [atEnd, setAtEnd] = useState(false);
   const sup = rows.filter((r) => r.role === "supervisor");
@@ -56,8 +56,8 @@ function ChannelCard({ channel, rows, staffing, flagged, filtered, onOpen }: {
   );
 }
 
-export function Board({ rows, staffing, violations, onOpen, filtered, beforeOthers }: {
-  rows: RosterRow[]; staffing: Staffing[]; violations: { channel: string; rule: string; detail: string }[]; onOpen?: (r: RosterRow) => void; filtered: boolean;
+export function Board({ rows, violations, onOpen, filtered, beforeOthers }: {
+  rows: RosterRow[]; violations: { channel: string; rule: string; detail: string }[]; onOpen?: (r: RosterRow) => void; filtered: boolean;
   /** Rendered between the channel cards and "Other teams" (the pull card). */
   beforeOthers?: React.ReactNode;
 }) {
@@ -70,7 +70,7 @@ export function Board({ rows, staffing, violations, onOpen, filtered, beforeOthe
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {ORDER.map((c) => (
-          <ChannelCard key={c} channel={c} rows={byChannel(c)} staffing={staffing.find((s) => s.channel === c)}
+          <ChannelCard key={c} channel={c} rows={byChannel(c)}
             flagged={violations.filter((v) => v.channel === c).map((v) => v.rule)} filtered={filtered} onOpen={onOpen} />
         ))}
         {unassigned.length > 0 && (

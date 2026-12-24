@@ -21,8 +21,6 @@ export type RobylonGateway = {
   searchConversations: (opts: {
     query: string;
     limit?: number;
-    startDate?: string;
-    endDate?: string;
   }) => Promise<{ raw: string; source: "robylon_oauth" | "composio" | "local_index" }>;
 };
 
@@ -149,14 +147,12 @@ export function createRobylonGateway(
     return directPromise;
   };
 
-  const searchConversations: RobylonGateway["searchConversations"] = async ({ query, limit = 15, startDate, endDate }) => {
+  const searchConversations: RobylonGateway["searchConversations"] = async ({ query, limit = 15 }) => {
     const args: Record<string, unknown> = {
       workspace: WORKSPACE,
       search: query,
       limit: Math.min(limit, 25),
       filters: { channels: CHAT_CHANNELS },
-      ...(startDate ? { start_date: startDate } : {}),
-      ...(endDate ? { end_date: endDate } : {}),
     };
 
     const direct = await getDirect();

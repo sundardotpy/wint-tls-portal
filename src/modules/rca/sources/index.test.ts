@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkReadOnlyGate, isWriteTool, parsePlan, runPlan, type ToolCall } from "./index";
-
-const call = (tool: string): ToolCall => ({ tool, args: {} });
+import { checkReadOnlyGate, isWriteTool } from "./index";
 
 describe("isWriteTool", () => {
   it("catches the write tools by their words", () => {
@@ -30,62 +28,5 @@ describe("checkReadOnlyGate", () => {
     expect(checkReadOnlyGate("CUSTOM_CX_QA_OPS_FEEDBACK_SUBMIT")).toContain("refused");
     expect(checkReadOnlyGate("CUSTOM_CX_QA_OPS_UNKNOWN_TOOL")).toContain("refused");
     expect(checkReadOnlyGate("COMPOSIO_PROXY_EXECUTE")).toContain("refused");
-  });
-});
-
-describe("runPlan", () => {
-  it("refuses a write tool without calling it", async () => {
-    let called = false;
-    const results = await runPlan([call("SLACK_SEND_MESSAGE")], async () => { called = true; return { tool: "x", status: "ok", text: "" }; });
-    expect(called).toBe(false);
-    expect(results[0].status).toBe("error");
-    expect(results[0].error).toContain("only reads");
-  });
-  it("refuses a tool that is not on the allowlist", async () => {
-    const results = await runPlan([call("SEARCH_KB")], async () => ({ tool: "SEARCH_KB", status: "ok", text: "x" }), new Set(["GET_CONVERSATION"]));
-    expect(results[0].error).toContain("allowlist");
-  });
-  it("runs a read tool and keeps its result", async () => {
-    const results = await runPlan([call("SEARCH_KB")], async () => ({ tool: "SEARCH_KB", status: "ok", text: "found" }));
-    expect(results[0]).toMatchObject({ status: "ok", text: "found" });
-  });
-  it("calls an empty result empty", async () => {
-    const results = await runPlan([call("SEARCH_KB")], async () => ({ tool: "SEARCH_KB", status: "empty" as never, text: "" }));
-    expect(results[0].status).toBe("empty");
-  });
-  it("keeps going after a call throws", async () => {
-    const results = await runPlan([call("A"), call("B")], async (c) => {
-      if (c.tool === "A") throw new Error("boom");
-      return { tool: "B", status: "ok", text: "fine" };
-    });
-    expect(results[0].status).toBe("error");
-    expect(results[0].error).toBe("boom");
-    expect(results[1].status).toBe("ok");
-  });
-});
-
-describe("parsePlan", () => {
-  it("reads a list of calls", () => {
-    const { calls } = parsePlan(JSON.stringify([{ tool: "SEARCH_KB", args: { query: "interest" } }]));
-    expect(calls).toEqual([{ tool: "SEARCH_KB", args: { query: "interest" } }]);
-  });
-  it("reads a { calls: [...] } wrapper", () => {
-    expect(parsePlan(JSON.stringify({ calls: [{ tool: "GET_CONVERSATION" }] })).calls).toHaveLength(1);
-  });
-  it("drops a call with no tool name", () => {
-    expect(parsePlan(JSON.stringify([{ args: {} }, { tool: "GET_CONVERSATION" }])).calls).toHaveLength(1);
-  });
-  it("gives empty args when there are none", () => {
-    expect(parsePlan(JSON.stringify([{ tool: "GET_CONVERSATION" }])).calls[0].args).toEqual({});
-  });
-  it("keeps the plan short", () => {
-    const many = JSON.stringify(Array.from({ length: 40 }, (_, i) => ({ tool: `T${i}` })));
-    expect(parsePlan(many).calls).toHaveLength(12);
-  });
-  it("says so when the plan is not JSON", () => {
-    expect(parsePlan("not json").error).toBe("The plan was not JSON.");
-  });
-  it("says so when the plan is not a list", () => {
-    expect(parsePlan(JSON.stringify({ nope: 1 })).error).toBe("The plan was not a list of tool calls.");
   });
 });

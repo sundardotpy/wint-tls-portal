@@ -43,9 +43,8 @@ export async function addPerson(input: z.input<typeof AddPerson>): Promise<Actio
     await client.query("commit");
     refresh();
     return { ok: true };
-  } catch (e) {
+  } catch {
     await client.query("rollback").catch(() => {});
-    void e;
     return { ok: false, error: "Could not add the person. Try again." };
   } finally {
     client.release();

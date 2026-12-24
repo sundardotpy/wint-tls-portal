@@ -13,8 +13,6 @@ import { Runs, SettingField } from "./components/AdminUI";
 import type { AdminOverview } from "./queries";
 import { tabHref, type Tile, type Tone } from "./status";
 
-export type Overview = AdminOverview;
-
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 export function Card({ title, blurb, children, className }: { title: string; blurb?: string; children: React.ReactNode; className?: string }) {
@@ -29,7 +27,7 @@ export function Card({ title, blurb, children, className }: { title: string; blu
 const Cols = ({ children, even }: { children: React.ReactNode; even?: boolean }) => <div className={cn("grid gap-5 xl:grid-cols-2", even ? "xl:items-stretch" : "xl:items-start")}>{children}</div>;
 const Col = ({ children }: { children: React.ReactNode }) => <div className="flex min-w-0 flex-col gap-5">{children}</div>;
 
-const field = (o: Overview, key: string) => {
+const field = (o: AdminOverview, key: string) => {
   const d = SETTINGS.find((s) => s.key === key)!;
   return <SettingField key={key} def={{ key: d.key, label: d.label, secret: d.secret, hint: d.hint }} status={o.settings[key]} />;
 };
@@ -71,7 +69,7 @@ async function RobylonCard({ error }: { error?: string }) {
   );
 }
 
-export function ComposioPanel({ o, robylonError }: { o: Overview; robylonError?: string }) {
+export function ComposioPanel({ o, robylonError }: { o: AdminOverview; robylonError?: string }) {
   return (
     <Col>
       <RobylonCard error={robylonError} />
@@ -93,7 +91,7 @@ export function ComposioPanel({ o, robylonError }: { o: Overview; robylonError?:
 }
 
 // ---- Wint APIs ----
-export function WintPanel({ o }: { o: Overview }) {
+export function WintPanel({ o }: { o: AdminOverview }) {
   return (
     <Cols>
       <Card title="Shared secret" blurb="Account reactivation needs a secret on top of the TL's own auth code. It is kept here, encrypted, and sent by the portal: TLs never see it. Everything else a TL needs (their agent ID and auth code) stays in their own browser.">
@@ -118,7 +116,7 @@ export function WintPanel({ o }: { o: Overview }) {
 }
 
 // ---- AI keys ----
-export function AiPanel({ o }: { o: Overview }) {
+export function AiPanel({ o }: { o: AdminOverview }) {
   return (
     <Cols>
       <Card title="OpenCode Go & RCA Models" blurb="Reads roster cells and runs the two-model RCA harness (fetcher + analyst).">
@@ -137,7 +135,7 @@ export function AiPanel({ o }: { o: Overview }) {
 }
 
 // ---- Database ----
-export function DatabasePanel({ o }: { o: Overview }) {
+export function DatabasePanel({ o }: { o: AdminOverview }) {
   return (
     <Cols>
       <Card title="What is in it" blurb={`Connected to ${o.db.name}. Latest migration ${o.db.latest} (${o.db.applied} applied).`}>

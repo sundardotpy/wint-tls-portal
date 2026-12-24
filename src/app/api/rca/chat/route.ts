@@ -142,7 +142,6 @@ export async function POST(req: Request) {
           `insert into rca_messages (session_id, role, body, metadata) values ($1, 'tl', $2, $3)`,
           [rcaSessionId, maskedUserDisplay, JSON.stringify({ answerKind: body.answer?.kind ?? "free", typed })],
         );
-        send({ type: "tl", body: maskedUserDisplay });
 
         // Connected on first use: a follow-up that reads nothing should not wait for it.
         let composio: ReturnType<typeof createComposioRunner> | null = null;

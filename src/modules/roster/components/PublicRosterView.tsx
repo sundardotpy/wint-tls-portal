@@ -116,7 +116,7 @@ export function PublicRosterView({ base, date, today, view, rows, weekRows, mond
           </div>
         )}
 
-        {view === "board" && rows.length > 0 && <Board rows={shown} staffing={[]} violations={[]} filtered={filtered} />}
+        {view === "board" && rows.length > 0 && <Board rows={shown} violations={[]} filtered={filtered} />}
         {view === "table" && rows.length > 0 && <Table rows={shown} />}
         {week && <Week rows={shownWeek} monday={monday} today={today} />}
       </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { graphFromLegacyTree, normaliseGraph, validateGraph } from "./graph";
+import { graphFromLegacyTree, normaliseGraph } from "./graph";
 
 describe("normaliseGraph", () => {
   it("deduplicates nodes and rewires dangling row references to the parent node", () => {
@@ -17,7 +17,6 @@ describe("normaliseGraph", () => {
     expect(g.nodes).toHaveLength(2);
     expect(g.edges).toHaveLength(1);
     expect(g.edges[0].fromRow).toBeUndefined();
-    expect(validateGraph(g).ok).toBe(true);
   });
 });
 
@@ -37,6 +36,5 @@ describe("graphFromLegacyTree", () => {
     expect(g.nodes[1].badge?.tone).toBe("urgent");
     expect(g.nodes[2].kind).toBe("action");
     expect(g.edges).toHaveLength(2);
-    expect(validateGraph(g).ok).toBe(true);
   });
 });

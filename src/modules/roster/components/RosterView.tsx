@@ -109,7 +109,7 @@ export function RosterView({ date, today, view, user, rows, prevRows, prevDate, 
           <b className="font-semibold text-ink">No IRs are mapped to {user} yet.</b> My team lists the IRs whose TL is {user}.
         </div>
       )}
-      {view === "board" && rows.length > 0 && <Board rows={shown} staffing={staffing} violations={violations} onOpen={setOpen} filtered={filtered}
+      {view === "board" && rows.length > 0 && <Board rows={shown} violations={violations} onOpen={setOpen} filtered={filtered}
         beforeOthers={<PullCard pulls={pulls} staffing={staffing} yesterdayLabel={prevLabel} hasYesterday={prevRows.length > 0} onOpen={setOpen} />} />}
       {view === "table" && rows.length > 0 && <Table rows={shown} onOpen={setOpen} />}
       {view === "week" && <Week rows={shownWeek} monday={monday} today={today} onOpen={setOpen} />}

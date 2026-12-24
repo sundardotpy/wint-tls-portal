@@ -8,14 +8,19 @@ Migrations are plain SQL with dbmate markers (`-- migrate:up` / `-- migrate:down
 | Module | Tables and views |
 |---|---|
 | shared | `people`, `channel_rules`, enums for teams and levels |
-| roster | `roster_entries`, `roster_assignments`, views `roster_day`, `channel_staffing`, `roster_rule_violations`, `roster_sync_runs` (sync history), `roster_day_hash` (what the sheet said per day at the last Apps Script sync, so unchanged days are skipped and TL overrides survive) |
+| roster | `roster_entries`, `roster_assignments`, views `roster_day`, `channel_staffing`, `roster_rule_violations`, `roster_sync_runs` (sync history) |
 | slots | `tl_slots` (reads `roster_day` to find TLs on duty) |
 | tools | `tool_collections`, `tools` |
 | sql | `sql_templates` (templates with `{{placeholders}}`; the portal only builds SQL, it never runs it against the Wint database) |
-| cases | `cases` (priority, customer mobile and email found in the thread, saved last summary, `acked_at` for the Action needed flag), `case_threads` (Slack thread plus channel name), `case_messages` (every reply, with the alert log), `case_vips` (Slack user ids whose replies alert) |
+| people | `people_log`, `people_task_training` |
+| analytics | `analytics_toggle_days` (one row per agent per day) |
+| robylon | `robylon_connections` (the Robylon sign-in used by Analytics and RCA), `robylon_tickets` (RCA's fallback when Robylon is down) |
+| rca | `rca_sessions`, `rca_messages`, `rca_cases`, `rca_evidence` |
+| wint-actions | `wint_action_log` |
+| admin | `admin_settings` (encrypted settings) |
 
-Adding a module (Team Management, Leave Analytics, SQL Repo, API Repo, 1:1s):
-- Prefix new tables with the module name (`sqlrepo_queries`, `oneonone_notes`), except where the name is already unambiguous.
+Adding a module:
+- Prefix new tables with the module name (`rca_cases`, `oneonone_notes`), except where the name is already unambiguous.
 - Reference `people (id)`; do not copy names into module tables.
 - Put reference data the module needs on Neon (like `tools`) in its migration, since there is no seed.
 - Expose cross-module reads through a view, so the owning module can change its tables without breaking readers.

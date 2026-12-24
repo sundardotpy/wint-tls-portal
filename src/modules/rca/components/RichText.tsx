@@ -5,8 +5,7 @@ import { ExternalLink } from "lucide-react";
 function friendlyLinkLabel(url: string): string {
   const robylon = url.match(/robylon\.ai\/(?:[^/\s]+\/)?(?:unified-inbox\/share|conversations?)\/([A-Za-z0-9-]+)/i);
   if (robylon) return `Robylon #${robylon[1].slice(0, 12)}`;
-  const slack = url.match(/slack\.com\/archives\/([A-Z0-9]+)\/p(\d+)/i);
-  if (slack) return `Slack #${slack[1]}`;
+  if (/slack\.com\/archives\//i.test(url)) return "Slack thread";
   try {
     return new URL(url).hostname.replace(/^www\./, "");
   } catch {

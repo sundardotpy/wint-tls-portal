@@ -13,7 +13,7 @@ import { pullList } from "@/modules/analytics/pull";
 import { getIrs, getRosterStatuses, savedToggle, saveToggle, toggleDays } from "@/modules/analytics/queries";
 import { waitingQueue } from "@/modules/analytics/queue";
 import { toggleReport } from "@/modules/analytics/toggle";
-import { Empty } from "@/modules/work-distribution/components/ui";
+import { Empty } from "@/components/ui/empty";
 
 export const dynamic = "force-dynamic";
 

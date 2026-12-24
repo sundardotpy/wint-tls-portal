@@ -1,200 +1,100 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-import { runHarnessTurn, type FetchExecutors, type HarnessEvent } from "./harness";
+import { runHarnessTurn, type FetchExecutors, type HarnessCompleteFn, type HarnessEvent } from "./harness";
 
-const baseExecutors = (overrides?: Partial<FetchExecutors>): FetchExecutors => ({
-  robylonGet: async ({ ticketId }) => ({ raw: JSON.stringify({ ticket_id: ticketId, turns: [{ by: "customer", text: "FD delayed 9845465983" }] }), ref: `https://app.robylon.ai/unified-inbox/share/${ticketId}` }),
-  robylonSearch: async () => ({ raw: JSON.stringify({ conversations: [{ ticket_id: "t1", short_id: 227122 }] }) }),
-  slackSearch: async () => ({ raw: "No matches" }),
-  slackReadThread: async () => ({ raw: "Thread text" }),
-  kbSearch: async () => ({ raw: "KB: FD maturity takes T+1 working day." }),
-  kbGetGapTopic: async () => ({ raw: "" }),
-  kbListOpenIssues: async () => ({ raw: "" }),
-  listSqlTemplates: async () => JSON.stringify([{ key: "fd_details", title: "FD details", sql: "select * from fd_order where userid = {{user_id}}" }]),
-  ...overrides,
-});
-
-const validDraft = {
-  journey: "repayment",
-  problem: "FD maturity delayed past T+1.",
-  expected: "Credited in T+1 working day per KB.",
-  actual: "Pending after 3 days.",
-  breakPoint: "internal_to_issuer",
-  breakReason: "Bank trace not raised.",
-  cause: "partner",
-  escalationTrigger: "Customer followed up twice.",
-  action: "Escalate to bank partner and update customer.",
-  actionOwner: "Asset Ops",
-  actionDue: "2026-12-20",
-  outcome: "open",
-  confidence: "high",
-  confidenceReason: "Confirmed via Robylon, KB, and SQL output.",
-  patternTags: ["P3"],
-  timeline: [{ at: "2026-12-15T08:00:00Z", source: "robylon", ref: "https://app.robylon.ai/unified-inbox/share/227122", what: "Customer reported delay." }],
-  tree: { id: "n1", stage: "internal_to_issuer", label: "Bank delayed payout", state: "wrong", cause: "partner", owner: "Asset Ops" },
-  sources: [{ source: "robylon", status: "ok", ref: "https://app.robylon.ai/unified-inbox/share/227122", note: "Read transcript" }],
+const CHAT = "https://app.robylon.ai/unified-inbox/share/227122";
+const calls: string[] = [];
+const executors: FetchExecutors = {
+  robylonGet: async ({ ticketId }) => { calls.push(`chat ${ticketId}`); return { raw: "customer: FD delayed, call 9845465983", ref: CHAT }; },
+  robylonSearch: async ({ query }) => { calls.push(`chats ${query}`); return { raw: "" }; },
+  slackSearch: async ({ query }) => { calls.push(`slack ${query}`); return { raw: "" }; },
+  slackReadThread: async ({ channel, ts }) => { calls.push(`thread ${channel} ${ts}`); return { raw: `[16 Dec] Person 1: stuck, see ${CHAT}` }; },
+  kbSearch: async () => ({ raw: "FD maturity takes T+1 working day." }),
 };
+const summary = {
+  verdict: "The FD payout is late and nobody told the customer.",
+  whatHappened: [{ at: "2026-12-16 19:30", what: "Customer 9845465983 asked for the money.", ref: "Robylon #227122" }],
+  whatWentWrong: ["The agent should have raised it the same day; it was not raised."],
+  nextSteps: [{ owner: "CX", step: "Raise it in #asset_repayment_issues." }],
+  confidence: "high", stillUnclear: "", journey: "repayment", breakPoint: "agent_to_internal_team", cause: "agent", outcome: "open", patternTags: ["P1"],
+};
+const call = (name: string, args: Record<string, unknown>) => ({ content: "", toolCalls: [{ id: name, name, arguments: args }] });
+const done = { content: "done", toolCalls: [] };
+const analyst = (...replies: Awaited<ReturnType<HarnessCompleteFn>>[]): HarnessCompleteFn =>
+  async ({ role }) => (role === "fetch" ? done : replies.shift() ?? done);
 
-const validGraph = {
-  nodes: [
-    { id: "sym", column: 0, kind: "symptom", typeLabel: "SYMPTOM", title: "FD Maturity Delay", rows: [{ id: "r1", label: "Delay", value: "3 days", tone: "bad" }] },
-    { id: "cause", column: 2, kind: "cause", typeLabel: "ROOT CAUSE", title: "Partner Bank", badge: { label: "Break point", tone: "urgent" }, rows: [] },
-  ],
-  edges: [{ id: "e1", fromNode: "sym", fromRow: "r1", toNode: "cause", tone: "break" }],
+const run = (over: Partial<Parameters<typeof runHarnessTurn>[0]>) => {
+  calls.length = 0;
+  return runHarnessTurn({ input: "Check this", history: [], handles: {}, toRead: [], sessionKey: "t", executors, onEvent: () => {}, ...over });
 };
 
 describe("runHarnessTurn", () => {
-  it("runs deterministic Turn-1 pre-fetch, calls fetch -> analyst, and pauses on ask_tl", async () => {
-    const events: HarnessEvent[] = [];
-    let roles: string[] = [];
-
-    const res = await runHarnessTurn({
-      input: "Check #227122",
-      history: [],
-      handles: { primary: "227122" },
-      sessionKey: "rca-1",
-      executors: baseExecutors(),
-      onEvent: (e) => events.push(e),
-      complete: async ({ role }) => {
-        roles.push(role);
-        if (role === "fetch") return { content: "Fetched chat #227122.", toolCalls: [] };
-        return {
-          content: "",
-          toolCalls: [{
-            id: "a1",
-            name: "ask_tl",
-            arguments: {
-              question: "Did Asset Ops share a bank UTR?",
-              hypothesis: "Likely pending at partner bank without trace.",
-              options: ["Yes, UTR shared", "No UTR raised yet"],
-            },
-          }],
-        };
-      },
+  it("reads a pasted Slack thread, then the chat it names, then that customer's other chats", async () => {
+    const res = await run({
+      handles: { thread: "C04GPTW0H1S/1797415128.426029" }, toRead: ["thread"], complete: analyst(call("write_summary", summary)),
     });
-
-    expect(roles).toEqual(["fetch", "analyst"]);
-    expect(events.some((e) => e.type === "tool_start" && e.tool === "robylon_get_chat")).toBe(true);
-    expect(res.addedHandles.some((h) => h.kind === "phone")).toBe(true);
-    expect(res.promptCard?.kind).toBe("ask_tl");
+    expect(calls).toContain("thread C04GPTW0H1S 1797415128.426029");
+    expect(calls).toContain("chat 227122");
+    // Saved and shown masked, with a real link and an IST time.
+    expect(res.summary?.whatHappened).toEqual([{ at: "16 Dec, 19:30", what: "Customer …5983 asked for the money.", ref: CHAT }]);
+    expect(res.handles.mobile).toBe("9845465983");
+    expect(res.summary?.dataCheck).toBeUndefined();
   });
 
-  it("substitutes handles into displaySql on propose_sql without exposing raw PII to LLM", async () => {
-    const res = await runHarnessTurn({
-      input: "Check DB for this user",
-      history: [],
-      handles: { primary: "9845465983" },
-      skipInitialFetch: true,
-      sessionKey: "rca-2",
-      executors: baseExecutors(),
-      onEvent: () => {},
-      complete: async () => ({
-        content: "",
-        toolCalls: [{
-          id: "sql1",
-          name: "propose_sql",
-          arguments: {
-            title: "Lookup user by mobile",
-            reason: "Need userid to inspect FD orders.",
-            sql: "SELECT userid FROM usertable WHERE usermobilenumber = '{{primary}}';",
-          },
-        }],
-      }),
+  it("says so when the link cannot be opened, without asking a model", async () => {
+    const complete = vi.fn();
+    const res = await run({
+      handles: { ticket: "227122" }, toRead: ["ticket"], complete,
+      executors: { ...executors, robylonGet: async () => { throw new Error("not found"); } },
     });
-
-    expect(res.promptCard?.kind).toBe("propose_sql");
-    if (res.promptCard?.kind === "propose_sql") {
-      expect(res.promptCard.sql).toContain("{{primary}}");
-      expect(res.promptCard.displaySql).toContain("9845465983");
-    }
+    expect(complete).not.toHaveBeenCalled();
+    expect(res.text).toContain("not found");
   });
 
-  it("refuses write SQL in propose_sql and publishes RCA with validated graph", async () => {
-    let step = 0;
-    const res = await runHarnessTurn({
-      input: "SQL output: userid = 2428027",
-      history: [],
-      handles: { primary: "9845465983" },
-      skipInitialFetch: true,
-      sessionKey: "rca-3",
-      executors: baseExecutors(),
-      onEvent: () => {},
-      complete: async () => {
-        step++;
-        if (step === 1) {
-          return {
-            content: "",
-            toolCalls: [{
-              id: "bad_sql",
-              name: "propose_sql",
-              arguments: { title: "Bad", reason: "Update", sql: "UPDATE usertable SET x = 1 WHERE userid = 1;" },
-            }],
-          };
-        }
-        return {
-          content: "",
-          toolCalls: [{
-            id: "pub1",
-            name: "publish_rca",
-            arguments: {
-              confidence: "high",
-              confidenceReason: "Confirmed across Robylon, KB, and SQL.",
-              writeup: "## Root Cause\nPartner bank delayed payout.",
-              draft: validDraft,
-              graph: validGraph,
-            },
-          }],
-        };
-      },
+  it("sends back a query that writes, and flags a table nobody knows", async () => {
+    const res = await run({
+      skipFetch: true,
+      complete: analyst(
+        call("write_summary", { ...summary, dataCheck: { why: "x", sql: "update usertable set x = 1", unconfirmed: [] } }),
+        call("write_summary", { ...summary, dataCheck: { why: "Shows the payout", sql: "select * from made_up_table where mobile = '{{mobile}}'", unconfirmed: [] } }),
+      ),
     });
-
-    expect(step).toBe(2);
-    expect(res.published?.confidence).toBe("high");
-    expect(res.published?.graph.nodes).toHaveLength(2);
+    expect(res.summary?.dataCheck).toEqual({ why: "Shows the payout", sql: "select * from made_up_table where mobile = '{{mobile}}'", unconfirmed: ["made_up_table"] });
   });
 
-  it("gives a follow-up the earlier evidence, and publishes without a tree, sources or a usable map", async () => {
+  it("keeps the summary when the query is still wrong the second time", async () => {
+    const bad = call("write_summary", { ...summary, dataCheck: { why: "x", sql: "delete from usertable", unconfirmed: [] } });
+    const res = await run({ skipFetch: true, complete: analyst(bad, bad) });
+    expect(res.summary?.verdict).toBe(summary.verdict);
+    expect(res.summary?.dataCheck).toBeUndefined();
+  });
+
+  it("gives a follow-up the earlier evidence and reads nothing again", async () => {
     let seen = "";
-    const { tree: _tree, sources: _sources, confidence: _c, confidenceReason: _r, ...draft } = validDraft;
-    const res = await runHarnessTurn({
-      input: "Conclude",
-      history: [],
-      handles: {},
-      skipInitialFetch: true,
-      prior: [{ label: "Robylon", queryPreview: "Reading chat #227122", status: "ok", ref: null, text: "Agent promised a callback" }],
-      sessionKey: "rca-4",
-      executors: baseExecutors(),
-      onEvent: () => {},
-      complete: async ({ messages }) => {
-        seen = String(messages.at(-1)?.content);
-        return { content: "", toolCalls: [{ id: "p", name: "publish_rca", arguments: { confidence: "medium", confidenceReason: "Transcript", writeup: "x", draft, graph: {} } }] };
-      },
+    const res = await run({
+      skipFetch: true,
+      prior: [{ label: "Robylon", queryPreview: "Chat 227122", status: "ok", ref: CHAT, text: "Agent promised a callback" }],
+      complete: async ({ messages }) => { seen = String(messages.at(-1)?.content); return { content: "They promised a callback.", toolCalls: [] }; },
     });
-
     expect(seen).toContain("Agent promised a callback");
-    expect(res.published?.tree).toBeNull();
-    expect(res.published?.graph.nodes).toEqual([]);
-    expect(res.published?.draft.sources).toEqual([{ source: "Robylon", status: "ok", ref: "", note: "Reading chat #227122" }]);
+    expect(res.text).toBe("They promised a callback.");
+    expect(calls).toEqual([]);
   });
 
-  it("answers every tool call it lists when the fetcher asks for more than six", async () => {
+  it("answers every tool call it lists, and tells the browser about each read without its text", async () => {
     let round = 0;
-    await runHarnessTurn({
-      input: "Check",
-      history: [],
-      handles: {},
-      sessionKey: "rca-5",
-      executors: baseExecutors(),
-      onEvent: () => {},
+    const events: HarnessEvent[] = [];
+    await run({
+      onEvent: (e) => events.push(e),
       complete: async ({ role, messages }) => {
-        if (role === "analyst") return { content: "ok", toolCalls: [] };
-        if (round++ === 0) {
-          return { content: "", toolCalls: Array.from({ length: 8 }, (_, i) => ({ id: `s${i}`, name: "kb_search", arguments: { query: `q${i}` } })) };
-        }
+        if (role === "analyst") return done;
+        if (round++ === 0) return { content: "", toolCalls: Array.from({ length: 8 }, (_, i) => ({ id: `s${i}`, name: "kb_search", arguments: { query: `q${i}` } })) };
         const listed = messages.flatMap((m) => (m.role === "assistant" ? m.tool_calls ?? [] : []));
         expect(messages.filter((m) => m.role === "tool")).toHaveLength(listed.length);
-        return { content: "done", toolCalls: [] };
+        return done;
       },
     });
+    expect(events.filter((e) => e.type === "tool_done")).toHaveLength(5);
+    expect(JSON.stringify(events)).not.toContain("T+1");
   });
 });

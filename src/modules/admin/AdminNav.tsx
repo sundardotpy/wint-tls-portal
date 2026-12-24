@@ -1,6 +1,6 @@
 // The admin areas: a vertical list with a status dot on a wide screen, the sliding control on a phone.
 import Link from "next/link";
-import { cn } from "@/core/ui/cn";
+import { cn } from "cn";
 import { NavSegmented } from "@/core/ui/Segmented";
 import { Dot } from "./panels";
 import { TABS, tabHref, type Tab, type Tile, type Tone } from "./status";
@@ -17,7 +17,7 @@ export function AdminNav({ tab, tiles }: { tab: Tab; tiles: Tile[] }) {
           const tone = toneOf(t.key, tiles);
           return (
             <Link key={t.key} href={tabHref(t.key)} aria-current={t.key === tab ? "page" : undefined}
-              className={cn("flex min-h-11 items-center gap-2.5 rounded-[14px] border px-3.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600",
+              className={cn("flex min-h-11 items-center gap-2.5 rounded-lg border px-3.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600",
                 t.key === tab ? "border-line bg-surface font-semibold" : "border-transparent font-medium text-ink-2 hover:bg-sunken hover:text-ink")}>
               {t.label}
               {tone && <span className="ml-auto flex items-center"><Dot tone={tone} /></span>}

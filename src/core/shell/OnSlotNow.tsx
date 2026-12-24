@@ -23,7 +23,7 @@ export function OnSlotNow({ slots, now, variant }: { slots: SlotLite[]; now: Clo
     );
   }
   return (
-    <div className="mx-4 mb-3 flex items-center gap-3 rounded-[14px] bg-brand-600 px-3.5 py-3 text-on-brand">
+    <div className="mx-4 mb-3 flex items-center gap-3 rounded-lg bg-brand-600 px-3.5 py-3 text-on-brand">
       <Avatar name={on.current.name} src={on.current.avatarUrl} size={36} className="bg-surface text-brand-700" />
       <div className="mr-auto">
         <p className="text-[10px] font-semibold opacity-80">ON SLOT NOW</p>

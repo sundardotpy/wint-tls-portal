@@ -6,7 +6,9 @@ import { useState } from "react";
 import { CHANNEL_LABEL } from "@/core/channels";
 import { Avatar } from "@/core/ui/Avatar";
 import { Tag, type TagKind } from "@/core/ui/Tag";
-import { cn } from "@/core/ui/cn";
+import { cn } from "cn";
+import { Card } from "@/components/ui/card";
+import { Item } from "@/components/ui/item";
 import { Segmented } from "@/core/ui/Segmented";
 import { PULL_CHANNELS, type PullChannel, type PullItem, type PullReason, type Pulls } from "../pulls";
 import type { Staffing } from "../types";
@@ -35,10 +37,10 @@ function Row({ item, onOpen }: { item: PullItem; onOpen: (r: NonNullable<PullIte
       <Tag kind={REASON_TAG[item.reason]}>{REASON_LABEL[item.reason]}</Tag>
     </>
   );
-  const cls = "flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-line bg-canvas px-3 py-2";
+  const cls = "min-h-11 w-full bg-canvas";
   return item.today
-    ? <button onClick={() => onOpen(item.today!)} className={cn(cls, "transition-colors hover:bg-sunken")}>{inner}</button>
-    : <div className={cls}>{inner}</div>;
+    ? <Item asChild variant="outline" size="sm" className={cls}><button type="button" onClick={() => onOpen(item.today!)}>{inner}</button></Item>
+    : <Item variant="outline" size="sm" className={cls}>{inner}</Item>;
 }
 
 export function PullCard({ pulls, staffing, yesterdayLabel, hasYesterday, onOpen }: {
@@ -48,7 +50,7 @@ export function PullCard({ pulls, staffing, yesterdayLabel, hasYesterday, onOpen
   const items = pulls[tab];
   const cov = coverage(staffing.find((s) => s.channel === tab));
   return (
-    <section aria-label="Pull emails and chats" className="rounded-[14px] border border-line bg-surface px-4 py-3.5">
+    <Card asChild className="gap-0 px-4 py-3.5"><section aria-label="Pull emails and chats">
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <div>
           <h2 className="text-sm font-semibold">Pull emails &amp; chats</h2>
@@ -67,6 +69,6 @@ export function PullCard({ pulls, staffing, yesterdayLabel, hasYesterday, onOpen
           {items.map((it) => <li key={it.personId}><Row item={it} onOpen={onOpen} /></li>)}
         </ul>
       )}
-    </section>
+    </section></Card>
   );
 }

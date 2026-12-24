@@ -22,8 +22,8 @@ describe("isWriteTool", () => {
 describe("checkReadOnlyGate", () => {
   it("permits only allowlisted CX QA Ops read slugs and blocks any write/unknown CX QA Ops slug", () => {
     expect(checkReadOnlyGate("CUSTOM_CX_QA_OPS_SEARCH_KB")).toBeNull();
-    expect(checkReadOnlyGate("CUSTOM_CX_QA_OPS_GET_GAP_TOPIC")).toBeNull();
-    expect(checkReadOnlyGate("CUSTOM_CX_QA_OPS_LIST_OPEN_AGENT_ISSUES")).toBeNull();
+    expect(checkReadOnlyGate("CUSTOM_CX_QA_OPS_GET_GAP_TOPIC")).toContain("refused");
+    expect(checkReadOnlyGate("CUSTOM_CX_QA_OPS_LIST_OPEN_AGENT_ISSUES")).toContain("refused");
     expect(checkReadOnlyGate("CUSTOM_CX_QA_OPS_POST_KB_REVIEW")).toContain("refused");
     expect(checkReadOnlyGate("CUSTOM_CX_QA_OPS_FEEDBACK_SUBMIT")).toContain("refused");
     expect(checkReadOnlyGate("CUSTOM_CX_QA_OPS_UNKNOWN_TOOL")).toContain("refused");

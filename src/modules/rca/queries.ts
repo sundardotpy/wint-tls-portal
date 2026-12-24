@@ -4,6 +4,8 @@ import { decryptKey, encryptKey } from "@/core/ai-keys";
 import { pool } from "@/core/db";
 import { revealFound, type Found, type Typed } from "./found";
 import type { PriorSource } from "./harness";
+import { fillSql } from "./query";
+import type { Summary } from "./summary";
 
 export type RcaSession = {
   id: number;
@@ -27,31 +29,6 @@ export type RcaMessage = {
   createdAt: string;
 };
 
-export type RcaCase = {
-  id: number;
-  sessionId: number;
-  caseKey: string;
-  journey: string | null;
-  problem: string;
-  expected: string;
-  actual: string;
-  breakPoint: string | null;
-  breakReason: string;
-  cause: string | null;
-  escalationTrigger: string;
-  action: string;
-  actionOwner: string;
-  actionDue: string | null;
-  outcome: string | null;
-  confidence: string | null;
-  confidenceReason: string;
-  patternTags: string[];
-  confirmedBy: string | null;
-  confirmedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-};
-
 export type RcaEvidence = {
   id: number;
   kind: string;
@@ -60,15 +37,6 @@ export type RcaEvidence = {
   ref: string | null;
   addedBy: string;
   createdAt: string;
-};
-
-/** One record with everything the page shows: write-up, interactive card graph, timeline, tree, and sources. */
-export type RcaCaseDetail = RcaCase & {
-  writeup: string;
-  graph: unknown;
-  timeline: unknown;
-  tree: unknown;
-  sources: unknown;
 };
 
 export async function listSessions(name: string, limit = 40): Promise<RcaSession[]> {
@@ -103,21 +71,20 @@ export async function listMessages(sessionId: number): Promise<RcaMessage[]> {
   return r.rows as RcaMessage[];
 }
 
-export async function getCaseDetail(id: number, ownerName?: string): Promise<RcaCaseDetail | null> {
+/** The chat a saved record belongs to, for links to the old record page. */
+export async function getCaseSession(id: number, ownerName: string): Promise<number | null> {
   const r = await pool.query(
-    `select c.id, c.session_id as "sessionId", c.case_key as "caseKey", c.journey, c.problem, c.expected, c.actual,
-            c.break_point as "breakPoint", c.break_reason as "breakReason", c.cause, c.escalation_trigger as "escalationTrigger",
-            c.action, c.action_owner as "actionOwner", c.action_due::text as "actionDue", c.outcome, c.confidence,
-            c.confidence_reason as "confidenceReason", c.pattern_tags as "patternTags",
-            c.confirmed_by as "confirmedBy", c.confirmed_at::text as "confirmedAt",
-            c.created_at::text as "createdAt", c.updated_at::text as "updatedAt",
-            c.writeup, c.graph, c.timeline, c.tree, c.sources
-       from rca_cases c
-       join rca_sessions s on s.id = c.session_id
-      where c.id = $1 and ($2::text is null or s.name = $2)`,
-    [id, ownerName ?? null],
+    `select c.session_id as "sessionId" from rca_cases c join rca_sessions s on s.id = c.session_id where c.id = $1 and s.name = $2`,
+    [id, ownerName],
   );
-  return (r.rows[0] as RcaCaseDetail) ?? null;
+  return (r.rows[0] as { sessionId: number } | undefined)?.sessionId ?? null;
+}
+
+/** The summary as the signed-in TL sees it: known customer values filled into the database check. */
+export function showSummary(summary: Summary, handles: Record<string, string>): Summary {
+  return summary.dataCheck
+    ? { ...summary, dataCheck: { ...summary.dataCheck, sql: fillSql(summary.dataCheck.sql, handles) } }
+    : summary;
 }
 
 export async function listEvidence(sessionId: number): Promise<RcaEvidence[]> {
@@ -182,20 +149,17 @@ export async function wipeSessionHandles(sessionId: number): Promise<void> {
   await pool.query(`update rca_sessions set handles_enc = null, updated_at = now() where id = $1`, [sessionId]);
 }
 
-/** Loads a full session (messages, evidence, active case) for restoring the chat workspace. */
-export async function getSessionDetail(sessionId: number, ownerName?: string) {
+/** A saved chat, ready to show to its TL. */
+export async function getSessionDetail(sessionId: number, ownerName: string) {
   const session = await getSession(sessionId);
-  if (!session) return null;
-  if (ownerName && session.name !== ownerName) return null;
-  const [rows, evidence, activeCase, handles] = await Promise.all([
-    listMessages(sessionId),
-    listEvidence(sessionId),
-    session.activeCaseId ? getCaseDetail(session.activeCaseId) : Promise.resolve(null),
-    getSessionHandles(sessionId),
-  ]);
+  if (session?.name !== ownerName) return null;
+  const [rows, handles] = await Promise.all([listMessages(sessionId), getSessionHandles(sessionId)]);
   const messages = rows.map((m) => {
-    const found = m.metadata.found as Found | undefined;
-    return found ? { ...m, metadata: { ...m.metadata, found: revealFound(found, handles) } } : m;
+    const { found, summary } = m.metadata as { found?: Found; summary?: Summary };
+    return {
+      ...m,
+      metadata: { ...m.metadata, ...(found && { found: revealFound(found, handles) }), ...(summary && { summary: showSummary(summary, handles) }) },
+    };
   });
-  return { session, messages, evidence, activeCase };
+  return { session, messages };
 }

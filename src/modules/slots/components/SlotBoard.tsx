@@ -1,18 +1,20 @@
 "use client";
 // The slot planner: drag TLs into order and see the day's timeline, then publish.
 
+import { Alert } from "@/components/ui/alert";
+import { Card } from "@/components/ui/card";
 import { useMemo, useState, useTransition } from "react";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { AlertTriangle, GripVertical } from "lucide-react";
 import { CHANNEL_SHORT, STATUS_LABEL, type Channel, type Status } from "@/core/channels";
-import { fmtMinutes } from "@/core/dates";
+import { fmtMinutes, nowMinutesIST } from "@/core/dates";
 import { useClock } from "@/core/useClock";
 import { Avatar } from "@/core/ui/Avatar";
-import { Button } from "@/core/ui/Button";
+import { Button } from "@/components/ui/button";
 import { Tag, STATUS_TAG } from "@/core/ui/Tag";
-import { cn } from "@/core/ui/cn";
+import { cn } from "cn";
 import { arrange, outsideHalf, slotGroup, splitDay, type SlotGroup } from "../split";
 import { publishSlots } from "../actions";
 import type { DutyTL, PublishedSlot } from "../queries";
@@ -43,15 +45,15 @@ function SlotBlock({ item, draft, now, next }: { item: Item; draft: boolean; now
       </div>
       <div
         className={cn(
-          "mb-2 flex flex-1 items-center gap-3 overflow-hidden rounded-[14px] border px-3.5 py-3 md:px-4",
+          "mb-2 flex flex-1 items-center gap-3 overflow-hidden rounded-lg border px-3.5 py-3 md:px-4",
           live ? "border-brand-600 bg-brand-50 ring-1 ring-brand-600" : "border-line bg-surface",
           s.isDragging && "shadow-lg",
         )}
       >
         {draft && !item.locked && (
-          <button {...s.attributes} {...s.listeners} aria-label={`Drag ${item.name}`} className="-ml-1 flex size-9 cursor-grab touch-none items-center justify-center rounded-md text-ink-3 hover:bg-sunken active:cursor-grabbing">
+          <Button type="button" variant="quiet" size="icon-sm" {...s.attributes} {...s.listeners} aria-label={`Drag ${item.name}`} className="-ml-1 cursor-grab touch-none active:scale-100 active:cursor-grabbing">
             <GripVertical className="size-5" />
-          </button>
+          </Button>
         )}
         <Avatar name={item.name} src={item.avatarUrl} strong={live} size={36} />
         <div className="min-w-0 flex-1">
@@ -71,7 +73,7 @@ function SlotBlock({ item, draft, now, next }: { item: Item; draft: boolean; now
 function Side({ onDuty, off }: { onDuty: DutyTL[]; off: DutyTL[] }) {
   return (
     <aside className="flex w-full flex-col gap-4 lg:w-[340px] lg:shrink-0">
-      <section className="rounded-[14px] border border-line bg-surface px-[18px] py-4">
+      <Card asChild className="gap-0 px-[18px] py-4"><section>
         <h2 className="mb-2.5 text-sm font-semibold">In today&apos;s rotation · {onDuty.length}</h2>
         <ul className="flex flex-col gap-2.5">
           {onDuty.map((t) => (
@@ -88,8 +90,8 @@ function Side({ onDuty, off }: { onDuty: DutyTL[]; off: DutyTL[] }) {
           ))}
           {onDuty.length === 0 && <li className="text-xs text-ink-3">No rotation TLs are working this day.</li>}
         </ul>
-      </section>
-      <section className="rounded-[14px] border border-line bg-surface px-[18px] py-4">
+      </section></Card>
+      <Card asChild className="gap-0 px-[18px] py-4"><section>
         <h2 className="mb-2.5 text-sm font-semibold">Not on slots today</h2>
         <ul className="flex flex-col gap-2.5">
           {off.map((t) => (
@@ -100,7 +102,7 @@ function Side({ onDuty, off }: { onDuty: DutyTL[]; off: DutyTL[] }) {
             </li>
           ))}
         </ul>
-      </section>
+      </section></Card>
     </aside>
   );
 }
@@ -170,7 +172,7 @@ export function SlotBoard({ date, today, onDuty, off, published, nowMinute }: {
 
   return (
     <div className="flex flex-col gap-4 px-4 pb-8 pt-1 md:gap-5 md:px-8 md:pt-6">
-      <section className="flex flex-wrap items-center gap-3 rounded-[14px] border border-line bg-surface px-4 py-3.5 md:px-5 md:py-4">
+      <Card asChild className="flex-row flex-wrap items-center gap-3 px-4 py-3.5 md:px-5 md:py-4"><section>
         <div className="mr-auto min-w-0">
           <p className="text-[15px] font-semibold">{n} TL{n === 1 ? "" : "s"} on duty · 10 AM to {eveningIds.length ? 9 : 7} PM split equally</p>
           {!n && <p className="text-xs text-ink-3">Nobody in the rotation is working this day.</p>}
@@ -180,38 +182,38 @@ export function SlotBoard({ date, today, onDuty, off, published, nowMinute }: {
             <Tag kind="extra">Draft</Tag>
             {published.length > 0 && <Button variant="ghost" onClick={() => { setOrder(publishedIds); setDraft(false); }}>Cancel</Button>}
             {published.length === 0 && <Button variant="ghost" onClick={() => setOrder(dutyIds)}>Reset order</Button>}
-            <Button variant="primary" onClick={publish} disabled={pending || order.length === 0 || misfits.length > 0}>{pending ? "Publishing…" : "Publish board"}</Button>
+            <Button onClick={publish} disabled={pending || order.length === 0 || misfits.length > 0}>{pending ? "Publishing…" : "Publish board"}</Button>
           </>
         ) : (
           <>
             {pub?.publishedAt && (
               <Tag kind="edited">
-                Published {new Date(pub.publishedAt).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" })}
+                Published {fmtMinutes(nowMinutesIST(new Date(pub.publishedAt)))}
                 {pub.publishedBy ? ` by ${pub.publishedBy}` : ""}
               </Tag>
             )}
-            <Button onClick={() => { setOrder(publishedIds); setDraft(true); }}>Edit order</Button>
+            <Button variant="outline" onClick={() => { setOrder(publishedIds); setDraft(true); }}>Edit order</Button>
           </>
         )}
-      </section>
+      </section></Card>
 
       {!draft && mismatch && (
-        <div className="flex flex-wrap items-center gap-2.5 rounded-xl bg-extra-bg px-4 py-2.5 text-[13px] font-medium text-extra">
-          <AlertTriangle className="size-4 shrink-0" />
+        <Alert role="status" variant="warning" className="flex-wrap items-center">
+          <AlertTriangle />
           <span className="mr-auto">The roster changed after publishing. The TLs on duty no longer match this board.</span>
-          <Button onClick={resplit}>Re-split</Button>
-        </div>
+          <Button variant="outline" onClick={resplit}>Re-split</Button>
+        </Alert>
       )}
       {misfits.length > 0 && (
-        <div role="alert" className="flex items-center gap-2.5 rounded-xl bg-extra-bg px-4 py-2.5 text-[13px] font-medium text-extra">
-          <AlertTriangle className="size-4 shrink-0" />
-          {misfits.map((id) => names.get(id)).join(", ")} cannot fit in their half at this size. Too many TLs are on the same half day, so an equal slot runs past 2:30 PM.
-        </div>
+        <Alert variant="warning">
+          <AlertTriangle />
+          <span>{misfits.map((id) => names.get(id)).join(", ")} cannot fit in their half at this size. Too many TLs are on the same half day, so an equal slot runs past 2:30 PM.</span>
+        </Alert>
       )}
-      {error && <p role="alert" className="rounded-xl bg-leave-bg px-4 py-2.5 text-sm font-medium text-leave">{error}</p>}
+      {error && <Alert variant="destructive">{error}</Alert>}
 
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-        <section className="min-w-0 flex-1 rounded-[14px] border border-line bg-surface px-3 py-4 md:px-6 md:py-5">
+        <Card asChild className="min-w-0 flex-1 gap-0 px-3 py-4 md:px-6 md:py-5"><section>
           {items.length === 0 ? (
             <p className="py-10 text-center text-sm text-ink-3">No slots to show for this day.</p>
           ) : (
@@ -229,7 +231,7 @@ export function SlotBoard({ date, today, onDuty, off, published, nowMinute }: {
               <p className="pl-6 text-xs font-medium text-ink-3">End of query window</p>
             </div>
           )}
-        </section>
+        </section></Card>
         <Side onDuty={onDuty} off={off} />
       </div>
     </div>

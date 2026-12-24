@@ -1,21 +1,29 @@
 "use client";
 // The Current CX list by team, with tenure and the add, edit and turn-off dialogs.
 
+import { Alert } from "@/components/ui/alert";
+import { Card } from "@/components/ui/card";
+import { Empty } from "@/components/ui/empty";
+import { Toggle } from "@/components/ui/toggle";
+import { Hint } from "@/core/ui/Hint";
+import { Stat } from "@/core/ui/Stat";
 import { useMemo, useState, useTransition } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
-import { Plus, Search } from "lucide-react";
+import { SheetClose } from "@/components/ui/sheet";
+import { Plus } from "lucide-react";
 import { Avatar } from "@/core/ui/Avatar";
-import { Button } from "@/core/ui/Button";
-import { Sheet } from "@/core/ui/Sheet";
+import { Button } from "@/components/ui/button";
+import { SidePanel } from "@/core/ui/SidePanel";
 import { LevelTag, Tag } from "@/core/ui/Tag";
-import { cn } from "@/core/ui/cn";
+import { cn } from "cn";
 import { addPerson, disablePerson, editPerson, enablePerson, setTrained, type ActionResult } from "../actions";
-import { Select } from "@/core/ui/Select";
+import { OptionSelect } from "@/core/ui/OptionSelect";
 import { Segmented } from "@/core/ui/Segmented";
 import { DEPARTMENTS, LEVELS, TEAM_NAME, TRAINED_TASKS, type PersonRow, type TrainedTask } from "../types";
 import { CHANNEL_SHORT } from "@/core/channels";
 import { disableBlocker } from "../validate";
 import { PodsEditor } from "./PodsEditor";
+import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/core/ui/SearchInput";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const fmtDate = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); return `${d} ${MONTHS[m - 1]} ${y}`; };
@@ -71,15 +79,12 @@ export function PeopleView({ people, today, canManage }: { people: PersonRow[]; 
         <div className="mr-auto">
           <h1 className="display text-[48px] md:text-[44px]">Current CX</h1>
         </div>
-        <Button variant="primary" onClick={() => { setError(null); setModal({ kind: "add" }); }}><Plus className="size-4" />Add a person</Button>
+        <Button onClick={() => { setError(null); setModal({ kind: "add" }); }}><Plus className="size-4" />Add a person</Button>
       </header>
 
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         {[[active.filter((p) => p.team === "ir").length, "Associates"], [tls.length, "Team leads"], [recentJoins, "Joined in 30 days"], [recentExits, "Left or moved in 90 days"]].map(([v, l]) => (
-          <div key={l as string} className="rounded-[18px] border border-line bg-surface px-4 py-3">
-            <p className="text-[28px] font-light leading-9">{v}</p>
-            <p className="text-[12px] text-ink-2">{l}</p>
-          </div>
+          <Stat key={l} value={v} label={l as string} />
         ))}
       </div>
 
@@ -87,24 +92,20 @@ export function PeopleView({ people, today, canManage }: { people: PersonRow[]; 
         <Segmented label="Current CX view" value={mode} onChange={(v) => setMode(v as typeof mode)}
           items={[{ value: "team", label: "Team" }, { value: "trained", label: "Tasks Trained" }, ...(canManage ? [{ value: "pods", label: "TLs & channels" }] : [])]} />
         {mode === "team" && (
-          <Select aria-label="Show" size="sm" value={tab} onChange={(v) => setTab(v as "active" | "inactive")} className="w-44"
+          <OptionSelect aria-label="Show" size="sm" value={tab} onChange={(v) => setTab(v as "active" | "inactive")} className="w-44"
             options={[{ value: "active", label: `Active · ${active.length}` }, { value: "inactive", label: `Inactive · ${inactive.length}` }]} />
         )}
-        <label className="relative block w-full sm:ml-auto sm:w-72">
-          <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name" aria-label="Search by name"
-            className="min-h-11 w-full rounded-[16px] border border-line bg-surface pl-10 pr-3 text-base outline-none focus:border-ink sm:text-sm" />
-        </label>
+        <SearchInput value={q} onChange={setQ} label="Search by name" className="w-full sm:ml-auto sm:w-72" />
       </div>
 
       {mode === "trained" && <TrainedView people={active.filter((p) => p.team === "ir")} q={q.trim().toLowerCase()} />}
       {mode === "pods" && <PodsEditor people={people} q={q.trim().toLowerCase()} />}
-      {mode === "team" && groups.length === 0 && <p className="rounded-[14px] bg-sunken px-4 py-8 text-center text-sm text-ink-2">{q ? `No one called “${q}”.` : tab === "inactive" ? "Nobody has been turned off." : "No active people."}</p>}
+      {mode === "team" && groups.length === 0 && <Empty>{q ? `No one called “${q}”.` : tab === "inactive" ? "Nobody has been turned off." : "No active people."}</Empty>}
       <div className="flex flex-col gap-5">
         {mode === "team" && groups.map(([title, rows]) => (
           <section key={title}>
             <h2 className="mb-2 px-1 text-[12px] font-semibold text-ink-2">{title} · {rows.length}</h2>
-            <ul className="overflow-hidden rounded-[20px] border border-line bg-surface">
+            <Card asChild className="gap-0 overflow-hidden py-0"><ul>
               {rows.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line px-4 py-3 first:border-0">
                   <Avatar name={p.name} src={p.avatarUrl} size={38} strong={p.team === "tl"} />
@@ -127,23 +128,23 @@ export function PeopleView({ people, today, canManage }: { people: PersonRow[]; 
                   <div className="flex gap-2">
                     {p.isActive ? (
                       <>
-                        <Button onClick={() => { setError(null); setModal({ kind: "edit", p }); }} className="min-h-9 px-3 text-[13px]">Edit</Button>
+                        <Button variant="outline" size="sm" onClick={() => { setError(null); setModal({ kind: "edit", p }); }}>Edit</Button>
                       </>
                     ) : (
-                      <Button disabled={pending} onClick={() => run(() => enablePerson(p.id))} className="min-h-9 px-3 text-[13px]">Turn back on</Button>
+                      <Button variant="outline" disabled={pending} onClick={() => run(() => enablePerson(p.id))} size="sm">Turn back on</Button>
                     )}
                   </div>
                 </li>
               ))}
-            </ul>
+            </ul></Card>
           </section>
         ))}
       </div>
 
-      <Sheet open={!!modal} onClose={() => setModal(null)} title={modal?.kind === "add" ? "Add a person" : modal?.kind === "edit" ? `Edit ${modal.p.name}` : ""}>
+      <SidePanel open={!!modal} onClose={() => setModal(null)} title={modal?.kind === "add" ? "Add a person" : modal?.kind === "edit" ? `Edit ${modal.p.name}` : ""}>
         {modal?.kind === "add" && <AddForm tls={tls} today={today} pending={pending} error={error} onSubmit={(v) => run(() => addPerson(v))} />}
         {modal?.kind === "edit" && <EditForm p={modal.p} today={today} tls={tls.filter((t) => t.id !== modal.p.id)} pending={pending} error={error} onSubmit={(v, off) => run(async () => { const r = await editPerson(v); return r.ok && off ? disablePerson(off) : r; })} />}
-      </Sheet>
+      </SidePanel>
     </div>
   );
 }
@@ -160,19 +161,15 @@ function TrainedView({ people, q }: { people: PersonRow[]; q: string }) {
     void setTrained(ids, t, value).then((r) => { if (!r.ok) { apply(ids, t, false); apply(before, t, true); setError(r.error); } });
   };
   const pods = [...Map.groupBy(people.filter((p) => p.name.toLowerCase().includes(q)), (p) => (p.tlName ? `Team ${p.tlName}` : "No TL assigned"))];
-  const chip = "min-h-9 rounded-full border px-3.5 text-[13px] font-medium transition-colors active:scale-[0.97]";
   return (
     <div className="flex max-w-4xl flex-col gap-5">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {TRAINED_TASKS.map((t) => (
-          <div key={t} className="rounded-[18px] border border-line bg-surface px-4 py-3">
-            <p className="text-[22px] font-light leading-7">{people.filter((p) => on.has(key(p.id, t))).length}<span className="text-[14px] text-ink-3"> of {people.length}</span></p>
-            <p className="text-[12px] text-ink-2">trained on {CHANNEL_SHORT[t]}</p>
-          </div>
+          <Stat key={t} label={`trained on ${CHANNEL_SHORT[t]}`} value={<>{people.filter((p) => on.has(key(p.id, t))).length}<span className="text-[14px] text-ink-3"> of {people.length}</span></>} />
         ))}
       </div>
       {error && <Err msg={error} />}
-      {pods.length === 0 && <p className="rounded-[14px] bg-sunken px-4 py-8 text-center text-sm text-ink-2">No associates found.</p>}
+      {pods.length === 0 && <Empty>No associates found.</Empty>}
       {pods.map(([title, rows]) => {
         const ids = rows.map((p) => p.id);
         return (
@@ -183,12 +180,13 @@ function TrainedView({ people, q }: { people: PersonRow[]; q: string }) {
               {TRAINED_TASKS.map((t) => {
                 const all = ids.every((id) => on.has(key(id, t)));
                 return (
-                  <button key={t} type="button" onClick={() => set(ids, t, !all)} title={all ? `Clear ${CHANNEL_SHORT[t]} for all ${ids.length}` : `Mark all ${ids.length} as trained on ${CHANNEL_SHORT[t]}`}
-                    className={cn("text-[12px] font-semibold underline-offset-2 hover:underline", all ? "text-brand-600" : "text-ink-2")}>{all ? "✓ " : ""}{CHANNEL_SHORT[t]}</button>
+                  <Hint key={t} text={all ? `Clear ${CHANNEL_SHORT[t]} for all ${ids.length}` : `Mark all ${ids.length} as trained on ${CHANNEL_SHORT[t]}`}>
+                    <Button type="button" variant="link" onClick={() => set(ids, t, !all)} className={cn("text-xs", !all && "text-ink-2")}>{all ? "✓ " : ""}{CHANNEL_SHORT[t]}</Button>
+                  </Hint>
                 );
               })}
             </div>
-            <ul className="overflow-hidden rounded-[20px] border border-line bg-surface">
+            <Card asChild className="gap-0 overflow-hidden py-0"><ul>
               {rows.map((p) => {
                 const n = TRAINED_TASKS.filter((t) => on.has(key(p.id, t))).length;
                 return (
@@ -202,15 +200,14 @@ function TrainedView({ people, q }: { people: PersonRow[]; q: string }) {
                       {TRAINED_TASKS.map((t) => {
                         const trained = on.has(key(p.id, t));
                         return (
-                          <button key={t} type="button" aria-pressed={trained} onClick={() => set([p.id], t, !trained)}
-                            className={cn(chip, trained ? "border-brand-600 bg-brand-600 text-on-brand" : "border-line text-ink-2 hover:bg-sunken")}>{trained ? "✓ " : ""}{CHANNEL_SHORT[t]}</button>
+                          <Toggle key={t} variant="chip" pressed={trained} onPressedChange={(v) => set([p.id], t, v)} className="data-[state=on]:border-brand-600 data-[state=on]:bg-brand-600 data-[state=on]:text-on-brand">{trained ? "✓ " : ""}{CHANNEL_SHORT[t]}</Toggle>
                         );
                       })}
                     </div>
                   </li>
                 );
               })}
-            </ul>
+            </ul></Card>
           </section>
         );
       })}
@@ -218,7 +215,6 @@ function TrainedView({ people, q }: { people: PersonRow[]; q: string }) {
   );
 }
 
-const input = "min-h-11 w-full rounded-[14px] border border-line bg-surface px-3.5 text-base outline-none focus:border-ink md:text-sm";
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-1.5">
@@ -228,17 +224,17 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
     </label>
   );
 }
-const Err = ({ msg }: { msg: string | null }) => (msg ? <p role="alert" className="rounded-[14px] bg-leave-bg px-3.5 py-2.5 text-sm font-medium text-leave">{msg}</p> : null);
+const Err = ({ msg }: { msg: string | null }) => (msg ? <Alert variant="destructive">{msg}</Alert> : null);
 const Footer = ({ pending, blocked, label, tone }: { pending: boolean; blocked?: boolean; label: string; tone?: "danger" }) => (
   <div className="mt-2 flex items-center justify-end gap-2.5">
-    <Dialog.Close asChild><Button type="button">Cancel</Button></Dialog.Close>
-    <Button variant="primary" disabled={pending || blocked} className={cn("flex-1 md:flex-none", tone === "danger" && "bg-leave text-on-brand")}>{pending ? "Saving…" : label}</Button>
+    <SheetClose asChild><Button variant="outline" type="button">Cancel</Button></SheetClose>
+    <Button disabled={pending || blocked} variant={tone === "danger" ? "destructive" : "default"} className="flex-1 md:flex-none">{pending ? "Saving…" : label}</Button>
   </div>
 );
 
 function TlSelect({ tls, value, onChange }: { tls: PersonRow[]; value: number | null; onChange: (v: number | null) => void }) {
   return (
-    <Select aria-label="Reports to" size="sm" value={value === null ? "" : String(value)} onChange={(v) => onChange(v ? Number(v) : null)}
+    <OptionSelect aria-label="Reports to" size="sm" value={value === null ? "" : String(value)} onChange={(v) => onChange(v ? Number(v) : null)}
       options={[{ value: "", label: "No TL yet" }, ...tls.map((t) => ({ value: String(t.id), label: t.name }))]} />
   );
 }
@@ -248,21 +244,17 @@ function AddForm({ tls, today, pending, error, onSubmit }: { tls: PersonRow[]; t
   const [tlId, setTlId] = useState<number | null>(null); const [joined, setJoined] = useState(today); const [sheet, setSheet] = useState("");
   return (
     <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); onSubmit({ name, team, level: level as (typeof LEVELS)[number], tlId: team === "ir" ? tlId : null, joinedOn: joined || null, sheetName: sheet || null }); }}>
-      <Field label="Full name"><input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} className={input} autoFocus /></Field>
+      <Field label="Full name"><Input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} autoFocus /></Field>
       <Field label="Role">
-        <div className="flex gap-2">
-          {([["ir", "Associate"], ["tl", "Team lead"]] as const).map(([k, l]) => (
-            <button type="button" key={k} aria-pressed={team === k} onClick={() => { setTeam(k); setLevel(k === "tl" ? "L4" : "L1"); }}
-              className={cn("min-h-11 flex-1 rounded-[14px] border text-sm font-medium", team === k ? "border-ink bg-ink text-surface" : "border-line text-ink-2")}>{l}</button>
-          ))}
-        </div>
+        <Segmented fill square label="Role" value={team} onChange={(v) => { setTeam(v as "ir" | "tl"); setLevel(v === "tl" ? "L4" : "L1"); }}
+          items={[{ value: "ir", label: "Associate" }, { value: "tl", label: "Team lead" }]} />
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Level"><Select aria-label="Level" size="sm" value={level} onChange={setLevel} options={LEVELS.map((l) => ({ value: l, label: l }))} /></Field>
-        <Field label="Joined (training start)"><input type="date" value={joined} onChange={(e) => setJoined(e.target.value)} className={input} /></Field>
+        <Field label="Level"><OptionSelect aria-label="Level" size="sm" value={level} onChange={setLevel} options={LEVELS.map((l) => ({ value: l, label: l }))} /></Field>
+        <Field label="Joined (training start)"><Input type="date" value={joined} onChange={(e) => setJoined(e.target.value)} /></Field>
       </div>
       {team === "ir" && <Field label="Reports to"><TlSelect tls={tls} value={tlId} onChange={setTlId} /></Field>}
-      <Field label="Name in the roster sheet" hint="Only if the sheet spells it differently, so the morning sync finds them."><input value={sheet} onChange={(e) => setSheet(e.target.value)} className={input} /></Field>
+      <Field label="Name in the roster sheet" hint="Only if the sheet spells it differently, so the morning sync finds them."><Input value={sheet} onChange={(e) => setSheet(e.target.value)} /></Field>
       <Err msg={error} />
       <Footer pending={pending} label="Add person" />
     </form>
@@ -285,21 +277,21 @@ function EditForm({ p, today, tls, pending, error, onSubmit }: { p: PersonRow; t
       );
     }}>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Level"><Select aria-label="Level" size="sm" value={level} onChange={setLevel} options={[{ value: "", label: "None" }, ...LEVELS.map((l) => ({ value: l, label: l }))]} /></Field>
-        <Field label="Joined (training start)"><input type="date" value={joined} onChange={(e) => setJoined(e.target.value)} className={input} /></Field>
+        <Field label="Level"><OptionSelect aria-label="Level" size="sm" value={level} onChange={setLevel} options={[{ value: "", label: "None" }, ...LEVELS.map((l) => ({ value: l, label: l }))]} /></Field>
+        <Field label="Joined (training start)"><Input type="date" value={joined} onChange={(e) => setJoined(e.target.value)} /></Field>
       </div>
       {p.team === "ir" && <Field label="Reports to"><TlSelect tls={tls} value={tlId} onChange={setTlId} /></Field>}
       <Field label="Status">
-        <Select aria-label="Status" value={status} onChange={setStatus}
+        <OptionSelect aria-label="Status" value={status} onChange={setStatus}
           options={[{ value: "active", label: "Active" }, { value: "left", label: "Left company" }, ...DEPARTMENTS.map((d) => ({ value: `to:${d}`, label: `Moved to ${d}` }))]} />
       </Field>
       {off && (
         <>
-          <Field label="Last day on CX" hint="From this date they come off the roster and TL slots. Their past days stay in the analytics."><input type="date" value={on} onChange={(e) => setOn(e.target.value)} required className={input} /></Field>
-          <Field label="Note (optional)"><input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} className={input} /></Field>
+          <Field label="Last day on CX" hint="From this date they come off the roster and TL slots. Their past days stay in the analytics."><Input type="date" value={on} onChange={(e) => setOn(e.target.value)} required /></Field>
+          <Field label="Note (optional)"><Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} /></Field>
         </>
       )}
-      {blocker && <p className="rounded-[14px] bg-extra-bg px-3.5 py-2.5 text-sm font-medium text-extra">{blocker}</p>}
+      {blocker && <Alert role="status" variant="warning">{blocker}</Alert>}
       <Err msg={error} />
       <Footer pending={pending} blocked={!!blocker} label={off ? (status === "left" ? "Save and mark as left" : "Save and mark as moved") : "Save changes"} tone={off ? "danger" : undefined} />
     </form>

@@ -14,6 +14,7 @@ export function LazySettings({ user }: { user: string }) {
     if (ask) return;
     const on = (e: Event) => setAsk((e as CustomEvent<Section>).detail ?? "account");
     window.addEventListener(OPEN_SETTINGS, on);
+    void import("./SettingsDialog"); // fetched after the page is up, so the first open does not wait for it
     return () => window.removeEventListener(OPEN_SETTINGS, on);
   }, [ask]);
   return ask ? <SettingsDialog user={user} initial={ask} /> : null;

@@ -1,5 +1,6 @@
 // Small coloured label chips for statuses, levels and risks.
-import { cn } from "./cn";
+import { cn } from "cn";
+import { Badge } from "@/components/ui/badge";
 
 export type TagKind =
   | "leave" | "half" | "extra" | "sabbatical" | "maternity"
@@ -20,17 +21,13 @@ const STYLES: Record<TagKind, string> = {
 };
 
 export function Tag({ kind = "neutral", children, className, title }: { kind?: TagKind; children: React.ReactNode; className?: string; title?: string }) {
-  return (
-    <span title={title} className={cn("inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold leading-4", STYLES[kind], className)}>
-      {children}
-    </span>
-  );
+  return <Badge title={title} className={cn(STYLES[kind], className)}>{children}</Badge>;
 }
 
 /** L1 / L2 next to an associate's name. Renders nothing when the level is unknown (the public page hides it). */
 export function LevelTag({ level }: { level: string | null | undefined }) {
   if (!level) return null;
-  return <span title={`Level ${level.slice(1)}`} className="inline-flex shrink-0 items-center rounded-md bg-sunken px-1.5 text-[10px] font-semibold leading-4 text-ink-2">{level}</span>;
+  return <span title={`Level ${level.slice(1)}`} className="inline-flex shrink-0 items-center rounded-sm bg-sunken px-1.5 text-[10px] font-semibold leading-4 text-ink-2">{level}</span>;
 }
 
 export const STATUS_TAG: Record<string, TagKind> = {

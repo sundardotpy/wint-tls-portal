@@ -5,6 +5,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, BellOff } from "lucide-react";
+import { cn } from "cn";
+import { Button } from "@/components/ui/button";
+import { Hint } from "../ui/Hint";
 import { fmtMinutes } from "../dates";
 import { NOTIFY_LEAD_MIN, slotsDueSoon, type SlotLite } from "../onslot";
 import { useClock, type Clock } from "../useClock";
@@ -54,10 +57,10 @@ export type NotifyState = "unsupported" | "off" | "on" | "blocked";
 
 /** Shared by the top-bar bell and the settings dialog: asks for permission the first time, then switches the alerts on and off. */
 export function useNotify() {
-  const [state, setState] = useState<NotifyState>("unsupported");
+  const [state, setState] = useState<NotifyState>("off");
   useEffect(() => {
     const read = () => {
-      if (typeof Notification === "undefined") return;
+      if (typeof Notification === "undefined") return setState("unsupported");
       setState(Notification.permission === "denied" ? "blocked" : enabled() ? "on" : "off");
     };
     read();
@@ -79,15 +82,18 @@ export function useNotify() {
   return { state, toggle };
 }
 
-/** Bell in the top bar. */
-export function NotifyButton({ className }: { className?: string }) {
+/** The bell in the nav and the phone header. Always drawn, so the buttons next to it never move. */
+export function NotifyButton({ bare }: { bare?: boolean }) {
   const { state, toggle } = useNotify();
-  if (state === "unsupported") return null;
-  const label = state === "on" ? "Browser alerts are on. Click to turn off" : state === "blocked" ? "Notifications are blocked in your browser settings" : "Browser alerts for slots and case replies";
+  const dead = state === "blocked" || state === "unsupported";
+  const label = state === "on" ? "Browser alerts are on. Click to turn off" : state === "blocked" ? "Notifications are blocked in your browser settings"
+    : state === "unsupported" ? "This browser has no notifications" : "Browser alerts for slots and case replies";
+  const Icon = dead ? BellOff : Bell;
   return (
-    <button onClick={toggle} aria-label={label} title={label} aria-pressed={state === "on"} disabled={state === "blocked"}
-      className={className ?? "flex size-9 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-surface hover:text-ink disabled:opacity-40"}>
-      {state === "on" ? <Bell className="size-[19px] fill-brand-600 text-brand-600" strokeWidth={2.4} /> : state === "blocked" ? <BellOff className="size-[18px]" strokeWidth={1.6} /> : <Bell className="size-[18px]" strokeWidth={1.6} />}
-    </button>
+    <Hint text={label}>
+      <Button type="button" variant={bare ? "quiet" : "outline"} size={bare ? "icon-sm" : "icon"} onClick={toggle} aria-label={label} aria-pressed={state === "on"} disabled={dead}>
+        <Icon className={cn("size-[18px]", state === "on" && "fill-brand-600 text-brand-600")} strokeWidth={state === "on" ? 2.4 : 1.6} />
+      </Button>
+    </Hint>
   );
 }

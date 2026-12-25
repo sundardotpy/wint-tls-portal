@@ -1,19 +1,22 @@
 "use client";
-// The left nav: a Slack-style sidebar. The workspace sits at the top, a quick search below it, the modules in
-// sections down the middle and the signed-in user at the bottom. Phones keep the tab bar instead.
+// The left nav: on the grey frame, beside the page panel. The workspace sits at the top, a quick search below it, the modules in
+// sections down the middle and the signed-in user at the bottom. It folds to a rail of icons. Phones keep the tab bar instead.
 
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Search, X } from "lucide-react";
-import { MODULE_GROUPS, navModules, type PortalModule } from "@/modules/registry";
+import { flushSync } from "react-dom";
+import { ChevronDown, PanelLeft, Search, X } from "lucide-react";
+import { MODULE_GROUPS, navModules, SIDEBAR_COOKIE, type PortalModule } from "@/modules/registry";
 import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
 import { MODULE_ICON } from "./icons";
+import { Hint } from "../ui/Hint";
 import { Logo } from "../ui/Logo";
 import { UserMenu } from "./UserMenu";
 import { ThemeToggle } from "./ThemeToggle";
@@ -21,9 +24,17 @@ import { NotifyButton } from "./SlotNotifier";
 import { openSettings } from "./settings-events";
 import { LogoJump, type LogoFlight } from "./LogoJump";
 
+const FOLD_BY = 240 - 56; // the open nav and the rail; the portal layout has the same two widths
+
+/** Slides the page and its frame sideways. Only transforms, so the browser lays the page out once per fold and not on every frame. */
+function slidePanel(from: number, to: number) {
+  if (!window.matchMedia("(min-width: 768px) and (prefers-reduced-motion: no-preference)").matches) return null;
+  return [...document.querySelectorAll("[data-panel]")].map((el) =>
+    el.animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }], { duration: 180, easing: "cubic-bezier(0.2, 0, 0, 1)", fill: "forwards" }));
+}
 
 /** The left nav for a laptop. Mobile uses MobileTabBar. */
-export function SideNav({ user, avatarUrl, hidden }: { user: string; avatarUrl?: string | null; hidden: string[] }) {
+export function SideNav({ user, avatarUrl, hidden, savedState }: { user: string; avatarUrl?: string | null; hidden: string[]; savedState?: string }) {
   const path = usePathname();
   const router = useRouter();
   // The row lights up on the click, not when the page arrives.
@@ -62,28 +73,69 @@ export function SideNav({ user, avatarUrl, hidden }: { user: string; avatarUrl?:
     return () => window.removeEventListener("wtl:theme-logo-jump", startFlight);
   }, [startFlight]);
 
-  // Cmd/Ctrl-K focuses the quick search, the way the Slack switcher does.
+  const [collapsed, setCollapsed] = useState(savedState === "collapsed");
+  // The space the page leaves for the nav. It follows `collapsed`, but on opening only once the page has slid aside.
+  const [narrow, setNarrow] = useState(collapsed);
+  const sliding = useRef<Animation[] | null>(null);
+  const fold = useCallback((next: boolean) => {
+    sliding.current?.forEach((a) => a.cancel());
+    flushSync(() => { setCollapsed(next); setNarrow(true); });
+    const run = sliding.current = next ? slidePanel(FOLD_BY, 0) : slidePanel(0, FOLD_BY);
+    const settle = () => { flushSync(() => setNarrow(next)); run?.forEach((a) => a.cancel()); };
+    if (run) Promise.all(run.map((a) => a.finished)).then(settle, () => {}); // rejected: another fold took over
+    else settle();
+    document.cookie = `${SIDEBAR_COOKIE}=${next ? "collapsed" : "expanded"}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+  }, []);
+  // Until someone chooses, a narrow window starts with the rail.
+  useEffect(() => { if (!savedState && window.innerWidth <= 1100) { setCollapsed(true); setNarrow(true); } }, [savedState]);
+  // The rail has no search box, so searching opens the nav first.
+  const openSearch = useCallback(() => {
+    fold(false);
+    search.current?.focus();
+  }, [fold]);
+
+  // Cmd/Ctrl-K focuses the quick search, the way the Slack switcher does. Cmd/Ctrl-Shift-S folds and unfolds the nav.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        search.current?.focus();
+        if (collapsed) openSearch(); else search.current?.focus();
+      }
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.code === "KeyS") {
+        e.preventDefault();
+        fold(!collapsed);
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  }, [collapsed, fold, openSearch]);
 
   const q = query.trim().toLowerCase();
   const matches = q ? live.filter((m) => m.label.toLowerCase().includes(q)) : [];
 
   return (
-    <nav aria-label="Modules"
-      className="fixed inset-y-0 left-0 z-30 hidden w-[260px] flex-col border-r border-line bg-sunken md:flex">
-      <WorkspaceMenu logoRef={logoRef} logoHidden={flying} />
+    <nav aria-label="Modules" data-collapsed={narrow || undefined}
+      className={cn("peer fixed inset-y-0 left-0 hidden flex-col bg-frame md:flex", collapsed ? "w-14" : "w-[240px]")}>
+      <div className={cn("flex h-[52px] shrink-0 items-center gap-1 px-2", collapsed && "justify-center")}>
+        {!collapsed && <WorkspaceMenu logoRef={logoRef} logoHidden={flying} />}
+        {/* On the rail this is the logo, which turns into the open button on hover or keyboard focus. */}
+        <Hint side="right" text={<>{collapsed ? "Open sidebar" : "Close sidebar"} <span className="ml-1 opacity-70">⇧⌘S</span></>}>
+          <Button type="button" variant="quiet" size="icon-sm" className="group/fold shrink-0" aria-label={collapsed ? "Open sidebar" : "Close sidebar"} aria-expanded={!collapsed} onClick={() => fold(!collapsed)}>
+            {collapsed && <LogoTile ref={logoRef} hidden={flying} className="group-hover/fold:hidden group-focus-visible/fold:hidden" />}
+            <PanelLeft className={cn("size-4", collapsed && "hidden group-hover/fold:block group-focus-visible/fold:block")} strokeWidth={1.8} />
+          </Button>
+        </Hint>
+      </div>
 
-      <div className="px-3 pb-1 pt-3">
-        <InputGroup className="h-9 bg-card">
+      {collapsed ? (
+        <div className="flex justify-center pb-1">
+          <Hint side="right" text={<>Search <span className="ml-1 opacity-70">⌘K</span></>}>
+            <Button type="button" variant="quiet" size="icon-sm" aria-label="Search modules" onClick={openSearch}><Search className="size-4" strokeWidth={1.8} /></Button>
+          </Hint>
+        </div>
+      ) : (
+      <div className="px-2 pb-1">
+        <InputGroup className="h-8 bg-card shadow-none dark:bg-card">
           <InputGroupAddon><Search className="size-[15px]" strokeWidth={1.8} /></InputGroupAddon>
           <InputGroupInput ref={search} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search modules" className="min-h-0 md:text-[13px]"
             onKeyDown={(e) => {
@@ -97,9 +149,10 @@ export function SideNav({ user, avatarUrl, hidden }: { user: string; avatarUrl?:
           </InputGroupAddon>
         </InputGroup>
       </div>
+      )}
 
-      <div className="flex-1 overflow-y-auto pb-3">
-        {q ? (
+      <div className="flex-1 overflow-x-hidden overflow-y-auto pb-3">
+        {q && !collapsed ? (
           <Section title={matches.length ? "Results" : "No matches"}>
             {matches.map((m) => <NavRow key={m.key} module={m} active={isOn(m)} onPick={() => setTarget(m.href)} />)}
             {!matches.length && <p className="px-3 py-2 text-[13px] text-ink-3">Nothing matches “{query.trim()}”.</p>}
@@ -109,18 +162,18 @@ export function SideNav({ user, avatarUrl, hidden }: { user: string; avatarUrl?:
             const rows = live.filter((m) => m.group === g.key);
             if (!rows.length) return null;
             return (
-              <Section key={g.key} title={g.title}>
-                {rows.map((m) => <NavRow key={m.key} module={m} active={isOn(m)} onPick={() => setTarget(m.href)} />)}
+              <Section key={g.key} title={g.title} collapsed={collapsed}>
+                {rows.map((m) => <NavRow key={m.key} module={m} collapsed={collapsed} active={isOn(m)} onPick={() => setTarget(m.href)} />)}
               </Section>
             );
           })
         )}
       </div>
 
-      <div className="border-t border-line p-3">
-        <div ref={userRef} className="flex items-center gap-2.5 rounded-lg px-1 py-1">
+      <div className="p-2">
+        <div ref={userRef} className={cn("flex items-center rounded-lg py-1", collapsed ? "flex-col-reverse gap-1.5" : "gap-2.5 px-1")}>
           <UserMenu user={user} avatarUrl={avatarUrl} />
-          <div className="min-w-0 flex-1">
+          <div className={collapsed ? "hidden" : "min-w-0 flex-1"}>
             <p className="truncate text-[13px] font-semibold leading-tight">{user}</p>
             <p className="truncate text-[11px] text-ink-3">CX Team Lead</p>
           </div>
@@ -134,33 +187,35 @@ export function SideNav({ user, avatarUrl, hidden }: { user: string; avatarUrl?:
   );
 }
 
-/** A titled group of nav rows, the way Slack names a channel list. */
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+/** A titled group of nav rows, the way Slack names a channel list. On the rail the title is a thin line. */
+function Section({ title, collapsed, children }: { title: string; collapsed?: boolean; children: React.ReactNode }) {
   return (
     <section className="pt-3">
-      <h2 className="px-4 pb-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-ink-3">{title}</h2>
-      <div className="space-y-0.5 px-2">{children}</div>
+      <h2 className={collapsed ? "mx-4 mb-3 h-px overflow-hidden bg-line text-[0px]" : "px-4 pb-1.5 text-xs font-medium text-ink-3"}>{title}</h2>
+      <div className={collapsed ? "space-y-0.5 px-2.5" : "space-y-px px-2"}>{children}</div>
     </section>
   );
 }
 
-/** One module in the nav. The page you are on is tinted, with a brand bar down its edge. */
-function NavRow({ module, active, onPick }: { module: PortalModule; active: boolean; onPick: () => void }) {
+/** One module in the nav. The page you are on is grey. On the rail it is an icon that names itself in a tooltip. */
+function NavRow({ module, active, collapsed, onPick }: { module: PortalModule; active: boolean; collapsed?: boolean; onPick: () => void }) {
   const Icon = MODULE_ICON[module.icon];
   return (
+    <Hint side="right" text={collapsed ? module.label : undefined}>
     <Link href={module.href} aria-current={active ? "page" : undefined} onClick={(e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey) onPick(); }}
       className={cn(
-        "group relative flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-[14px] transition-colors duration-150",
-        active ? "bg-brand-50 font-semibold text-ink" : "font-medium text-ink-2 hover:bg-ink/5 hover:text-ink",
+        "group relative flex items-center rounded-md text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+        collapsed ? "h-9 justify-center" : "h-8 gap-2.5 px-3",
+        active ? "bg-ink/[0.065] text-ink dark:bg-ink/[0.12]" : "text-ink-2 hover:bg-ink/[0.035] hover:text-ink dark:hover:bg-ink/[0.07]",
       )}>
-      {active && <span aria-hidden className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-brand-600" />}
-      <Icon className={cn("size-[17px] shrink-0", active ? "text-brand-600" : "text-ink-3 group-hover:text-ink-2")} strokeWidth={1.8} />
-      <span className="truncate">{module.label}</span>
-      {module.badge && (
-        <Badge className="bg-brand-600 px-1.5 text-[10px] uppercase tracking-wide text-on-brand">{module.badge}</Badge>
+      <Icon className={"size-4 shrink-0"} strokeWidth={1.8} />
+      <span className={collapsed ? "sr-only" : "truncate"}>{module.label}</span>
+      {module.badge && !collapsed && (
+        <Badge className="bg-brand-50 px-1.5 text-brand-700">{module.badge}</Badge>
       )}
-      <Waiting />
+      {!collapsed && <Waiting />}
     </Link>
+    </Hint>
   );
 }
 
@@ -170,16 +225,23 @@ function Waiting() {
   return <Spinner aria-hidden={!pending} className={cn("ml-auto size-3.5 shrink-0 text-ink-3 opacity-0", pending && "opacity-100 transition-opacity delay-300")} />;
 }
 
+/** The mark on its white tile. Hidden while the logo is off on its walk (LogoJump). */
+function LogoTile({ ref, hidden, className }: { ref: RefObject<HTMLSpanElement | null>; hidden: boolean; className?: string }) {
+  return (
+    <span ref={ref} className={cn("flex size-6 shrink-0 items-center justify-center rounded-[6px] bg-white p-0.5 shadow-card", className)}>
+      <Logo className={cn("h-auto max-w-full object-contain", hidden && "opacity-0")} />
+    </span>
+  );
+}
+
 /** The workspace row at the top: the mark, the name and the workspace menu. */
 function WorkspaceMenu({ logoRef, logoHidden }: { logoRef: RefObject<HTMLSpanElement | null>; logoHidden: boolean }) {
   return (
-    <div className="border-b border-line p-3">
+    <div className="min-w-0 flex-1">
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger className="group flex w-full items-center gap-2.5 rounded-md p-1.5 text-left transition-colors hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-ring">
-          <span ref={logoRef} className="flex size-8 shrink-0 items-center justify-center rounded-md border border-line bg-surface p-1">
-            <Logo className={cn("h-auto max-w-full object-contain", logoHidden && "opacity-0")} />
-          </span>
-          <span className="min-w-0 flex-1 truncate text-[15px] font-semibold leading-none tracking-tight">CX TL Portal</span>
+          <LogoTile ref={logoRef} hidden={logoHidden} />
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold leading-none tracking-[-0.01em]">CX TL Portal</span>
           <ChevronDown className="size-4 shrink-0 text-ink-3 transition-transform duration-200 group-data-[state=open]:rotate-180" strokeWidth={2} />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width)">

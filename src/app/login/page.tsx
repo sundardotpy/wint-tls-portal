@@ -2,8 +2,8 @@
 import { redirect } from "next/navigation";
 import { pool } from "@/core/db";
 import { getSession } from "@/core/auth";
-import { Logo } from "@/core/ui/Logo";
 import { LoginForm } from "./LoginForm";
+import { WintLogo } from "./WintLogo";
 
 export const dynamic = "force-dynamic";
 
@@ -12,11 +12,11 @@ export default async function LoginPage() {
   const r = await pool.query(`select name from people where team in ('tl','leadership','manager') and is_active order by name`);
   const names = (r.rows as { name: string }[]).map((x) => x.name);
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-canvas p-5">
-      <div className="w-full max-w-sm">
-        <Logo className="mb-6 h-11" />
-        <h1 className="display text-[56px] leading-[0.95]">Welcome back</h1>
-        <p className="mb-8 mt-3 text-sm text-ink-2">Pick your name and enter the team key to manage the roster and slots.</p>
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 overflow-x-clip bg-frame p-5">
+      <WintLogo />
+      <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-7 shadow-card">
+        <h1 className="text-2xl font-semibold tracking-[-0.02em]">Welcome back</h1>
+        <p className="mb-6 mt-1.5 text-[13px] text-ink-2">Pick your name and enter the team key to manage the roster and slots.</p>
         <LoginForm names={names} />
       </div>
     </main>

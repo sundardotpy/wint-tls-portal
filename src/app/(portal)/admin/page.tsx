@@ -3,6 +3,7 @@
 import { Alert } from "@/components/ui/alert";
 import { requireSession } from "@/core/auth";
 import { adminEnabled, adminUser } from "@/core/admin";
+import { PageHead } from "@/core/shell/PageHead";
 import { Button } from "@/components/ui/button";
 import { lock } from "@/modules/admin/actions";
 import { AdminNav } from "@/modules/admin/AdminNav";
@@ -21,7 +22,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if (!name) {
     return (
       <div className="mx-auto flex max-w-sm flex-col gap-5 px-5 py-16">
-        <header><h1 className="display text-[40px]">Admin</h1><p className="mt-1 text-[13px] text-ink-2">Settings, connection checks and database helpers.</p></header>
+        <header><h1 className="text-lg font-semibold">Admin</h1><p className="mt-1 text-[13px] text-ink-2">Settings, connection checks and database helpers.</p></header>
         {adminEnabled() ? <GateForm /> : <Alert role="status" variant="warning">The admin area is switched off. Set ADMIN_PASSWORD on the server to turn it on.</Alert>}
       </div>
     );
@@ -35,16 +36,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const label = TABS.find((t) => t.key === tab)!.label;
 
   return (
-    <div className="px-5 pb-16 md:px-8">
-      <header className="flex flex-wrap items-end gap-x-6 gap-y-2 pb-6 pt-4 md:pt-5">
-        <div className="mr-auto">
-          <h1 className="display text-[48px] md:text-[44px]">Admin</h1>
-          <p className="mt-1 text-[13px] text-ink-2">Unlocked for {name}. A value saved here is used instead of the environment variable of the same name.</p>
-        </div>
+    <>
+      <PageHead title="Admin" sub={<>Unlocked for {name}. A value saved here is used instead of the environment variable of the same name.</>}>
         <form action={lock}><Button variant="outline">Lock</Button></form>
-      </header>
+      </PageHead>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-10">
+      <div className="grid grid-cols-1 gap-6 px-4 pb-16 pt-5 md:px-6 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-10">
         <AdminNav tab={tab} tiles={tiles} />
         <section aria-label={label} className="min-w-0">
           {tab === "overview" && <OverviewPanel tiles={tiles} />}
@@ -55,6 +52,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {tab === "database" && <DatabasePanel o={o} />}
         </section>
       </div>
-    </div>
+    </>
   );
 }

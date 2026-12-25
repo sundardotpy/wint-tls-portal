@@ -70,7 +70,7 @@ export function RosterView({ date, today, view, user, rows, prevRows, prevDate, 
   const href = (v: View) => `/roster?date=${date}&view=${v}`;
 
   return (
-    <div className="flex flex-col gap-4 px-4 pb-8 pt-1 md:gap-5 md:px-8 md:pt-6">
+    <div className="flex flex-col gap-4 px-4 pb-8 pt-4 md:gap-5 md:px-6 md:pt-5">
       {rows.length === 0 && view !== "week" ? (
         <Empty><EmptyTitle>No roster for this day yet</EmptyTitle><p>Try another date, or sync from the sheet.</p></Empty>
       ) : (

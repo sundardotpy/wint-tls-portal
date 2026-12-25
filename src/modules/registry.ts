@@ -43,5 +43,7 @@ export const MODULES: PortalModule[] = [
 // Tabs a person has switched off in Settings > Tabs. Kept in a cookie (read by the server so the nav never flashes) and
 // cleared on sign out, which brings every tab back. Pinned modules cannot be hidden.
 export const HIDDEN_TABS_COOKIE = "wtl_hidden_tabs";
+/** "collapsed" or "expanded": the left nav as this browser last had it. A cookie, so the server draws it right the first time. */
+export const SIDEBAR_COOKIE = "wtl_sidebar";
 export const parseHidden = (raw: string | undefined): string[] => (raw ?? "").split(",").filter((k) => MODULES.some((m) => m.key === k && m.enabled && !m.pinned));
 export const navModules = (hidden: string[]) => MODULES.filter((m) => m.enabled && !hidden.includes(m.key));

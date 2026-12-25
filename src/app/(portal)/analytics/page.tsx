@@ -1,9 +1,11 @@
 // Route /analytics: the deck's controls from Robylon for Emails & Chats (agents, open too long, to pull, toggle report).
 import { Suspense } from "react";
 import { requireSession } from "@/core/auth";
+import { PageHead } from "@/core/shell/PageHead";
 import { todayIST } from "@/core/dates";
 import { agentLoads, nameKey } from "@/modules/analytics/agents";
 import { Agents, EmailAgents, EmailOverdue, EmailPullList, EmailSummary, OverdueChats, PullList, Summary, ToggleReport } from "@/modules/analytics/components/Analytics";
+import { TableSkeleton } from "@/modules/analytics/components/Loading";
 import { Refresh } from "@/modules/analytics/components/Refresh";
 import { KeepSnapshot } from "@/modules/analytics/components/Snapshot";
 import { Tabs } from "@/modules/analytics/components/Tabs";
@@ -62,13 +64,13 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   return (
     // Only a good read of today is worth showing again: not an error, and not a saved day someone picked.
     <KeepSnapshot readAt={typeof live === "string" || day !== today ? null : live.readAt.getTime()}>
-      <header className="flex flex-wrap items-end justify-between gap-3 pb-5 pt-4 md:pt-5">
-        <h1 className="display text-[48px] md:text-[44px]">Analytics</h1>
+      <PageHead title="Analytics">
         <div className="flex items-center gap-3">
           {typeof live !== "string" && <span className="text-[12px] text-ink-2">Read from Robylon at {clock.format(live.readAt)}</span>}
           <Refresh readAt={typeof live === "string" ? null : live.readAt.getTime()} />
         </div>
-      </header>
+      </PageHead>
+      <div className="px-4 pb-10 pt-4 md:px-6">
       {typeof live === "string" || !agents || !emails ? (
         <div className="flex flex-col gap-4">
           <Empty>{String(live)}</Empty>
@@ -102,7 +104,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                   <Summary queue={waitingQueue(live.queue)} loads={agents.loads} others={agents.others} pull={pull} />
                   <Tabs tabs={[
                     { value: "agents", label: "Agents", content: <Agents {...agents} today={todays} held={live.held} emailCounts={emails.byRobylonName} now={live.readAt} roster={roster.statuses} photos={photos} /> },
-                    { value: "overdue", label: "Open too long", content: <Suspense fallback={<Empty>Checking which chats have gone quiet…</Empty>}><OverdueChats photos={photos} /></Suspense> },
+                    { value: "overdue", label: "Open too long", content: <Suspense fallback={<TableSkeleton />}><OverdueChats photos={photos} /></Suspense> },
                     { value: "pull", label: "Chats to pull", content: <PullList list={pull} rosterEnds={roster.lastDay} photos={photos} /> },
                     { value: "toggle", label: "Toggle report", content: report },
                   ]} />
@@ -112,6 +114,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           ]}
         />
       )}
+      </div>
     </KeepSnapshot>
   );
 }

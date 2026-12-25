@@ -110,7 +110,7 @@ export function ToolsView({ collections, editable }: { collections: ToolCollecti
   }, [collections, q, active]);
 
   return (
-    <div className="flex flex-col gap-4 px-4 pb-8 pt-1 md:gap-5 md:px-8 md:pt-6">
+    <div className="flex flex-col gap-4 px-4 pb-8 pt-4 md:gap-5 md:px-6 md:pt-5">
       <Card asChild className="gap-3 px-4 py-3.5 md:px-5 md:py-4"><section>
         <div className="flex flex-wrap items-center gap-3">
           <p className="mr-auto text-[15px] font-semibold">
@@ -130,7 +130,7 @@ export function ToolsView({ collections, editable }: { collections: ToolCollecti
           {total === 0 ? "No tools yet." : <>Nothing matches “{q}”.</>}
         </Empty>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">
+        <div className="motion-stagger grid grid-cols-1 items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {shown.map((c) => (
             <Card key={c.id} asChild className="gap-1 p-3"><section aria-label={c.name}>
               <header className="flex items-center gap-2 px-2 pb-2 pt-1">

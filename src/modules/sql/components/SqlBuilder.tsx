@@ -3,6 +3,7 @@
 // queries to run with Shashank.
 
 import { Alert } from "@/components/ui/alert";
+import { PageHead } from "@/core/shell/PageHead";
 import { Card } from "@/components/ui/card";
 import { Empty } from "@/components/ui/empty";
 import { Item } from "@/components/ui/item";
@@ -160,14 +161,11 @@ export function SqlBuilder({ templates, problems, loadError }: { templates: SqlT
 
   return (
     <>
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 pb-2 pt-4 lg:px-8 lg:pt-5">
-        <div className="mr-auto min-w-0 flex-1">
-          <h1 className="display text-[48px] lg:text-[44px]">SQL repo</h1>
-        </div>
-        <SearchInput value={q} onChange={setQ} label="Search queries" className="order-3 w-full lg:order-none lg:w-80 lg:shrink-0" />
-      </header>
+      <PageHead title="SQL repo">
+        <SearchInput value={q} onChange={setQ} label="Search queries" className="w-full md:w-80" />
+      </PageHead>
 
-      <div className="flex flex-col gap-4 px-4 pb-6 pt-4 lg:h-[calc(100dvh-200px)] lg:overflow-hidden lg:px-8 lg:pb-6 lg:pt-5">
+      <div className="flex flex-col gap-4 px-4 pb-6 pt-4 md:px-6 lg:h-[calc(100dvh-66px)] lg:overflow-hidden">
         {loadError && <Alert variant="destructive">{loadError} (has the SQL templates migration been applied?)</Alert>}
         {problems.length > 0 && (
           <Alert variant="warning"><div>
@@ -185,16 +183,16 @@ export function SqlBuilder({ templates, problems, loadError }: { templates: SqlT
             <nav aria-label="Templates" className="flex flex-col gap-5 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
               {groups.map((g) => (
                 <section key={g.title} className="flex flex-col gap-3">
-                  <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-ink-3">{g.title}</h2>
+                  <h2 className="px-1 text-xs font-medium text-ink-3">{g.title}</h2>
                   {g.categories.map((c) => (
                     <div key={c.name} className="flex flex-col gap-0.5">
                       <h3 className="px-1 pb-1 text-xs font-semibold text-ink-2">{c.name}</h3>
                       {c.items.map((x) => {
                         const on = !phone && t?.key === x.key;
                         return (
-                          <Item key={x.key} asChild size="sm" className={cn("min-h-12 gap-3 lg:min-h-0", on && "border-brand-100 bg-brand-50 [button]:hover:bg-brand-50")}><button type="button" onClick={() => { setSel(x.key); setOpen(true); }} aria-current={on}>
-                            <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold", on ? "bg-brand-600 text-on-brand" : "bg-sunken text-ink-3")}>{numberOf(x.key)}</span>
-                            <span className={cn("min-w-0 flex-1 text-sm font-medium leading-5", on ? "text-brand-700" : "text-ink")}>{x.title}</span>
+                          <Item key={x.key} asChild size="sm" className={cn("min-h-12 gap-3 lg:min-h-0", on && "border-transparent bg-fill [button]:hover:bg-fill")}><button type="button" onClick={() => { setSel(x.key); setOpen(true); }} aria-current={on}>
+                            <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold", on ? "bg-surface text-ink" : "bg-sunken text-ink-3")}>{numberOf(x.key)}</span>
+                            <span className={cn("min-w-0 flex-1 text-sm font-medium leading-5", "text-ink")}>{x.title}</span>
                             <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-3 lg:hidden" />
                           </button></Item>
                         );

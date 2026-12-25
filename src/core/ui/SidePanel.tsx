@@ -11,7 +11,7 @@ export function SidePanel({ open, onClose, title, children }: { open: boolean; o
     <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
       <SheetContent aria-describedby={undefined}>
         <KeepWhileClosing open={open}>
-          <SheetTitle className="display px-6 pt-5 pr-14 text-[30px] font-normal md:pt-6">{title}</SheetTitle>
+          <SheetTitle className="border-b border-line px-6 py-4 pr-14 text-base font-semibold">{title}</SheetTitle>
           <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 pt-4 pb-6">{children}</div>
         </KeepWhileClosing>
       </SheetContent>

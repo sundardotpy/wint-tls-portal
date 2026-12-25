@@ -2,6 +2,7 @@
 // The Actions page: the agent ID and auth code form until one is saved (then it lives in Settings), a switch between the groups, and one card per action.
 
 import { Alert } from "@/components/ui/alert";
+import { PageHead } from "@/core/shell/PageHead";
 import { Card } from "@/components/ui/card";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -132,21 +133,21 @@ export function ActionsApp({ user, group }: { user: string; group: Group }) {
   const [toast, setToast] = useState<{ ok: boolean; n: number } | null>(null);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 3000); return () => clearTimeout(t); }, [toast]);
   return (
-    <div className="flex flex-col gap-6 px-5 pb-16 md:px-8">
-      <header className="pt-4 md:pt-5">
-        <h1 className="display text-[48px] md:text-[44px]">Actions</h1>
-      </header>
+    <>
+      <PageHead title="Actions" />
+      <div className="flex flex-col gap-5 px-4 pb-16 pt-5 md:px-6">
       <CredentialsCard {...creds} />
       <NavSegmented label="Action groups" value={group} items={GROUPS.map((g) => ({ value: g.key, label: g.label, href: `/actions?group=${g.key}` }))} />
-      <div className="grid items-start gap-5 xl:grid-cols-2">
+      <div className="motion-stagger grid items-start gap-5 xl:grid-cols-2">
         {ACTIONS.filter((a) => a.group === group).map((a) => <ActionCard key={a.key} def={a} creds={creds.creds} onCopied={(ok) => setToast((t) => ({ ok, n: (t?.n ?? 0) + 1 }))} />)}
       </div>
       {/* Silent: no sound, no system notification. Above the phone tab bar. */}
       {toast && (
-        <div key={toast.n} role="status" className="pointer-events-none fixed bottom-24 right-4 z-50 animate-in fade-in-0 slide-in-from-bottom-2 rounded-lg border border-line bg-surface px-4 py-3 text-[13px] font-medium shadow-lg md:bottom-6 md:right-6">
+        <div key={toast.n} role="status" className="pointer-events-none fixed bottom-24 right-4 z-50 animate-in fade-in-0 slide-in-from-bottom-2 rounded-lg border border-line bg-surface px-4 py-3 text-[13px] font-medium shadow-menu md:bottom-6 md:right-6">
           {toast.ok ? "Success" : "Failure"} response copied to clipboard
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 }

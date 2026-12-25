@@ -1,16 +1,13 @@
 // Route /tools: links to the sheets, dashboards and portals the team uses, in collections.
 import { getToolCollections } from "@/modules/tools/queries";
+import { PageHead } from "@/core/shell/PageHead";
 import { ToolsView } from "@/modules/tools/components/ToolsView";
 
 export default async function ToolsPage() {
   const collections = await getToolCollections();
   return (
     <>
-      <header className="sticky top-0 z-20 flex items-center gap-3 px-5 pb-2 pt-4 md:px-8 md:pt-5">
-        <div className="mr-auto">
-          <h1 className="display text-[48px] md:text-[44px]">Tools</h1>
-        </div>
-      </header>
+      <PageHead title="Tools" />
       <ToolsView collections={collections} editable />
     </>
   );

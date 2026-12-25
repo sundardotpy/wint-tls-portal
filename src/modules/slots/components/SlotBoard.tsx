@@ -37,7 +37,7 @@ function SlotBlock({ item, draft, now, next }: { item: Item; draft: boolean; now
     >
       <div className="w-14 shrink-0 pt-3 text-right md:w-16">
         <p className={cn("text-[13px] font-semibold", live && "text-brand-700")}>{fmtMinutes(item.start).replace(/ (AM|PM)/, "")}</p>
-        <p className="text-[10px] font-medium text-ink-3">{fmtMinutes(item.start).slice(-2)}</p>
+        <p className="text-[11px] font-medium text-ink-3">{fmtMinutes(item.start).slice(-2)}</p>
       </div>
       <div className="relative flex w-3 shrink-0 justify-center">
         <span className={cn("absolute inset-y-0 w-0.5", live ? "bg-brand-600" : "bg-line")} />
@@ -171,7 +171,7 @@ export function SlotBoard({ date, today, onDuty, off, published, nowMinute }: {
   const pub = published[0];
 
   return (
-    <div className="flex flex-col gap-4 px-4 pb-8 pt-1 md:gap-5 md:px-8 md:pt-6">
+    <div className="flex flex-col gap-4 px-4 pb-8 pt-4 md:gap-5 md:px-6 md:pt-5">
       <Card asChild className="flex-row flex-wrap items-center gap-3 px-4 py-3.5 md:px-5 md:py-4"><section>
         <div className="mr-auto min-w-0">
           <p className="text-[15px] font-semibold">{n} TL{n === 1 ? "" : "s"} on duty · 10 AM to {eveningIds.length ? 9 : 7} PM split equally</p>
@@ -227,7 +227,7 @@ export function SlotBoard({ date, today, onDuty, off, published, nowMinute }: {
           )}
           {items.length > 0 && (
             <div className="flex items-center gap-3">
-              <div className="w-14 text-right md:w-16"><p className="text-[13px] font-semibold">{items.some((i) => i.locked) ? "9:00" : "7:00"}</p><p className="text-[10px] font-medium text-ink-3">PM</p></div>
+              <div className="w-14 text-right md:w-16"><p className="text-[13px] font-semibold">{items.some((i) => i.locked) ? "9:00" : "7:00"}</p><p className="text-[11px] font-medium text-ink-3">PM</p></div>
               <p className="pl-6 text-xs font-medium text-ink-3">End of query window</p>
             </div>
           )}

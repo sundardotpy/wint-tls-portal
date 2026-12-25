@@ -12,13 +12,13 @@ const toneOf = (tab: Tab, tiles: Tile[]): Tone | null => tiles.filter((t) => t.t
 export function AdminNav({ tab, tiles }: { tab: Tab; tiles: Tile[] }) {
   return (
     <>
-      <nav aria-label="Admin areas" className="sticky top-6 hidden flex-col gap-1 self-start md:flex">
+      <nav aria-label="Admin areas" className="sticky top-20 hidden flex-col gap-1 self-start md:flex">
         {TABS.map((t) => {
           const tone = toneOf(t.key, tiles);
           return (
             <Link key={t.key} href={tabHref(t.key)} aria-current={t.key === tab ? "page" : undefined}
-              className={cn("flex min-h-11 items-center gap-2.5 rounded-lg border px-3.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600",
-                t.key === tab ? "border-line bg-surface font-semibold" : "border-transparent font-medium text-ink-2 hover:bg-sunken hover:text-ink")}>
+              className={cn("flex min-h-8 items-center gap-2.5 rounded-md px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600",
+                t.key === tab ? "bg-fill font-medium" : "font-medium text-ink-2 hover:bg-sunken hover:text-ink")}>
               {t.label}
               {tone && <span className="ml-auto flex items-center"><Dot tone={tone} /></span>}
             </Link>

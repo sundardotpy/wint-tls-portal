@@ -49,7 +49,7 @@ export function Week({ rows, monday, today, onOpen }: { rows: RosterRow[]; monda
                   <TableHead key={d} className={cn("border-l px-2 py-2 text-center", t && "bg-brand-50")}>
                     <span className={cn("block text-[11px] font-semibold", t ? "text-brand-700" : "text-ink-3")}>{p.dow}</span>
                     <span className={cn("block text-[15px] font-bold", t && "text-brand-700")}>{p.day}</span>
-                    {t && <span className="block text-[10px] font-semibold text-brand-700">Today</span>}
+                    {t && <span className="block text-[11px] font-semibold text-brand-700">Today</span>}
                   </TableHead>
                 );
               })}

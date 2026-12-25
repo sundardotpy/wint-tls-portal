@@ -9,7 +9,7 @@ import { LazySettings } from "@/core/shell/LazySettings";
 import { MobileTabBar } from "@/core/shell/MobileTabBar";
 import { SlotNotifier } from "@/core/shell/SlotNotifier";
 import { nowMinutesIST, todayIST } from "@/core/dates";
-import { HIDDEN_TABS_COOKIE, parseHidden } from "@/modules/registry";
+import { HIDDEN_TABS_COOKIE, parseHidden, SIDEBAR_COOKIE } from "@/modules/registry";
 import { getPublished } from "@/modules/slots/queries";
 
 export const dynamic = "force-dynamic";
@@ -26,14 +26,16 @@ export default async function PortalLayout({ children }: { children: React.React
   const hidden = parseHidden(jar.get(HIDDEN_TABS_COOKIE)?.value);
   const slots = published.map((s) => ({ name: s.name, avatarUrl: s.avatarUrl, start: s.start, end: s.end }));
   return (
-    <div className="min-h-dvh">
+    <div className="min-h-dvh md:overflow-x-clip md:bg-frame">
       <SlotNotifier slots={slots} now={{ today, minute: nowMinutesIST() }} user={session.name} />
-      <SideNav user={session.name} avatarUrl={avatarUrl} hidden={hidden} />
+      <SideNav user={session.name} avatarUrl={avatarUrl} hidden={hidden} savedState={jar.get(SIDEBAR_COOKIE)?.value} />
       <LazySettings user={session.name} />
       <MobileBrand />
-      <main className="min-w-0 md:pl-[260px]">
-        <div className="mx-auto min-w-0 max-w-[1440px] pb-28 md:pb-10">{children}</div>
-      </main>
+      <main className="min-w-0 bg-canvas pb-28 md:ml-[240px] md:peer-data-collapsed:ml-14 md:min-h-dvh md:py-2 md:pr-2" data-panel>{children}</main>
+      {/* The page is one rounded panel in a grey frame. The page still scrolls as a whole: this outline sits over it, and its
+          shadow paints the frame, so content slides under the edge. The shadow only just reaches past the window: a bigger one is
+          slow to draw. Both data-panel elements lie over the nav and slide when it folds (SideNav). */}
+      <div aria-hidden data-panel className="pointer-events-none fixed inset-y-2 right-2 left-[240px] peer-data-collapsed:left-14 z-[25] hidden rounded-[12px] border border-line shadow-[0_0_0_20px_var(--bg-frame)] [clip-path:inset(-20px_-20px_-20px_0)] md:block" />
       <MobileTabBar hidden={hidden} />
     </div>
   );

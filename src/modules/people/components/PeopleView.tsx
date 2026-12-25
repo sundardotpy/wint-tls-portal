@@ -2,6 +2,7 @@
 // The Current CX list by team, with tenure and the add, edit and turn-off dialogs.
 
 import { Alert } from "@/components/ui/alert";
+import { PageHead } from "@/core/shell/PageHead";
 import { Card } from "@/components/ui/card";
 import { Empty } from "@/components/ui/empty";
 import { Toggle } from "@/components/ui/toggle";
@@ -74,13 +75,11 @@ export function PeopleView({ people, today, canManage }: { people: PersonRow[]; 
   };
 
   return (
-    <div className="px-5 pb-10 md:px-8">
-      <header className="flex flex-wrap items-end gap-x-6 gap-y-3 pb-5 pt-4 md:pt-5">
-        <div className="mr-auto">
-          <h1 className="display text-[48px] md:text-[44px]">Current CX</h1>
-        </div>
+    <>
+      <PageHead title="Current CX">
         <Button onClick={() => { setError(null); setModal({ kind: "add" }); }}><Plus className="size-4" />Add a person</Button>
-      </header>
+      </PageHead>
+      <div className="px-4 pb-10 pt-5 md:px-6">
 
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         {[[active.filter((p) => p.team === "ir").length, "Associates"], [tls.length, "Team leads"], [recentJoins, "Joined in 30 days"], [recentExits, "Left or moved in 90 days"]].map(([v, l]) => (
@@ -145,7 +144,8 @@ export function PeopleView({ people, today, canManage }: { people: PersonRow[]; 
         {modal?.kind === "add" && <AddForm tls={tls} today={today} pending={pending} error={error} onSubmit={(v) => run(() => addPerson(v))} />}
         {modal?.kind === "edit" && <EditForm p={modal.p} today={today} tls={tls.filter((t) => t.id !== modal.p.id)} pending={pending} error={error} onSubmit={(v, off) => run(async () => { const r = await editPerson(v); return r.ok && off ? disablePerson(off) : r; })} />}
       </SidePanel>
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -165,7 +165,7 @@ function TrainedView({ people, q }: { people: PersonRow[]; q: string }) {
     <div className="flex max-w-4xl flex-col gap-5">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {TRAINED_TASKS.map((t) => (
-          <Stat key={t} label={`trained on ${CHANNEL_SHORT[t]}`} value={<>{people.filter((p) => on.has(key(p.id, t))).length}<span className="text-[14px] text-ink-3"> of {people.length}</span></>} />
+          <Stat key={t} label={`Trained on ${CHANNEL_SHORT[t]}`} value={<>{people.filter((p) => on.has(key(p.id, t))).length}<span className="text-[14px] text-ink-3"> of {people.length}</span></>} />
         ))}
       </div>
       {error && <Err msg={error} />}

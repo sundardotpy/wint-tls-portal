@@ -1,8 +1,9 @@
 // Two-model OpenAI-compatible router with native tool calling and SSE streaming.
 // - fetch role: hy4-flash (reasoning_effort: none) for fast data fetching and tool calling
-// - analyst role: deepseek-v4.1-flash (reasoning_effort: medium) for analysis, skills, framing, and card graphs
+// - analyst role: deepseek-v4.1-flash (reasoning_effort: medium unless Admin > Controls says otherwise) for analysis, skills, framing, and card graphs
 import "server-only";
 import { getSettings } from "@/core/config";
+import { readControl } from "@/core/controls";
 
 export type LlmRole = "fetch" | "analyst";
 
@@ -23,7 +24,7 @@ export type ModelConfig = {
   url: string;
   key: string;
   model: string;
-  reasoningEffort?: "none" | "medium";
+  reasoningEffort?: string;
   fallbackAliases?: string[];
 };
 
@@ -39,6 +40,7 @@ export async function resolveModel(role: LlmRole): Promise<ModelConfig> {
     "OPENROUTER_MODEL",
     "RCA_FETCH_MODEL",
     "RCA_ANALYST_MODEL",
+    "RCA_ANALYST_EFFORT",
   ]);
 
   if (s.OPENCODE_API_KEY) {
@@ -58,7 +60,7 @@ export async function resolveModel(role: LlmRole): Promise<ModelConfig> {
       url: OPENCODE_URL,
       key: s.OPENCODE_API_KEY,
       model,
-      reasoningEffort: "medium",
+      reasoningEffort: readControl("RCA_ANALYST_EFFORT", s.RCA_ANALYST_EFFORT),
       fallbackAliases: model === "deepseek-v4.1-flash" ? ["deepseek-flash"] : undefined,
     };
   }
@@ -73,7 +75,7 @@ export async function resolveModel(role: LlmRole): Promise<ModelConfig> {
     };
   }
 
-  throw new Error("No AI key is set. Add an OpenCode Go or OpenRouter key on Admin > AI.");
+  throw new Error("No AI key is set. Add an OpenCode Go or OpenRouter key on Admin > Connections.");
 }
 
 export type StreamResult = {

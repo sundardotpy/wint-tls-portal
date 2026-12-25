@@ -1,33 +1,40 @@
 "use client";
 // The RCA page: paste a link, read the summary, feed back a query result or ask a follow-up.
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { LoaderCircle, Plus, Send, Square } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowDown, LoaderCircle, Plus } from "lucide-react";
+import { Alert } from "@/components/ui/alert";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
-import { InputGroup, InputGroupAddon, InputGroupText, InputGroupTextarea } from "@/components/ui/input-group";
 import { Message, MessageContent } from "@/components/ui/message";
 import { Trace, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
+import { PageHead } from "@/core/shell/PageHead";
+import type { Citation } from "../citations";
 import type { HarnessEvent } from "../harness";
-import { ChainOfThought, type Step } from "./ChainOfThought";
-import { RichText } from "./RichText";
+import { Composer } from "./Composer";
+import { History } from "./History";
+import { Progress } from "./Progress";
+import { Linked, RichText } from "./RichText";
 import { SummaryCard } from "./SummaryCard";
-import type { Line, SummaryLine } from "./types";
+import { closeSteps, startPhase, type Line, type Step, type SummaryLine } from "./types";
+
+/** Plain questions the analyst can answer from what it has already read. Confirming removes that text, so they go too. */
+const FOLLOW_UPS = ["Draft a reply to the customer", "Explain it in simpler words", "How do we stop this happening again?"];
 
 type StreamEvent = HarnessEvent
   | { type: "session" | "done"; sessionId: number }
   | ({ type: "summary" } & SummaryLine)
-  | { type: "agent"; body: string }
+  | { type: "agent"; body: string; citations?: Citation[] }
   | { type: "error"; message: string };
 
 type Block = Exclude<Line, Step> | { id: string; role: "steps"; steps: Step[] };
 
-/** Reads and thinking that follow each other are shown as one chain. */
+/** Phases, reads and thinking that follow each other are shown as one card. */
 function toBlocks(lines: Line[]): Block[] {
   const out: Block[] = [];
   for (const line of lines) {
     const last = out.at(-1);
-    if (line.role !== "tool" && line.role !== "thinking") out.push(line);
+    if (line.role !== "phase" && line.role !== "tool" && line.role !== "thinking") out.push(line);
     else if (last?.role === "steps") last.steps.push(line);
     else out.push({ id: `steps-${line.id}`, role: "steps", steps: [line] });
   }
@@ -53,7 +60,8 @@ export function Rca({ sessionId: saved, lines: savedLines, confirmed: savedConfi
   const router = useRouter();
   const sessionId = useRef(saved);
   const abort = useRef<AbortController | null>(null);
-  const end = useRef<HTMLDivElement>(null);
+  const log = useRef<HTMLDivElement>(null);
+  const stick = useRef(true);
   const answer = useRef<HTMLDivElement>(null);
   const [lines, setLines] = useState(savedLines);
   const [confirmed, setConfirmed] = useState(savedConfirmed);
@@ -61,16 +69,42 @@ export function Rca({ sessionId: saved, lines: savedLines, confirmed: savedConfi
   const [phase, setPhase] = useState("");
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
+  const [atEnd, setAtEnd] = useState(true);
   const busy = phase !== "";
 
   useEffect(() => () => abort.current?.abort(), []);
-  // Follow the work as it comes, but land on the top of a finished summary: its first line is the answer.
-  const answered = lines.at(-1)?.role === "summary";
+  // Follow the work as it grows, until the TL scrolls up; being back at the end follows again.
+  const toEnd = () => { stick.current = true; window.scrollTo({ top: document.documentElement.scrollHeight }); };
   useEffect(() => {
-    if (!busy) return;
-    if (answered) answer.current?.scrollIntoView({ block: "start" });
-    else end.current?.scrollIntoView({ block: "nearest" });
-  }, [busy, answered, lines.length]);
+    let last = window.scrollY;
+    const check = () => {
+      const end = document.documentElement.scrollHeight - window.innerHeight - window.scrollY < 80;
+      if (end) stick.current = true;
+      else if (window.scrollY < last) stick.current = false;
+      last = window.scrollY;
+      setAtEnd(end);
+    };
+    const grown = new ResizeObserver(() => { if (stick.current && abort.current) toEnd(); check(); });
+    if (log.current) grown.observe(log.current);
+    window.addEventListener("scroll", check, { passive: true });
+    return () => { grown.disconnect(); window.removeEventListener("scroll", check); };
+  }, []);
+  // A finished summary is read from its top: its first line is the answer. The wait is for the progress card to fold.
+  const answered = busy && lines.at(-1)?.role === "summary";
+  useLayoutEffect(() => {
+    if (!answered) return;
+    abort.current = null; // nothing left to follow or stop
+    stick.current = false;
+    const t = setTimeout(() => answer.current?.scrollIntoView({ block: "start" }), 250);
+    return () => clearTimeout(t);
+  }, [answered]);
+
+  // A saved chat opens at its latest answer. After a frame, because Next scrolls a new page to its top first.
+  useEffect(() => {
+    if (saved === null) return;
+    const f = requestAnimationFrame(() => answer.current?.scrollIntoView({ block: "start" }));
+    return () => cancelAnimationFrame(f);
+  }, [saved]);
 
   const add = (line: Line) => setLines((l) => [...l, line]);
   const think = (delta: string) => setLines((l) => {
@@ -82,11 +116,14 @@ export function Rca({ sessionId: saved, lines: savedLines, confirmed: savedConfi
   const stopThinking = () => setLines((l) => (l.some((x) => x.role === "thinking" && x.running) ? l.map((x) => (x.role === "thinking" ? { ...x, running: false } : x)) : l));
   const id = () => crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
 
+  const finish = (status: "complete" | "stopped" | "error") => { const now = Date.now(); setLines((l) => closeSteps(l, status, now)); };
+
   const send = async (text: string, isResult = false) => {
     if (busy || !text.trim()) return;
     setPhase("Starting");
     setError("");
     setDraft("");
+    stick.current = true;
     add({ id: id(), role: "tl", body: text, isResult });
     if (!isResult) setValue("");
     const turn = id(); // read ids start over on each turn
@@ -102,7 +139,11 @@ export function Rca({ sessionId: saved, lines: savedLines, confirmed: savedConfi
         if (ev.type === "reasoning_delta") { think(ev.delta); continue; }
         stopThinking();
         if (ev.type === "session") sessionId.current = ev.sessionId;
-        else if (ev.type === "phase") setPhase(ev.phase);
+        else if (ev.type === "phase") {
+          setPhase(ev.phase);
+          const phaseId = id(), now = Date.now();
+          setLines((l) => startPhase(l, ev.phase, phaseId, now));
+        }
         else if (ev.type === "text_delta") setDraft((d) => d + ev.delta);
         else if (ev.type === "tool_start") add({ id: turn + ev.id, role: "tool", call: { id: turn + ev.id, label: ev.label, queryPreview: ev.queryPreview, status: "running" } });
         else if (ev.type === "tool_done") {
@@ -110,103 +151,131 @@ export function Rca({ sessionId: saved, lines: savedLines, confirmed: savedConfi
         } else if (ev.type === "summary") {
           setDraft("");
           setConfirmed(false);
+          finish("complete");
           add({ id: id(), role: "summary", caseId: ev.caseId, summary: ev.summary, found: ev.found });
         } else if (ev.type === "agent") {
           setDraft("");
-          add({ id: id(), role: "agent", body: ev.body });
-        } else if (ev.type === "error") { failed = true; setError(ev.message); }
+          finish("complete");
+          add({ id: id(), role: "agent", body: ev.body, citations: ev.citations });
+        } else if (ev.type === "error") { failed = true; finish("error"); setError(ev.message); }
       }
     } catch (e) {
       failed = true;
       const stopped = (e as Error).name === "AbortError";
-      setError(stopped ? "Stopped." : e instanceof Error ? e.message : String(e));
-      setLines((l) => l.map((x) => (x.role === "tool" && x.call.status === "running" ? { ...x, call: { ...x.call, status: "error", error: "Stopped" } } : x)));
+      if (!stopped) setError(e instanceof Error ? e.message : String(e));
+      finish(stopped ? "stopped" : "error");
     }
-    stopThinking();
+    finish("complete"); // whatever is still open
+    abort.current = null;
     if (failed && !isResult) setValue((v) => v || text);
     setPhase("");
     setDraft("");
-    // The address now names this chat, so it can be reloaded and shared with yourself.
-    if (!failed && sessionId.current) window.history.replaceState(null, "", `/rca?session=${sessionId.current}`);
+    // The address now names this chat, so it can be reloaded, and Back goes to the start screen.
+    if (!failed && sessionId.current) {
+      const url = `/rca?session=${sessionId.current}`;
+      if (window.location.pathname + window.location.search !== url) window.history.pushState(null, "", url);
+    }
   };
 
-  const startNew = () => {
+  const clear = () => {
     abort.current?.abort();
     sessionId.current = null;
     setLines([]);
     setConfirmed(false);
     setError("");
     setValue("");
-    router.push("/rca");
-    router.refresh();
   };
+  const startNew = () => { clear(); router.push("/rca"); router.refresh(); };
+
+  // The address of a new chat is set without loading a page, so Back and Forward over it have to load the right one here.
+  useEffect(() => {
+    const moved = () => {
+      if (window.location.pathname !== "/rca") return;
+      const wanted = Number(new URLSearchParams(window.location.search).get("session")) || null;
+      if (wanted === sessionId.current) return;
+      clear();
+      router.refresh();
+    };
+    window.addEventListener("popstate", moved);
+    return () => window.removeEventListener("popstate", moved);
+  }, [router]);
 
   const started = lines.length > 0;
   const blocks = toBlocks(lines);
   const lastSummary = blocks.findLast((b) => b.role === "summary")?.id;
+  const lastAnswer = blocks.findLast((b) => b.role === "summary" || b.role === "agent")?.id;
 
-  const last = lines.at(-1);
-  const thinking = last?.role === "thinking" && last.running;
+  const lastRole = blocks.at(-1)?.role;
+  const waiting = busy && lastRole === "tl"; // before the first phase
 
-  const composer = (
-    <form onSubmit={(e) => { e.preventDefault(); void send(value); }} className="space-y-2">
-      <label htmlFor="rca-input" className={started ? "sr-only" : "block text-sm font-semibold"}>{started ? "Follow-up" : "Slack thread or Robylon link"}</label>
-      <InputGroup className="rounded-lg bg-card">
-        <InputGroupTextarea id="rca-input" value={value} onChange={(e) => setValue(e.target.value)} autoFocus={!started}
-          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(value); } }}
-          placeholder={started ? "Ask a follow-up, or add what you know" : "Paste one or more links. You can add a phone number or what the customer said."}
-          className={started ? "max-h-48" : "min-h-24 max-h-80"} />
-        <InputGroupAddon align="block-end">
-          {!started && <InputGroupText className="text-xs font-normal">Takes about a minute. Sources are only read, never changed.</InputGroupText>}
-          {busy
-            ? <Button type="button" size="sm" variant="outline" className="ml-auto" onClick={() => abort.current?.abort()}><Square />Stop</Button>
-            : <Button size="sm" className="ml-auto" disabled={!value.trim()}><Send />{started ? "Send" : "Analyse"}</Button>}
-        </InputGroupAddon>
-      </InputGroup>
-    </form>
-  );
-
+  // The parts keep their places when the chat starts, so the message box stays the same element and keeps the cursor.
   return (
-    <div className="mx-auto w-full max-w-[820px] space-y-5">
-      {started && <div className="flex justify-end"><Button variant="outline" size="sm" onClick={startNew}><Plus />New RCA</Button></div>}
-      <div role="log" aria-label="Analysis" aria-live="polite" aria-busy={busy} className="space-y-5 empty:hidden">
-        {blocks.map((b, i) => {
-          if (b.role === "steps") return <ChainOfThought key={b.id} steps={b.steps} live={busy && i === blocks.length - 1} />;
-          if (b.role === "tl" && b.isResult) {
+    <>
+      <PageHead title="RCA">
+        <History current={sessionId.current} busy={busy} onArchived={(id) => { if (id === sessionId.current) startNew(); else if (!started) router.refresh(); }} />
+        {started && <Button variant="outline" size="sm" onClick={startNew}><Plus />New RCA</Button>}
+      </PageHead>
+      <div className="mx-auto flex w-full max-w-[808px] flex-col px-4 md:min-h-[calc(100dvh-4rem)] md:px-6">
+        {!started && (
+          <div className="pt-10 pb-6 text-center md:pt-[14vh]">
+            <h2 className="text-2xl font-semibold tracking-[-0.02em]">Which case should we look into?</h2>
+            <p className="mx-auto mt-2 max-w-[52ch] text-sm text-balance text-ink-2">Paste a link to see what happened, what went wrong and what to do next.</p>
+          </div>
+        )}
+        <p role="status" className="sr-only">{busy ? phase : ""}</p>
+        <div ref={log} role="log" aria-label="Analysis" aria-busy={busy} className={started ? "space-y-5 pt-6 pb-8" : "hidden"}>
+          {blocks.map((b, i) => {
+            if (b.role === "steps") return <Progress key={b.id} steps={b.steps} live={busy && i === blocks.length - 1} />;
+            if (b.role === "tl" && b.isResult) {
+              return (
+                <Message key={b.id} align="end">
+                  <MessageContent>
+                    <Bubble align="end" variant="muted"><BubbleContent>
+                      <TraceCollapsible>
+                        <TraceCollapsibleTrigger><TraceLine><TraceTitle>Query result you pasted</TraceTitle></TraceLine></TraceCollapsibleTrigger>
+                        <TraceCollapsibleContent className="max-h-56 overflow-auto font-mono text-xs whitespace-pre">{b.body}</TraceCollapsibleContent>
+                      </TraceCollapsible>
+                    </BubbleContent></Bubble>
+                  </MessageContent>
+                </Message>
+              );
+            }
+            if (b.role === "tl") {
+              return (
+                <Message key={b.id} align="end">
+                  <MessageContent><Bubble align="end" variant="muted"><BubbleContent className="rounded-2xl px-4 py-2.5 text-[15px] whitespace-pre-wrap"><Linked text={b.body} /></BubbleContent></Bubble></MessageContent>
+                </Message>
+              );
+            }
+            if (b.role === "agent") return <Message key={b.id} ref={b.id === lastAnswer ? answer : undefined} className="scroll-mt-20"><MessageContent><RichText text={b.body} citations={b.citations} /></MessageContent></Message>;
             return (
-              <Trace key={b.id}>
-                <TraceCollapsible>
-                  <TraceCollapsibleTrigger><TraceLine><TraceTitle>Query result you pasted</TraceTitle></TraceLine></TraceCollapsibleTrigger>
-                  <TraceCollapsibleContent className="max-h-56 overflow-auto font-mono text-xs whitespace-pre">{b.body}</TraceCollapsibleContent>
-                </TraceCollapsible>
-              </Trace>
+              <div key={b.id} ref={b.id === lastAnswer ? answer : undefined} className="scroll-mt-20">
+                <SummaryCard line={b} latest={b.id === lastSummary} busy={busy} confirmed={confirmed} onResult={(t) => void send(t, true)} onConfirmed={() => setConfirmed(true)} />
+              </div>
             );
-          }
-          if (b.role === "tl") {
-            return (
-              <Message key={b.id} align="end">
-                <MessageContent><Bubble align="end" variant="muted"><BubbleContent className="text-[15px] whitespace-pre-wrap">{b.body}</BubbleContent></Bubble></MessageContent>
-              </Message>
-            );
-          }
-          if (b.role === "agent") return <Message key={b.id}><MessageContent><RichText text={b.body} /></MessageContent></Message>;
-          return (
-            <div key={b.id} ref={b.id === lastSummary ? answer : undefined} className="scroll-mt-4">
-              <SummaryCard line={b} latest={b.id === lastSummary} busy={busy} confirmed={confirmed} onResult={(t) => void send(t, true)} onConfirmed={() => setConfirmed(true)} />
+          })}
+          {draft && <RichText text={draft.replace(/\s*\[[^\]]*$/, "")} />}
+          {waiting && (
+            <Trace>
+              <TraceLine status="running"><TraceIcon><LoaderCircle className="animate-spin" /></TraceIcon><TraceTitle>{phase}…</TraceTitle></TraceLine>
+            </Trace>
+          )}
+          {!busy && !confirmed && lastSummary && (lastRole === "summary" || lastRole === "agent") && (
+            <div role="group" aria-label="Suggested follow-ups" className="flex flex-wrap gap-2">
+              {FOLLOW_UPS.map((q) => <Button key={q} variant="outline" onClick={() => void send(q)}>{q}</Button>)}
             </div>
-          );
-        })}
-        {draft && <RichText text={draft} />}
+          )}
+        </div>
+        {/* On a phone it sits above the tab bar. */}
+        <div className={started ? "sticky bottom-[72px] z-10 mt-auto bg-canvas pb-3 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-linear-to-t before:from-canvas before:to-transparent md:bottom-2 md:pb-4" : ""}>
+          {started && !atEnd && (
+            <Button variant="outline" size="icon" aria-label="Go to the latest" className="absolute -top-11 left-1/2 z-10 -translate-x-1/2" onClick={toEnd}><ArrowDown /></Button>
+          )}
+          {error && <Alert variant="destructive" className="mb-2">{error}</Alert>}
+          <Composer value={value} onChange={setValue} onSend={() => void send(value)} onStop={() => abort.current?.abort()} busy={busy} started={started} />
+        </div>
+        {!started && <div className="pt-10 pb-10">{children}</div>}
       </div>
-      {busy && !thinking && (
-        <Trace>
-          <TraceLine status="running"><TraceIcon><LoaderCircle className="animate-spin" /></TraceIcon><TraceTitle role="status">{phase}…</TraceTitle></TraceLine>
-        </Trace>
-      )}
-      {error && <p role="alert" className="rounded-lg bg-leave-bg px-4 py-3 text-sm text-leave">{error}</p>}
-      {composer}
-      <div ref={end} />
-      {!started && children}
-    </div>
+    </>
   );
 }

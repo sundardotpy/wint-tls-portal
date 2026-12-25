@@ -35,7 +35,7 @@ const CHAT = {
     { at: "2026-12-15T09:40:00+05:30", by: "agent", text: "Kindly wait, it will be credited soon." },
   ],
 };
-const KB = "Repayment Process. Repayments are credited within T+1 working day. If a repayment is not credited after T+1, the agent must raise it in #asset_repayment_issues with the user ID and ISIN the same day, keep the ticket open, and update the customer within 24 hours. Never close the ticket while the repayment is pending.";
+const KB = "--- Repayment Process\nRepayments are credited within T+1 working day. If a repayment is not credited after T+1, the agent must raise it in #asset_repayment_issues with the user ID and ISIN the same day, keep the ticket open, and update the customer within 24 hours. Never close the ticket while the repayment is pending.";
 // Another customer's thread: it must not end up in this case.
 const SLACK = { messages: { matches: [{ channel: { id: "C04GPTW0H1S", name: "cx" }, ts: "1797000000.000100", permalink: "https://wint-wealth.slack.com/archives/C04GPTW0H1S/p1797000000000100", text: "Ticket 888777: customer's FD interest was paid to an old bank account." }] } };
 
@@ -109,6 +109,7 @@ it.skipIf(!process.env.RCA_EVAL)("finds that the agent never raised a late repay
     "owners are teams": !/asha|cx ops/i.test(JSON.stringify(s.nextSteps)),
     "next steps name #asset_repayment_issues": /asset_repayment_issues/.test(JSON.stringify(s.nextSteps)),
     [`summary is 260 words or fewer (${words})`]: words <= 260,
+    "the process is cited from the knowledge base": s.citations?.[0]?.title === "Repayment Process",
     "agent is not named": !/asha/i.test(all),
     "nobody is given a gender": !/\b(he|she|his|her|him)\b/i.test(all),
     "other customer's ticket left out": !/888777/.test(all),

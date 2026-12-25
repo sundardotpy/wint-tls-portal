@@ -22,7 +22,7 @@ export function DataCheck({ check, onResult, disabled }: { check: Check_; onResu
   const ready = !placeholders(sql).length;
 
   return (
-    <section aria-labelledby={`${id}-h`} className="space-y-3 rounded-lg border border-line-strong bg-canvas p-4">
+    <section aria-labelledby={`${id}-h`} className="space-y-3 rounded-xl border bg-card p-4 shadow-card">
       <div>
         <h3 id={`${id}-h`} className="flex items-center gap-2 text-sm font-semibold"><Database aria-hidden className="size-4 text-brand-700" />Data needed</h3>
         <p className="mt-1 text-sm text-ink-2">{check.why}</p>
@@ -37,7 +37,7 @@ export function DataCheck({ check, onResult, disabled }: { check: Check_; onResu
           ))}
         </div>
       )}
-      <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-md border bg-card p-3 font-mono text-xs leading-5">{sql}</pre>
+      <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-md border bg-canvas p-3 font-mono text-xs leading-5">{sql}</pre>
       {check.unconfirmed.length > 0 && (
         <Alert role="status" variant="warning">Not confirmed: {check.unconfirmed.join(", ")}. If the query fails, paste the error below and it will be corrected.</Alert>
       )}

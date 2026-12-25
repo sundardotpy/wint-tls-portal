@@ -4,9 +4,8 @@ import { timingSafeEqual } from "node:crypto";
 import { addDays } from "@/core/dates";
 import type { RosterRow } from "./types";
 
-/** How far back and ahead the public page will show. Older and later days are not exposed. */
-export const PUBLIC_DAYS_BACK = 7;
-export const PUBLIC_DAYS_AHEAD = 14;
+/** The first and last day the public page will show. Older and later days are not exposed. */
+export type PublicWindow = { min: string; max: string };
 
 /**
  * A roster row for the public page. Who edited a day and why (note, updatedBy, source), seniority levels and internal
@@ -23,18 +22,14 @@ export function toPublicRow(r: RosterRow): RosterRow {
   };
 }
 
-export const publicWindow = (today: string) => ({ min: addDays(today, -PUBLIC_DAYS_BACK), max: addDays(today, PUBLIC_DAYS_AHEAD) });
+export const publicWindow = (today: string, back: number, ahead: number): PublicWindow => ({ min: addDays(today, -back), max: addDays(today, ahead) });
 
 /** Pulls any requested date back into the public window. */
-export function clampDate(date: string, today: string): string {
-  const { min, max } = publicWindow(today);
+export function clampDate(date: string, { min, max }: PublicWindow): string {
   return date < min ? min : date > max ? max : date;
 }
 
-export const inWindow = (date: string, today: string) => {
-  const { min, max } = publicWindow(today);
-  return date >= min && date <= max;
-};
+export const inWindow = (date: string, { min, max }: PublicWindow) => date >= min && date <= max;
 
 /** The link key (ROSTER_VIEW_KEY). Unset, or shorter than 16 characters, means the page is switched off. */
 export function viewKeyOk(given: string | undefined, want: string | undefined): boolean {

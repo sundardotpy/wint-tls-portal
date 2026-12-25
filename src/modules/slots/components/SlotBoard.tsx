@@ -15,7 +15,7 @@ import { Avatar } from "@/core/ui/Avatar";
 import { Button } from "@/components/ui/button";
 import { Tag, STATUS_TAG } from "@/core/ui/Tag";
 import { cn } from "cn";
-import { arrange, outsideHalf, slotGroup, splitDay, type SlotGroup } from "../split";
+import { arrange, outsideHalf, slotGroup, splitDay, windowMid, type SlotGroup, type SlotWindow } from "../split";
 import { publishSlots } from "../actions";
 import type { DutyTL, PublishedSlot } from "../queries";
 
@@ -107,8 +107,8 @@ function Side({ onDuty, off }: { onDuty: DutyTL[]; off: DutyTL[] }) {
   );
 }
 
-export function SlotBoard({ date, today, onDuty, off, published, nowMinute }: {
-  date: string; today: string; onDuty: DutyTL[]; off: DutyTL[]; published: PublishedSlot[]; nowMinute: number;
+export function SlotBoard({ date, today, onDuty, off, published, nowMinute, hours }: {
+  date: string; today: string; onDuty: DutyTL[]; off: DutyTL[]; published: PublishedSlot[]; nowMinute: number; hours: SlotWindow;
 }) {
   // The server only knows the minute it rendered in; the browser keeps it moving so the live slot, progress bar and "Up next" stay true.
   const clock = useClock({ today, minute: nowMinute });
@@ -129,7 +129,7 @@ export function SlotBoard({ date, today, onDuty, off, published, nowMinute }: {
 
   const [draft, setDraft] = useState(published.length === 0);
   const [order, setOrder] = useState<number[]>(published.length ? publishedIds : dutyIds);
-  const misfits = draft ? outsideHalf(order, groupOf, eveningIds.length) : [];
+  const misfits = draft ? outsideHalf(hours, order, groupOf, eveningIds.length) : [];
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -140,7 +140,7 @@ export function SlotBoard({ date, today, onDuty, off, published, nowMinute }: {
   );
 
   const items: Item[] = draft
-    ? splitDay(order.length, eveningIds.length).map((s, i) => {
+    ? splitDay(hours, order.length, eveningIds.length).map((s, i) => {
         const id = i < order.length ? order[i] : eveningIds[i - order.length];
         return { id, name: names.get(id) ?? "?", avatarUrl: avatars.get(id), group: groupOf(id), locked: i >= order.length, ...s };
       })
@@ -174,7 +174,7 @@ export function SlotBoard({ date, today, onDuty, off, published, nowMinute }: {
     <div className="flex flex-col gap-4 px-4 pb-8 pt-4 md:gap-5 md:px-6 md:pt-5">
       <Card asChild className="flex-row flex-wrap items-center gap-3 px-4 py-3.5 md:px-5 md:py-4"><section>
         <div className="mr-auto min-w-0">
-          <p className="text-[15px] font-semibold">{n} TL{n === 1 ? "" : "s"} on duty · 10 AM to {eveningIds.length ? 9 : 7} PM split equally</p>
+          <p className="text-[15px] font-semibold">{n} TL{n === 1 ? "" : "s"} on duty{n > 0 && ` · ${fmtMinutes(items[0].start)} to ${fmtMinutes(items[n - 1].end)} split equally`}</p>
           {!n && <p className="text-xs text-ink-3">Nobody in the rotation is working this day.</p>}
         </div>
         {draft ? (
@@ -207,7 +207,7 @@ export function SlotBoard({ date, today, onDuty, off, published, nowMinute }: {
       {misfits.length > 0 && (
         <Alert variant="warning">
           <AlertTriangle />
-          <span>{misfits.map((id) => names.get(id)).join(", ")} cannot fit in their half at this size. Too many TLs are on the same half day, so an equal slot runs past 2:30 PM.</span>
+          <span>{misfits.map((id) => names.get(id)).join(", ")} cannot fit in their half at this size. Too many TLs are on the same half day, so an equal slot runs past {fmtMinutes(windowMid(hours))}.</span>
         </Alert>
       )}
       {error && <Alert variant="destructive">{error}</Alert>}
@@ -227,7 +227,7 @@ export function SlotBoard({ date, today, onDuty, off, published, nowMinute }: {
           )}
           {items.length > 0 && (
             <div className="flex items-center gap-3">
-              <div className="w-14 text-right md:w-16"><p className="text-[13px] font-semibold">{items.some((i) => i.locked) ? "9:00" : "7:00"}</p><p className="text-[11px] font-medium text-ink-3">PM</p></div>
+              <div className="w-14 text-right md:w-16"><p className="text-[13px] font-semibold">{fmtMinutes(items[n - 1].end).replace(/ (AM|PM)/, "")}</p><p className="text-[11px] font-medium text-ink-3">{fmtMinutes(items[n - 1].end).slice(-2)}</p></div>
               <p className="pl-6 text-xs font-medium text-ink-3">End of query window</p>
             </div>
           )}

@@ -3,7 +3,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { pool } from "@/core/db";
-import { getSetting } from "@/core/config";
+import { getControls, getSetting } from "@/core/config";
 import { mondayOf, addDays, todayIST } from "@/core/dates";
 import { openComposioLive } from "@/modules/composio/live";
 import { readTool } from "@/modules/composio/read";
@@ -13,9 +13,9 @@ import type { ParsedCell } from "./parse";
 import { buildDay, combos, fingerprint, type Entry } from "./plan";
 import { tlChanges, type TeamPerson, type TlChange } from "./teams";
 
-const SHEET = "1NTpBPmdpcwfTjBXJFbnpyZ-v1Nzd7q85yndn-d4fBvQ"; // CX Team Essentials
-const RANGE = "'Roster CX Team'!A1:AF700"; // the newest months sit on the left
-const MIN_PEOPLE = 20; // a day with fewer matches is a broken read, not a real roster
+// Admin > Controls sets the sheet, its range (the newest months sit on the left) and the fewest matches that count as a real
+// roster rather than a broken read.
+const minPeople = async () => (await getControls()).ROSTER_MIN_PEOPLE;
 
 /** Only what is needed, as Composio cuts command output at 40,000 characters: the week block holding `date`, its month's "New Team" table, and typed notes. */
 function weekJq(date: string) {
@@ -35,10 +35,10 @@ function weekJq(date: string) {
       end`.replace(/\s+/g, " ");
 }
 
-async function readWeek(date: string) {
-  const mcp = await openComposioLive();
+export async function readWeek(date: string) {
+  const [mcp, c] = await Promise.all([openComposioLive(), getControls()]);
   const raw = await readTool<[number, number, string, number[]][]>(mcp, "GOOGLESHEETS_GET_SPREADSHEET_INFO",
-    { spreadsheet_id: SHEET, ranges: [RANGE], fields: "sheets.data.rowData.values(formattedValue,effectiveFormat.backgroundColor)" }, weekJq(date));
+    { spreadsheet_id: c.ROSTER_SHEET_ID, ranges: [c.ROSTER_SHEET_RANGE], fields: "sheets.data.rowData.values(formattedValue,effectiveFormat.backgroundColor)" }, weekJq(date));
   // ponytail: the jq only runs when Composio files the reply away, which this range always is. Fetch a smaller range if that changes.
   if (!Array.isArray(raw)) throw new Error("Composio returned the sheet in an unexpected shape.");
   const cells: SheetCell[] = raw.map(([r, c, v, rgb]) => [r, c, v, "#" + rgb.map((x) => x.toString(16).padStart(2, "0")).join("")]);
@@ -99,9 +99,10 @@ async function diff(date: string, entries: Entry[]) {
 
 export async function previewWeek(date: string) {
   const { built, hash, aiNote, kinds, teams, notes } = await plan(date);
+  const min = await minPeople();
   const days = await Promise.all(built.map(async (d) => {
     const x = await diff(d.date, d.entries);
-    return { date: d.date, people: d.entries.length, changed: x.changed.length, kept: x.kept.length, skipped: d.entries.length < MIN_PEOPLE };
+    return { date: d.date, people: d.entries.length, changed: x.changed.length, kept: x.kept.length, skipped: d.entries.length < min };
   }));
   const unknown = [...new Set(built.flatMap((d) => d.unknown))];
   const differences = [...new Map(built.flatMap((d) => d.differences).map((x) => [JSON.stringify(x), x])).values()];
@@ -111,9 +112,10 @@ export async function previewWeek(date: string) {
 export async function applyWeek(date: string, hash: string) {
   const p = await plan(date);
   if (p.hash !== hash) return { ok: false as const, message: "The sheet or the reading changed since the preview. Preview again." };
+  const min = await minPeople();
   let written = 0;
   for (const day of p.built) {
-    if (day.entries.length >= MIN_PEOPLE) written += (await saveDay(day)).written;
+    if (day.entries.length >= min) written += (await saveDay(day)).written;
   }
   await writeTls(p.teams);
   return { ok: true as const, message: `Wrote ${written} roster rows${p.teams.length ? ` and moved ${p.teams.length} people to a new TL` : ""}.` };
@@ -123,7 +125,7 @@ export async function applyWeek(date: string, hash: string) {
 export async function applyDay(date: string) {
   const { built, aiNote, teams } = await plan(date, true);
   const [day] = built;
-  if (day.entries.length < MIN_PEOPLE) return { ok: false as const, message: `Only ${day.entries.length} people on the sheet matched for today, so nothing was written.` };
+  if (day.entries.length < await minPeople()) return { ok: false as const, message: `Only ${day.entries.length} people on the sheet matched for today, so nothing was written.` };
   const { written, changed, kept } = await saveDay(day);
   const message = [
     `Today is synced: ${written} rows, ${changed} changed${kept ? `, ${kept} portal edits kept` : ""}.`,
@@ -132,6 +134,17 @@ export async function applyDay(date: string) {
     aiNote ?? "",
   ].filter(Boolean).join(" ");
   return { ok: true as const, message };
+}
+
+/** For the scheduler: writes `date` and the days left in its week. Rows edited in the portal are kept, and TL changes are left to the weekly check. */
+export async function applyRest(date: string) {
+  const [{ built, aiNote }, min] = await Promise.all([plan(date), minPeople()]);
+  const days = built.filter((d) => d.date >= date && d.entries.length >= min);
+  if (!days.length) throw new Error(`No day from ${date} had ${min} people matched, so nothing was written.`);
+  const saved: Awaited<ReturnType<typeof saveDay>>[] = [];
+  for (const d of days) saved.push(await saveDay(d));
+  const sum = (k: "written" | "changed" | "kept") => saved.reduce((n, d) => n + d[k], 0);
+  return { from: days[0].date, to: days[days.length - 1].date, written: sum("written"), changed: sum("changed"), portalEditsKept: sum("kept"), ...(aiNote && { note: aiNote }) };
 }
 
 async function saveDay(day: ReturnType<typeof buildDay>) {

@@ -1,6 +1,7 @@
 // Public read-only Tools page under the same /view/<key> link.
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { getControls } from "@/core/config";
 import { ThemeToggle } from "@/core/shell/ThemeToggle";
 import { Logo } from "@/core/ui/Logo";
 import { Tag } from "@/core/ui/Tag";
@@ -16,7 +17,7 @@ export const metadata: Metadata = { title: "Team tools", robots: { index: false,
 
 export default async function PublicToolsPage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
-  if (!viewKeyOk(key, process.env.ROSTER_VIEW_KEY)) notFound();
+  if (!(await getControls()).PUBLIC_ROSTER || !viewKeyOk(key, process.env.ROSTER_VIEW_KEY)) notFound();
   const collections = publicCollections(await getToolCollections());
   return (
     <>

@@ -9,6 +9,8 @@ export type Deps = {
   finish: (id: number, r: { ok: boolean; status: number; detail: string }) => Promise<void>;
   /** The shared admin API secret, for the actions that need it. */
   secret: () => Promise<string | undefined>;
+  /** Actions an admin has paused. */
+  paused: string[];
 };
 export type RunInput = { who: string; action: string; fields: Record<string, unknown>; auth: { agentId?: unknown; token?: unknown } };
 export type RunResult = { error: string; status: number } | { upstream: Response };
@@ -19,6 +21,7 @@ const TIMEOUT_MS = 30_000;
 export async function runAction(input: RunInput, d: Deps): Promise<RunResult> {
   const def = actionByKey(input.action);
   if (!def) return fail(404, "That is not an action this page runs.");
+  if (d.paused.includes(def.key)) return fail(403, "An admin has paused this action. Nothing was sent.");
   const auth = validateAuth(input.auth);
   if (!auth.ok) return fail(400, auth.error);
   const v = validateFields(def, input.fields);
@@ -26,7 +29,7 @@ export async function runAction(input: RunInput, d: Deps): Promise<RunResult> {
   let secret: string | undefined;
   if (def.secret) {
     secret = await d.secret();
-    if (!secret) return fail(503, "The shared admin API secret is not set. Ask an admin to add it under Admin > Wint APIs.");
+    if (!secret) return fail(503, "The shared admin API secret is not set. Ask an admin to add it under Admin > Connections.");
   }
 
   // A changing action leaves a trace first, and does not run without one.

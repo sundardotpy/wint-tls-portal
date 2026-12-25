@@ -22,7 +22,7 @@ Roster and TL Slots are always on. Everyone can hide the other tabs in Settings 
 
 ## Composio MCP
 
-Google Sheets (roster sync) and the RCA sources (Robylon, Slack, CX QA Ops) come through one Composio MCP connector. Analytics reads Robylon directly, with its own sign-in on **Admin > Composio**; RCA uses that sign-in first when there is one. Configure the connections and allowed tools on [dashboard.composio.dev](https://dashboard.composio.dev), then save the MCP server URL and project API key under **Admin > Composio**. The same page tests the connection, lists the exposed tools and runs one with JSON arguments.
+Google Sheets (roster sync) and the RCA sources (Robylon, Slack, CX QA Ops) come through one Composio MCP connector. Analytics reads Robylon directly, with its own sign-in on **Admin > Connections**; RCA uses that sign-in first when there is one. Configure the connections and allowed tools on [dashboard.composio.dev](https://dashboard.composio.dev), then save the MCP server URL and project API key under **Admin > Connections**. The same page tests the connection, lists the exposed tools and runs one with JSON arguments.
 
 Code: `src/modules/composio/` (MCP client) and `src/modules/admin/panels.tsx` (the admin tab).
 
@@ -40,6 +40,8 @@ Checks: `npm test` (vitest), `npm run typecheck`. SQL templates can also be run 
 
 Copy `.env.example`. Only the first three are needed to run the portal. All but the first five can also be saved, encrypted, on the Admin page, where they win over the environment.
 
+Limits, times and switches (queue alert, chat caps, slot hours, suggested people, roster sheet, hidden tabs, paused actions) are under **Admin > Controls**. The list with its defaults and limits is `src/core/controls.ts`; pages read it with `getControls()`. To add one, add it there and use it.
+
 | Variable | Used for |
 |---|---|
 | `DATABASE_URL` | Postgres. Neon's pooled URL on Vercel |
@@ -48,7 +50,7 @@ Copy `.env.example`. Only the first three are needed to run the portal. All but 
 | `ROSTER_VIEW_KEY` | The key in the public read-only roster link `/view/<key>`. Unset means off |
 | `ADMIN_PASSWORD` | Opens `/admin`, on top of the team login. Unset means the admin area is off |
 | `COMPOSIO_MCP_URL`, `COMPOSIO_API_KEY` | Composio MCP connector |
-| `CRON_SECRET` | What the scheduler sends to `/api/analytics/check` |
+| `CRON_SECRET` | What the scheduler sends to `/api/analytics/check`, `/api/roster/sync` and `/api/roster/people-check` |
 | `SLACK_BOT_TOKEN`, `SLACK_ALERT_CHANNEL_ID` | The queue alert in Slack. Unset means no alert |
 | `WINT_ADMIN_API_SECRET` | Account reactivation on the Actions tab |
 | `OPENCODE_API_KEY`, `OPENCODE_MODEL` | Reads roster cells and powers RCA |
@@ -88,7 +90,7 @@ A read-only roster at `/view/<ROSTER_VIEW_KEY>`. Anyone with the link can open i
 
 - Shows board, table and week views with the All, TLs, Late and 12-9 filters and search. No editing, no pull list.
 - Hides who edited a day and why, seniority levels and internal flags. This happens on the server (`src/modules/roster/public.ts`, tested).
-- Only shows from a week back to two weeks ahead. Not indexed by search engines.
+- Shows from a week back to two weeks ahead unless changed under **Admin > Controls**, where the link can also be switched off. Not indexed by search engines.
 - To change the link, set a new `ROSTER_VIEW_KEY` in Vercel and redeploy. Preview deployments sit behind Vercel sign-in, so the link only works on the production domain.
 
 ## Deploy

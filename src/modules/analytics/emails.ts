@@ -6,7 +6,6 @@ export const EMAIL_CHANNEL = ["ROBYLON_EMAIL"] as const;
 /** Robylon's own spelling of the status, typo included. */
 export const CUSTOMER_RESPONDED = "Customer reponded";
 export const EMAIL_INBOX_STATUSES = ["OPEN", CUSTOMER_RESPONDED, "WAITING_ON_AGENT"] as const;
-export const EMAIL_OVERDUE_MINUTES = 24 * 60;
 
 export type EmailConversation = {
   ticket_id: string;
@@ -93,6 +92,8 @@ export function emailLoads(input: {
   activeEmails: EmailConversation[];
   closedEmailsToday: EmailConversation[];
   today: string;
+  /** An email open this long is overdue. */
+  overdueMinutes: number;
   now?: Date;
 }) {
   const now = input.now ?? new Date();
@@ -202,7 +203,7 @@ export function emailLoads(input: {
 
     const item = toQueueTicket(c, nowMs, assigneeName);
     if (!assigned) toPull.push(item);
-    if (item.minutes >= EMAIL_OVERDUE_MINUTES) overdue.push(item);
+    if (item.minutes >= input.overdueMinutes) overdue.push(item);
   }
 
   for (const c of closedEmails) {

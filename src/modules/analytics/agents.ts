@@ -1,9 +1,8 @@
 // Chats per agent from Robylon's AGENT_AVAILABILITY rows, matched to portal IRs, fewest chats first. Pure, so it can be tested.
 import { addDays } from "@/core/dates";
 
-export const CHAT_CAP = 7;
-export const NEW_IR_CAP = 5;
-const NEW_IR_DAYS = 30;
+/** Chats an agent can hold, and the lower cap for the first `newDays` days after joining. */
+export type Caps = { cap: number; newCap: number; newDays: number };
 
 export type AvailabilityRow = {
   id: string; agent_name: string; agent_status: { name: string }; active_tickets: { chats: number; emails?: number };
@@ -46,16 +45,16 @@ export function matchIrsToAvailability(rows: AvailabilityRow[], irs: Ir[]) {
   return { matched, used, unmatched, guessed };
 }
 
-export function agentLoads(rows: AvailabilityRow[], irs: Ir[], today: string) {
+export function agentLoads(rows: AvailabilityRow[], irs: Ir[], today: string, caps: Caps) {
   const { matched, used, unmatched, guessed } = matchIrsToAvailability(rows, irs);
-  const newSince = addDays(today, -NEW_IR_DAYS);
+  const newSince = addDays(today, -caps.newDays);
   const loads: AgentLoad[] = [];
   for (const ir of irs) {
     const row = matched.get(ir.id);
     if (!row) continue;
     loads.push({
       id: ir.id, name: ir.name, robylon: row.agent_name.trim(), status: row.agent_status.name, chats: row.active_tickets.chats, emails: row.active_tickets.emails ?? 0,
-      cap: ir.joinedOn && ir.joinedOn > newSince ? NEW_IR_CAP : CHAT_CAP,
+      cap: ir.joinedOn && ir.joinedOn > newSince ? caps.newCap : caps.cap,
     });
   }
   loads.sort((a, b) => a.chats - b.chats || a.name.localeCompare(b.name));

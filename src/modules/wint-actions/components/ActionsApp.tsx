@@ -72,13 +72,13 @@ async function send(def: ActionDef, values: Record<string, string>, creds: Creds
   return { ok, status, headline: ok ? `Done (${status}). The file is ready.` : headline, fileUrl: URL.createObjectURL(blob), fileName: name };
 }
 
-function ActionCard({ def, creds, onCopied }: { def: ActionDef; creds: Creds | null; onCopied: (ok: boolean) => void }) {
+function ActionCard({ def, paused, creds, onCopied }: { def: ActionDef; paused: boolean; creds: Creds | null; onCopied: (ok: boolean) => void }) {
   const [vals, setVals] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<Result | null>(null);
   const change = Boolean(def.changes);
   const valid = validateFields(def, vals);
-  const ready = Boolean(creds) && valid.ok;
+  const ready = Boolean(creds) && valid.ok && !paused;
   const set = (k: string, v: string) => { setVals({ ...vals, [k]: v }); setRes(null); };
 
   return (
@@ -113,7 +113,7 @@ function ActionCard({ def, creds, onCopied }: { def: ActionDef; creds: Creds | n
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Button variant={change ? "destructive" : "default"} disabled={!ready || busy}>{busy ? "Running…" : change ? `Run ${def.label.toLowerCase()}` : `Get ${def.label.toLowerCase()}`}</Button>
-          {!creds && <span className="text-[12px] text-ink-3">Add your auth code first.</span>}
+          {paused ? <span className="text-[12px] text-ink-3">Paused by an admin.</span> : !creds && <span className="text-[12px] text-ink-3">Add your auth code first.</span>}
         </div>
       </form>
       {res && (
@@ -128,7 +128,7 @@ function ActionCard({ def, creds, onCopied }: { def: ActionDef; creds: Creds | n
   );
 }
 
-export function ActionsApp({ user, group }: { user: string; group: Group }) {
+export function ActionsApp({ user, group, paused }: { user: string; paused: string[]; group: Group }) {
   const creds = useCreds(user);
   const [toast, setToast] = useState<{ ok: boolean; n: number } | null>(null);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 3000); return () => clearTimeout(t); }, [toast]);
@@ -139,7 +139,7 @@ export function ActionsApp({ user, group }: { user: string; group: Group }) {
       <CredentialsCard {...creds} />
       <NavSegmented label="Action groups" value={group} items={GROUPS.map((g) => ({ value: g.key, label: g.label, href: `/actions?group=${g.key}` }))} />
       <div className="motion-stagger grid items-start gap-5 xl:grid-cols-2">
-        {ACTIONS.filter((a) => a.group === group).map((a) => <ActionCard key={a.key} def={a} creds={creds.creds} onCopied={(ok) => setToast((t) => ({ ok, n: (t?.n ?? 0) + 1 }))} />)}
+        {ACTIONS.filter((a) => a.group === group).map((a) => <ActionCard key={a.key} def={a} paused={paused.includes(a.key)} creds={creds.creds} onCopied={(ok) => setToast((t) => ({ ok, n: (t?.n ?? 0) + 1 }))} />)}
       </div>
       {/* Silent: no sound, no system notification. Above the phone tab bar. */}
       {toast && (

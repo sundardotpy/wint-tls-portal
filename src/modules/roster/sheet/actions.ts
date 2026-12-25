@@ -1,6 +1,6 @@
 "use server";
 // Preview a week of the roster sheet, then write exactly what was previewed. Open to every signed-in TL, from the Roster page
-// and from Admin > Composio.
+// and from Admin > Data tools.
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/core/auth";
 import { todayIST } from "@/core/dates";

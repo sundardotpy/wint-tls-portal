@@ -25,6 +25,8 @@ import { disableBlocker } from "../validate";
 import { PodsEditor } from "./PodsEditor";
 import { Input } from "@/components/ui/input";
 import { SearchInput } from "@/core/ui/SearchInput";
+import type { Suggestions } from "@/modules/roster/sheet/people-check";
+import type { PeopleChange } from "@/modules/roster/sheet/teams";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const fmtDate = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); return `${d} ${MONTHS[m - 1]} ${y}`; };
@@ -41,10 +43,12 @@ export function tenure(joinedOn: string | null, today: string): string | null {
   return y ? `${y} yr${months ? ` ${months} mo` : ""}` : `${months} mo`;
 }
 
-type Modal = { kind: "add" } | { kind: "edit"; p: PersonRow } | null;
+type Modal = { kind: "add" } | { kind: "edit"; p: PersonRow; change?: PeopleChange } | null;
+
+const why = (c: PeopleChange) => c.kind === "gone" ? `Not on the sheet any more. Last there on ${fmtDate(c.lastOn)}.` : c.kind === "moved" ? `Now in Team ${c.tl} on the sheet.` : "On the sheet, but not in any TL’s team.";
 
 /** canManage: a Senior TL (or the admin area is unlocked), who also gets the TLs & channels view. */
-export function PeopleView({ people, today, canManage }: { people: PersonRow[]; today: string; canManage?: boolean }) {
+export function PeopleView({ people, today, canManage, changes }: { people: PersonRow[]; today: string; canManage?: boolean; changes?: Suggestions | null }) {
   const [mode, setMode] = useState<"team" | "trained" | "pods">("team");
   const [tab, setTab] = useState<"active" | "inactive">("active");
   const [q, setQ] = useState("");
@@ -86,6 +90,29 @@ export function PeopleView({ people, today, canManage }: { people: PersonRow[]; 
           <Stat key={l} value={v} label={l as string} />
         ))}
       </div>
+
+      {changes && (
+        <section className="mb-5">
+          <h2 className="px-1 text-[13px] font-semibold">Suggested updates · {changes.items.length}</h2>
+          <p className="mb-2 px-1 text-[12px] text-ink-2">From the roster sheet, checked on {fmtDate(changes.day)}. Nothing changes until you save an edit.</p>
+          <Card asChild className="gap-0 overflow-hidden py-0"><ul>
+            {changes.items.map((c) => {
+              const p = active.find((x) => x.id === c.id);
+              return p && (
+                <li key={`${c.kind}${c.id}`} className="flex items-center gap-3 border-t border-line px-4 py-3 first:border-0">
+                  <Avatar name={p.name} src={p.avatarUrl} size={34} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[14px] font-semibold">{p.name}</p>
+                    <p className="text-[12px] text-ink-2">{p.tlName ? `Team ${p.tlName} here. ` : ""}{why(c)}</p>
+                  </div>
+                  <Button variant="outline" size="sm" aria-label={`Edit ${p.name}`} onClick={() => { setError(null); setModal({ kind: "edit", p, change: c }); }}>Edit</Button>
+                </li>
+              );
+            })}
+            {changes.unknown.length > 0 && <li className="border-t border-line px-4 py-3 text-[12px] text-ink-2">On the sheet but matching nobody here: {changes.unknown.join(", ")}. If one of them is a new spelling of someone above, do not mark that person as left.</li>}
+          </ul></Card>
+        </section>
+      )}
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Segmented label="Current CX view" value={mode} onChange={(v) => setMode(v as typeof mode)}
@@ -142,7 +169,7 @@ export function PeopleView({ people, today, canManage }: { people: PersonRow[]; 
 
       <SidePanel open={!!modal} onClose={() => setModal(null)} title={modal?.kind === "add" ? "Add a person" : modal?.kind === "edit" ? `Edit ${modal.p.name}` : ""}>
         {modal?.kind === "add" && <AddForm tls={tls} today={today} pending={pending} error={error} onSubmit={(v) => run(() => addPerson(v))} />}
-        {modal?.kind === "edit" && <EditForm p={modal.p} today={today} tls={tls.filter((t) => t.id !== modal.p.id)} pending={pending} error={error} onSubmit={(v, off) => run(async () => { const r = await editPerson(v); return r.ok && off ? disablePerson(off) : r; })} />}
+        {modal?.kind === "edit" && <EditForm p={modal.p} change={modal.change} today={today} tls={tls.filter((t) => t.id !== modal.p.id)} pending={pending} error={error} onSubmit={(v, off) => run(async () => { const r = await editPerson(v); return r.ok && off ? disablePerson(off) : r; })} />}
       </SidePanel>
       </div>
     </>
@@ -261,8 +288,8 @@ function AddForm({ tls, today, pending, error, onSubmit }: { tls: PersonRow[]; t
   );
 }
 
-function EditForm({ p, today, tls, pending, error, onSubmit }: { p: PersonRow; today: string; tls: PersonRow[]; pending: boolean; error: string | null; onSubmit: (v: Parameters<typeof editPerson>[0], off: Parameters<typeof disablePerson>[0] | null) => void }) {
-  const [level, setLevel] = useState(p.level ?? ""); const [tlId, setTlId] = useState<number | null>(p.tlId); const [joined, setJoined] = useState(p.joinedOn ?? "");
+function EditForm({ p, change, today, tls, pending, error, onSubmit }: { p: PersonRow; change?: PeopleChange; today: string; tls: PersonRow[]; pending: boolean; error: string | null; onSubmit: (v: Parameters<typeof editPerson>[0], off: Parameters<typeof disablePerson>[0] | null) => void }) {
+  const [level, setLevel] = useState(p.level ?? ""); const [tlId, setTlId] = useState<number | null>(change?.kind === "moved" ? change.tlId : p.tlId); const [joined, setJoined] = useState(p.joinedOn ?? "");
   // One status field replaces the old "Turn off" button: Active, Left company, or Moved to a department.
   const [status, setStatus] = useState("active"); const [on, setOn] = useState(today); const [note, setNote] = useState("");
   const off = status !== "active";
@@ -276,6 +303,7 @@ function EditForm({ p, today, tls, pending, error, onSubmit }: { p: PersonRow; t
         off ? { id: p.id, kind, movedTo: kind === "moved_department" ? status.slice(3) : null, effectiveOn: on, note: note || null } : null,
       );
     }}>
+      {change && <Alert role="status">{why(change)} {change.kind === "gone" ? "If they left or moved department, set the status below." : change.kind === "moved" ? "The new TL is filled in below; save to confirm." : "Pick their new TL, or set the status if they moved."}</Alert>}
       <div className="grid grid-cols-2 gap-3">
         <Field label="Level"><OptionSelect aria-label="Level" size="sm" value={level} onChange={setLevel} options={[{ value: "", label: "None" }, ...LEVELS.map((l) => ({ value: l, label: l }))]} /></Field>
         <Field label="Joined (training start)"><Input type="date" value={joined} onChange={(e) => setJoined(e.target.value)} /></Field>

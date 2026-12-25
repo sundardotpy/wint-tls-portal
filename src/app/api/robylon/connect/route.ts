@@ -2,12 +2,12 @@ import { NextResponse } from "next/server";
 import { adminUser } from "@/core/admin";
 import { beginConnect, OAUTH_COOKIE, portalOrigin } from "@/modules/robylon/oauth";
 
-// Admin > Composio > Connect Robylon lands here: sends the admin to Robylon's sign-in page.
+// Admin > Connections > Connect Robylon lands here: sends the admin to Robylon's sign-in page.
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   const origin = portalOrigin(req);
-  const back = (error: string) => NextResponse.redirect(`${origin}/admin?tab=composio&robylon_error=${encodeURIComponent(error)}`);
+  const back = (error: string) => NextResponse.redirect(`${origin}/admin?tab=connections&robylon_error=${encodeURIComponent(error)}`);
   const admin = await adminUser();
   if (!admin) return NextResponse.redirect(`${origin}/admin`);
   if (/^https?:\/\/localhost[:/]/.test(origin)) { // Robylon refuses "localhost" as a callback address but takes 127.0.0.1

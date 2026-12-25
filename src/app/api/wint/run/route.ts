@@ -3,7 +3,7 @@
 // Wint's answer is passed back with the real status in x-wint-status; the portal's own errors are JSON { error } with a 4xx or 5xx status.
 import { NextResponse } from "next/server";
 import { getSession } from "@/core/auth";
-import { getSetting } from "@/core/config";
+import { getControls, getSetting } from "@/core/config";
 import { finish, begin } from "@/modules/wint-actions/log";
 import { runAction } from "@/modules/wint-actions/runner";
 
@@ -22,7 +22,7 @@ export async function POST(req: Request) {
   const r = await runAction(
     { who: session.name, action: String(body.action ?? ""), fields: (body.fields && typeof body.fields === "object" ? body.fields : {}) as Record<string, unknown>,
       auth: { agentId: req.headers.get("x-wint-agent"), token: req.headers.get("x-wint-token") } },
-    { fetch, begin, finish, secret: () => getSetting("WINT_ADMIN_API_SECRET") },
+    { fetch, begin, finish, secret: () => getSetting("WINT_ADMIN_API_SECRET"), paused: (await getControls()).PAUSED_ACTIONS },
   );
   if ("error" in r) return NextResponse.json({ error: r.error }, { status: r.status });
 

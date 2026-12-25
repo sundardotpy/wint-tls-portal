@@ -1,6 +1,5 @@
 // Chats an agent holds that have gone quiet. Only Open and Waiting-on-agent chats are searched, so parked ones (Hold,
 // a dependency, Repayment) are the "keep open" exception. Pure, so it can be tested.
-export const OVERDUE_MINUTES = 20;
 
 export type HeldSearch = {
   total_count: number;
@@ -9,10 +8,10 @@ export type HeldSearch = {
 export type From = "customer" | "us" | null;
 export type Overdue = { shortId: number; agent: string; minutes: number; from: From };
 
-export function idleChats(search: HeldSearch, now = new Date()) {
+export function idleChats(search: HeldSearch, overMinutes: number, now = new Date()) {
   return search.conversations.flatMap((c) => {
     const minutes = Math.floor((now.getTime() - Date.parse(c.last_activity_at)) / 60_000);
-    return c.assigned_human_agent && minutes >= OVERDUE_MINUTES ? [{ ...c, agent: c.assigned_human_agent.trim(), minutes }] : [];
+    return c.assigned_human_agent && minutes >= overMinutes ? [{ ...c, agent: c.assigned_human_agent.trim(), minutes }] : [];
   });
 }
 

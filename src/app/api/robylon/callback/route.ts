@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   const origin = portalOrigin(req);
-  const back = (q: string) => { const r = NextResponse.redirect(`${origin}/admin?tab=composio${q}`); r.cookies.delete({ name: OAUTH_COOKIE, path: "/api/robylon" }); return r; };
+  const back = (q: string) => { const r = NextResponse.redirect(`${origin}/admin?tab=connections${q}`); r.cookies.delete({ name: OAUTH_COOKIE, path: "/api/robylon" }); return r; };
   const failed = (error: string) => back(`&robylon_error=${encodeURIComponent(error)}`);
   const admin = await adminUser();
   if (!admin) return NextResponse.redirect(`${origin}/admin`);

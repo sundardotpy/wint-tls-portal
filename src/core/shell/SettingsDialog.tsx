@@ -24,8 +24,9 @@ const NAV: { id: Section; label: string; icon: typeof UserRound; group: string }
   { id: "wint", label: "Wint auth code", icon: ShieldCheck, group: "Connections" },
 ];
 
+/** `adminHidden`: tabs an admin hid for everyone, so there is no switch for them. `lead`: minutes of warning before a slot. */
 /** Settings in a dialog. Opened from the avatar menu, or from anywhere with openSettings(). */
-export function SettingsDialog({ user, initial }: { user: string; initial?: Section }) {
+export function SettingsDialog({ user, adminHidden, lead, initial }: { user: string; adminHidden: string[]; lead: number; initial?: Section }) {
   const [open, setOpen] = useState(Boolean(initial));
   const [section, setSection] = useState<Section>(initial ?? "account");
   const notify = useNotify();
@@ -90,7 +91,7 @@ export function SettingsDialog({ user, initial }: { user: string; initial?: Sect
                   <div className="mr-auto min-w-0">
                     <p className="font-semibold">Query slot alerts</p>
                     <p className="text-[13px] text-ink-2">
-                      {notify.state === "unsupported" ? "This browser does not support notifications." : notify.state === "blocked" ? "Notifications are blocked. Allow them for this site in your browser settings, then come back." : "A browser notification 2 minutes before a query slot starts. Works while the portal is open in a tab."}
+                      {notify.state === "unsupported" ? "This browser does not support notifications." : notify.state === "blocked" ? "Notifications are blocked. Allow them for this site in your browser settings, then come back." : `A browser notification ${lead} ${lead === 1 ? "minute" : "minutes"} before a query slot starts. Works while the portal is open in a tab.`}
                     </p>
                   </div>
                   <Switch aria-label="Query slot alerts" checked={notify.state === "on"} onCheckedChange={notify.toggle} disabled={notify.state === "unsupported" || notify.state === "blocked"} />
@@ -102,7 +103,7 @@ export function SettingsDialog({ user, initial }: { user: string; initial?: Sect
               <>
                 <header className="md:pr-12"><h2 className="text-lg font-semibold tracking-[-0.01em]">Tabs</h2><p className="mt-1 text-[13px] text-ink-2">Choose what shows in the nav and the mobile bar. Roster and TL Slots always stay on, and everything comes back when you sign out.</p></header>
                 <Card className="gap-0 px-4 py-0 md:px-5">
-                  {MODULES.filter((m) => m.enabled && !m.pinned).map((m, i) => {
+                  {MODULES.filter((m) => m.enabled && !m.pinned && !adminHidden.includes(m.key)).map((m, i) => {
                     const Icon = MODULE_ICON[m.icon];
                     const on = !hidden.includes(m.key);
                     return (

@@ -21,10 +21,16 @@ and no summary is written.
 
 ## The live chain of thought
 
-The page shows each source as it is read, then the analyst's thinking as it is written, and folds both into one line when the
-summary arrives. OpenCode Go streams the thinking in `delta.reasoning_content` (OpenRouter: `delta.reasoning`); `llm.ts` passes
-it on as `reasoning_delta` events. It is written from masked evidence and is **not saved**, so a reloaded chat shows only the
-sources. The page uses shadcn's AI patterns: Trace, Message, Bubble and Input Group in `src/components/ui`.
+A progress card lists each phase of the turn, with the sources read and the analyst's thinking under it, and folds into its
+header when the answer arrives. OpenCode Go streams the thinking in `delta.reasoning_content` (OpenRouter: `delta.reasoning`); `llm.ts` passes
+it on as `reasoning_delta` events. It is written from masked evidence. Neither it nor the phases are **saved**, so a reloaded chat
+shows only the sources. The layout follows HeroUI Pro's AI components (Agent Progress, Reasoning, Chat Conversation), built on the
+shadcn pieces in `src/components/ui`: Trace, Message, Bubble and Input Group.
+
+## Citing the knowledge base
+
+`citations.ts` tags each passage a KB search returns (`[KB1]`), the analyst ends a statement about the process with the tag it rests
+on, and the page shows the article's name with the passage behind it. Tags that were not given out are dropped. The KB gives no links.
 
 ## The SQL step
 
@@ -45,7 +51,7 @@ sources. The page uses shadcn's AI patterns: Trace, Message, Bubble and Input Gr
   were left out.
 - **Teams, not people.** No staff member is named, and nobody's gender is assumed.
 - **No guessing.** Every event links to its source, and what the sources do not show goes under "Still unclear".
-- Confirming a record removes the customer's contact details from it. Changing a confirmed record un-confirms it.
+- Confirming or archiving removes the customer's name, contact details and the saved source text. An archived chat does not open. Changing a confirmed record un-confirms it.
 
 ## Fixed vocabulary
 
@@ -56,6 +62,12 @@ sources. The page uses shadcn's AI patterns: Trace, Message, Bubble and Input Gr
 
 `src/modules/rca/skills/*.md` are sent to the analyst: the RCA playbook, the SQL reference and the tools context. Edit those
 files to change what it knows; `next.config.ts` ships them with the build.
+
+## Chat history
+
+The start screen lists the 20 latest chats. The History button opens a panel with the latest 200, by date, searched by title and by
+the chat number the case was opened with. The panel loads its own list, so opening it does not disturb a running analysis; opening
+another chat does stop it.
 
 ## Checking it
 

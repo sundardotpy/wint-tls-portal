@@ -9,7 +9,7 @@ import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Hint } from "../ui/Hint";
 import { fmtMinutes } from "../dates";
-import { NOTIFY_LEAD_MIN, slotsDueSoon, type SlotLite } from "../onslot";
+import { slotsDueSoon, type SlotLite } from "../onslot";
 import { useClock, type Clock } from "../useClock";
 
 const PREF = "wtl-notify";
@@ -18,18 +18,18 @@ export const enabled = () => {
 };
 
 /**
- * Headless: shows a browser notification NOTIFY_LEAD_MIN minutes before each of today's published slots starts.
+ * Headless: shows a browser notification `lead` minutes (Admin > Controls) before each of today's published slots starts.
  * It lives in the portal layout, so it keeps working on every page while the tab is open. It also re-reads the
  * board every few minutes, so a slot published after the page loaded is picked up.
  */
-export function SlotNotifier({ slots, now, user }: { slots: SlotLite[]; now: Clock; user: string }) {
+export function SlotNotifier({ slots, now, user, lead }: { slots: SlotLite[]; now: Clock; user: string; lead: number }) {
   const clock = useClock(now);
   const router = useRouter();
   const done = useRef(new Set<string>());
 
   useEffect(() => {
     if (clock.today !== now.today || !enabled()) return;
-    for (const s of slotsDueSoon(slots, clock.minute)) {
+    for (const s of slotsDueSoon(slots, clock.minute, lead)) {
       const key = `${clock.today}|${s.start}|${s.name}`;
       if (done.current.has(key)) continue;
       done.current.add(key);
@@ -43,7 +43,7 @@ export function SlotNotifier({ slots, now, user }: { slots: SlotLite[]; now: Clo
         });
       } catch { /* some mobile browsers only allow notifications from a service worker */ }
     }
-  }, [clock, now.today, slots, user]);
+  }, [clock, now.today, slots, user, lead]);
 
   useEffect(() => {
     const id = setInterval(() => { if (enabled() && document.visibilityState === "visible") router.refresh(); }, 5 * 60_000);
@@ -75,7 +75,7 @@ export function useNotify() {
     if (p === "granted") {
       try { localStorage.setItem(PREF, "on"); } catch {}
       setState("on");
-      try { new Notification("Slot alerts are on", { body: `You'll get a heads-up ${NOTIFY_LEAD_MIN} minutes before each slot starts.`, icon: "/wint-logo.png" }); } catch {}
+      try { new Notification("Slot alerts are on", { body: "You'll get a heads-up shortly before each slot starts.", icon: "/wint-logo.png" }); } catch {}
     } else setState(p === "denied" ? "blocked" : "off");
     window.dispatchEvent(new Event("wtl:notify-changed"));
   };

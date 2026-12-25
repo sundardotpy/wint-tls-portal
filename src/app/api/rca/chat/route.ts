@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/core/auth";
 import { pool } from "@/core/db";
 import { getTemplates } from "@/modules/sql/queries";
+import { plainCited, type Citation } from "@/modules/rca/citations";
 import { buildFound, revealFound, typedIn } from "@/modules/rca/found";
 import { runHarnessTurn, type FetchExecutors } from "@/modules/rca/harness";
 import { caseKey, mergeIdentifiers, parseIdentifiers } from "@/modules/rca/identifiers";
@@ -24,7 +25,7 @@ const MAX_INPUT = 20_000;
 
 async function openSession(sessionId: number | undefined, name: string, title: string): Promise<number> {
   if (sessionId) {
-    const r = await pool.query(`select id from rca_sessions where id = $1 and name = $2`, [sessionId, name]);
+    const r = await pool.query(`select id from rca_sessions where id = $1 and name = $2 and status <> 'archived'`, [sessionId, name]);
     if (r.rowCount) return sessionId;
   }
   const r = await pool.query(`insert into rca_sessions (name, title) values ($1, $2) returning id`, [name, title || "New RCA"]);
@@ -41,17 +42,18 @@ async function buildHistory(sessionId: number): Promise<ChatMessage[]> {
       return {
         role: m.role === "tl" ? "user" as const : "assistant" as const,
         // A pasted query result is long, and later questions are about it.
-        content: `${m.body.slice(0, 6_000)}${sql ? `\n\nDatabase check given to the team lead:\n${sql}` : ""}`,
+        content: `${plainCited(m.body, m.metadata.citations as Citation[] | undefined).slice(0, 6_000)}${sql ? `\n\nDatabase check given to the team lead:\n${sql}` : ""}`,
       };
     });
 }
 
 /** Saves the summary as the chat's record. A record changed after it was confirmed has to be confirmed again. */
 async function saveCase(sessionId: number, s: Summary): Promise<number> {
+  const cited = (text: string) => plainCited(text, s.citations);
   const values: Record<string, unknown> = {
-    journey: s.journey, problem: s.verdict, actual: s.whatWentWrong.join("\n"), break_point: s.breakPoint, cause: s.cause,
-    action: s.nextSteps.map((n) => [n.owner, n.step].filter(Boolean).join(": ")).join("\n"),
-    action_owner: s.nextSteps[0]?.owner ?? "", outcome: s.outcome, confidence: s.confidence, confidence_reason: s.stillUnclear,
+    journey: s.journey, problem: s.verdict, actual: s.whatWentWrong.map(cited).join("\n"), break_point: s.breakPoint, cause: s.cause,
+    action: s.nextSteps.map((n) => [n.owner, cited(n.step)].filter(Boolean).join(": ")).join("\n"),
+    action_owner: s.nextSteps[0]?.owner ?? "", outcome: s.outcome, confidence: s.confidence, confidence_reason: cited(s.stillUnclear),
     pattern_tags: s.patternTags, timeline: JSON.stringify(s.whatHappened), writeup: summaryText(s),
   };
   const columns = Object.keys(values);
@@ -194,9 +196,9 @@ export async function POST(req: Request) {
         } else {
           await pool.query(
             `insert into rca_messages (session_id, role, body, metadata) values ($1, 'agent', $2, $3)`,
-            [sessionId, result.text.slice(0, 8_000), JSON.stringify({ kind: "text" })],
+            [sessionId, result.text.slice(0, 8_000), JSON.stringify({ kind: "text", citations: result.citations })],
           );
-          send({ type: "agent", body: result.text });
+          send({ type: "agent", body: result.text, citations: result.citations });
         }
         send({ type: "done", sessionId });
       } catch (e) {

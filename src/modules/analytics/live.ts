@@ -1,5 +1,6 @@
 // Live Robylon numbers for the Analytics page, straight from Robylon's MCP server with the team's sign-in.
 import "server-only";
+import { getControls } from "@/core/config";
 import { addDays, todayIST } from "@/core/dates";
 import { openMcp } from "@/modules/composio/client";
 import { accessToken, BASE } from "@/modules/robylon/connection";
@@ -16,7 +17,7 @@ const OPEN = ["OPEN", "WAITING_ON_AGENT"];
 async function connect() {
   const mcp = await openMcp({
     name: "Robylon", url: `${BASE}/mcp/`, headers: { authorization: `Bearer ${await accessToken()}` },
-    refused: "Robylon refused the sign-in. Reconnect it on Admin > Composio.",
+    refused: "Robylon refused the sign-in. Reconnect it on Admin > Connections.",
   });
   return async <T>(tool: string, args: object) => JSON.parse(await mcp.callTool(tool, { workspace: WORKSPACE, ...args })) as T;
 }
@@ -101,7 +102,7 @@ async function readOverdue() {
     limit: 50, sort: "last_element_updated_at", sort_direction: "asc",
     filters: { channels: CHAT_CHANNELS, chat_status: OPEN, handled_by: ["HANDLED_BY_AI_AND_HUMAN_AGENT"] },
   });
-  const idle = idleChats(search);
+  const idle = idleChats(search, (await getControls()).OVERDUE_MINUTES);
   const chats: Overdue[] = [];
   // Retries stop after this, so a Robylon that keeps failing does not hold the list back for minutes.
   const giveUpAt = Date.now() + 30_000;

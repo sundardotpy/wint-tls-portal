@@ -1,4 +1,4 @@
-// "Connect Robylon": the OAuth sign-in an admin does once on Admin > Composio (authorization code with PKCE, client registered on the fly).
+// "Connect Robylon": the OAuth sign-in an admin does once on Admin > Connections (authorization code with PKCE, client registered on the fly).
 // /api/robylon/connect registers a client, parks the PKCE verifier in a short signed cookie and sends the person to Robylon;
 // /api/robylon/callback checks the cookie, swaps the code for tokens and saves them for the team.
 import "server-only";

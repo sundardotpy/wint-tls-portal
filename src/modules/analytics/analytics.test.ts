@@ -18,7 +18,7 @@ describe("agentLoads", () => {
       { id: 2, name: "Arin Jain", aliases: ["Arin"], joinedOn: "2026-12-01" },
       { id: 3, name: "Nobody", aliases: [], joinedOn: null },
     ];
-    expect(agentLoads([row("Pooja ", 6, 1), row("arin", 2), row("A Lead", 4), row("Idle Lead", 0)], irs, "2026-12-16")).toEqual({
+    expect(agentLoads([row("Pooja ", 6, 1), row("arin", 2), row("A Lead", 4), row("Idle Lead", 0)], irs, "2026-12-16", { cap: 7, newCap: 5, newDays: 30 })).toEqual({
       loads: [
         { id: 2, name: "Arin Jain", robylon: "arin", status: "ONLINE", chats: 2, emails: 0, cap: 5 },
         { id: 1, name: "Pooja", robylon: "Pooja", status: "ONLINE", chats: 6, emails: 1, cap: 7 },
@@ -34,7 +34,7 @@ describe("agentLoads first names", () => {
   const ir = (id: number, name: string) => ({ id, name, aliases: [], joinedOn: null });
   it("takes a first name only when exactly one IR and one agent have it", () => {
     const r = agentLoads([row("Vedansh Mishra", 3), row("Arpit Jaggi", 1), row("Arpit Shah", 2), row("Sai Kumar", 4)],
-      [ir(1, "Vedansh"), ir(2, "Arpit"), ir(3, "Sai"), ir(4, "Sai Teja")], "2026-12-16");
+      [ir(1, "Vedansh"), ir(2, "Arpit"), ir(3, "Sai"), ir(4, "Sai Teja")], "2026-12-16", { cap: 7, newCap: 5, newDays: 30 });
     expect(r.guessed).toEqual([{ name: "Vedansh", robylon: "Vedansh Mishra" }]);
     expect(r.unmatched).toEqual(["Arpit", "Sai", "Sai Teja"]);
   });
@@ -48,15 +48,16 @@ describe("toggle report", () => {
     const [a, b] = toggleReport([load(1, "A"), load(2, "B")], [times("A", 420, 480), times("B", 0, 0)],
       [...Array(9).fill({ assigned_human_agent: "a ", resolution_status: "CLOSED" }), { assigned_human_agent: null, resolution_status: "OPEN" }], new Map([[2, "leave"]]));
     expect(a).toEqual({ personId: 1, name: "IR 1", onMinutes: 420, awayMinutes: 60, chatsTaken: 9, status: null });
-    expect(verdict(a)).toEqual({ text: "Met", tone: "ok" });
-    expect(verdict(b)).toEqual({ text: "Leave", tone: "none" });
+    expect(verdict(a, 420)).toEqual({ text: "Met", tone: "ok" });
+    expect(verdict(b, 420)).toEqual({ text: "Leave", tone: "none" });
   });
 
   it("is short by the minutes missing, and does not judge a half day or a day never logged in", () => {
     const r = { personId: 1, name: "x", onMinutes: 419, awayMinutes: 10, chatsTaken: 0, status: "working" as const };
-    expect(verdict(r)).toEqual({ text: "Short by 0:01", tone: "short" });
-    expect(verdict({ ...r, status: "half_day" }).tone).toBe("none");
-    expect(verdict({ ...r, onMinutes: 0, awayMinutes: 0 }).text).toBe("Not logged in");
+    expect(verdict(r, 420)).toEqual({ text: "Short by 0:01", tone: "short" });
+    expect(verdict({ ...r, status: "half_day" }, 420).tone).toBe("none");
+    expect(verdict({ ...r, onMinutes: 0, awayMinutes: 0 }, 420).text).toBe("Not logged in");
+    expect(verdict(r, 390).text).toBe("Met");
   });
 });
 
@@ -65,7 +66,7 @@ describe("overdue chats", () => {
   const chat = (short_id: number, last: string, agent: string | null = "A ") => ({ ticket_id: String(short_id), short_id, last_activity_at: `2026-12-16T${last}Z`, assigned_human_agent: agent });
 
   it("takes held chats quiet for 20 minutes or more", () => {
-    const idle = idleChats({ total_count: 3, conversations: [chat(1, "09:40:00"), chat(2, "09:41:00"), chat(3, "08:00:00", null)] }, at);
+    const idle = idleChats({ total_count: 3, conversations: [chat(1, "09:40:00"), chat(2, "09:41:00"), chat(3, "08:00:00", null)] }, 20, at);
     expect(idle.map((c) => [c.short_id, c.agent, c.minutes])).toEqual([[1, "A", 20]]);
   });
 
@@ -80,8 +81,8 @@ describe("overdue chats", () => {
 
 describe("alertText", () => {
   it("says how many wait and who is on BOT chat", () => {
-    expect(alertText(18, 12, ["Asha"])).toContain("18 chats are waiting (alert above 15), oldest 12 min. BOT chat today: Asha.");
-    expect(alertText(16, null, [])).not.toContain("BOT chat");
+    expect(alertText(18, 12, ["Asha"], 15)).toContain("18 chats are waiting (alert above 15), oldest 12 min. BOT chat today: Asha.");
+    expect(alertText(16, null, [], 15)).not.toContain("BOT chat");
   });
 });
 
@@ -150,7 +151,7 @@ describe("emailLoads", () => {
       email({ ticket_id: "c-prev", short_id: 299, assigned_human_agent: "Asha", resolution_status: "CLOSED", closed_at: "2026-12-21T18:29:00Z" }),
     ];
 
-    const res = emailLoads({ rows, irs, perfRows, activeEmails, closedEmailsToday, today: "2026-12-22", now });
+    const res = emailLoads({ rows, irs, perfRows, activeEmails, closedEmailsToday, today: "2026-12-22", overdueMinutes: 1440, now });
     expect(res.loads.map((l) => l.name)).toEqual(["Pooja Verma", "Divya Dalmia", "Lead User", "Asha"]);
     expect(res.loads[0]).toMatchObject({ inInbox: 3, takenToday: 7, closedToday: 4, status: "ONLINE" });
     expect(res.loads[1]).toMatchObject({ inInbox: 1, takenToday: 4, closedToday: 2, status: "BREAK" });

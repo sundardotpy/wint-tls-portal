@@ -23,11 +23,14 @@ describe("pickOnSlot", () => {
 
 describe("slotsDueSoon", () => {
   it("fires two minutes out and until the slot starts", () => {
-    expect(slotsDueSoon(slots, 688).map((s) => s.name)).toEqual(["B"]);
-    expect(slotsDueSoon(slots, 689).map((s) => s.name)).toEqual(["B"]);
+    expect(slotsDueSoon(slots, 688, 2).map((s) => s.name)).toEqual(["B"]);
+    expect(slotsDueSoon(slots, 689, 2).map((s) => s.name)).toEqual(["B"]);
   });
   it("is empty earlier, and once the slot has started", () => {
-    expect(slotsDueSoon(slots, 687)).toEqual([]);
-    expect(slotsDueSoon(slots, 690)).toEqual([]);
+    expect(slotsDueSoon(slots, 687, 2)).toEqual([]);
+    expect(slotsDueSoon(slots, 690, 2)).toEqual([]);
+  });
+  it("fires as early as the setting says", () => {
+    expect(slotsDueSoon(slots, 680, 10).map((s) => s.name)).toEqual(["B"]);
   });
 });

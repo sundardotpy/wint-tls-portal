@@ -1,9 +1,11 @@
 // Settings saved on the admin page, read with a fallback to the environment variable of the same name. Values are encrypted in
 // admin_settings. If the database or the decryption fails, the environment variable is used, so a bad row never takes a feature down.
 import "server-only";
+import { cache } from "react";
 import { pool } from "./db";
 import { decryptKey, encryptKey } from "./ai-keys";
-import { SETTINGS, last4 } from "./config-defs";
+import { SETTINGS } from "./config-defs";
+import { CONTROL_KEYS, readControls, type Controls } from "./controls";
 
 /** The value to use: what the admin page saved, else the environment variable, else undefined. */
 export async function getSetting(key: string): Promise<string | undefined> {
@@ -30,6 +32,9 @@ export async function getSettings(keys: string[]): Promise<Record<string, string
   return out;
 }
 
+/** Every control on Admin > Controls, at its saved value or its default. One query per page, however many parts of it ask. */
+export const getControls = cache(async (): Promise<Controls> => readControls(await getSettings(CONTROL_KEYS)));
+
 export async function setSetting(key: string, value: string, by: string) {
   await pool.query(
     `insert into admin_settings (key, value_enc, updated_by) values ($1, $2, $3)
@@ -43,24 +48,23 @@ export async function clearSetting(key: string) {
 }
 
 export type SettingStatus = {
-  key: string; source: "admin" | "env" | "none";
-  /** Shown for plain settings only; secrets show last4. */
-  value: string | null; last4: string | null;
+  source: "admin" | "env" | "none";
+  /** Null for a secret, always. */
+  value: string | null;
+  /** Who saved it here and when; null unless it was saved here. */
+  by: string | null; at: string | null;
 };
 
-/** Where each setting comes from right now, without ever returning a secret. */
+/** Where each setting and control comes from right now, without ever returning a secret. */
 export async function settingStatuses(): Promise<Record<string, SettingStatus>> {
-  const rows = (await pool.query("select key, value_enc from admin_settings")).rows as { key: string; value_enc: string }[];
+  const rows = (await pool.query("select key, value_enc, updated_by, updated_at from admin_settings")).rows as { key: string; value_enc: string; updated_by: string; updated_at: string | Date }[];
   const saved = new Map(rows.map((r) => [r.key, r]));
-  const out: Record<string, SettingStatus> = {};
-  for (const def of SETTINGS) {
-    const row = saved.get(def.key);
-    const fromRow = row ? decryptKey(row.value_enc) : null;
-    const value = fromRow ?? process.env[def.key] ?? null;
-    out[def.key] = {
-      key: def.key, source: fromRow ? "admin" : process.env[def.key] ? "env" : "none",
-      value: value && !def.secret ? value : null, last4: value && def.secret ? last4(value) : null,
-    };
-  }
-  return out;
+  const secret = new Set(SETTINGS.filter((s) => s.secret).map((s) => s.key));
+  return Object.fromEntries([...SETTINGS.map((s) => s.key), ...CONTROL_KEYS].map((key) => {
+    const row = saved.get(key), fromRow = row ? decryptKey(row.value_enc) : null, env = process.env[key] || null;
+    return [key, {
+      source: fromRow ? "admin" : env ? "env" : "none", value: secret.has(key) ? null : fromRow ?? env,
+      by: fromRow ? row!.updated_by : null, at: fromRow ? new Date(row!.updated_at).toISOString() : null,
+    } satisfies SettingStatus];
+  }));
 }

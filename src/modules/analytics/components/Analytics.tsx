@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { STATUS_LABEL, type Status } from "@/core/channels";
+import { getControls } from "@/core/config";
+import type { Controls } from "@/core/controls";
 import { Avatar } from "@/core/ui/Avatar";
 import { cn } from "cn";
 import { DataTable } from "@/core/ui/DataTable";
@@ -13,12 +15,12 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { nameKey, statusCounts, type AgentLoad, type agentLoads, type Held } from "../agents";
-import { CUSTOMER_RESPONDED, EMAIL_OVERDUE_MINUTES, type EmailAgentLoad, type EmailQueueTicket, type emailLoads } from "../emails";
+import { CUSTOMER_RESPONDED, type EmailAgentLoad, type EmailQueueTicket, type emailLoads } from "../emails";
 import { readOverdueChats } from "../live";
-import { byUrgency, OVERDUE_MINUTES } from "../overdue";
+import { byUrgency } from "../overdue";
 import type { pullList } from "../pull";
-import { QUEUE_ALERT_OVER, type waitingQueue } from "../queue";
-import { hmm, REQUIRED_MINUTES, verdict, type ToggleRow } from "../toggle";
+import type { waitingQueue } from "../queue";
+import { hmm, verdict, type ToggleRow } from "../toggle";
 
 const TAKEN_HINT = "Chats handed over from the bot today that are with this agent, open or closed";
 
@@ -63,7 +65,7 @@ const Meter = ({ value, of, text, over }: { value: number; of: number; text: Rea
   </span>
 );
 
-export function Summary({ queue, loads, others, pull }: { queue: ReturnType<typeof waitingQueue>; pull: ReturnType<typeof pullList> } & Pick<ReturnType<typeof agentLoads>, "loads" | "others">) {
+export function Summary({ c, queue, loads, others, pull }: { c: Controls; queue: ReturnType<typeof waitingQueue>; pull: ReturnType<typeof pullList> } & Pick<ReturnType<typeof agentLoads>, "loads" | "others">) {
   const count = (s: string) => loads.filter((a) => a.status === s).length;
   const held = loads.reduce((n, a) => n + a.chats, 0);
   const capacity = loads.reduce((n, a) => (a.status === "OFFLINE" ? n : n + a.cap), 0);
@@ -71,7 +73,7 @@ export function Summary({ queue, loads, others, pull }: { queue: ReturnType<type
   return (
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       <Stat label="Waiting queue" alert={queue.alert} value={queue.waiting}
-        note={queue.alert ? <b className="font-semibold text-leave">Above {QUEUE_ALERT_OVER}: ask agents to take chats.</b>
+        note={queue.alert ? <b className="font-semibold text-leave">Above {c.QUEUE_ALERT_OVER}: ask agents to take chats.</b>
           : queue.oldestMinutes === null ? "Nobody is waiting." : `Oldest one wrote in ${wait(queue.oldestMinutes)} ago.`} />
       <Stat label="Chats with IRs" value={held} note={`Room for ${capacity} across IRs not offline.${elsewhere ? ` ${elsewhere} more with others.` : ""}`} />
       <Stat label="IRs online" value={count("ONLINE")} note={`${count("UNAVAILABLE")} unavailable · ${count("BREAK")} break · ${count("OFFLINE")} offline`} />
@@ -89,10 +91,10 @@ const Fact = ({ label, children }: { label: string; children: React.ReactNode })
 );
 
 /** What opens when an agent's row is clicked: today's numbers and the chats they hold, waiting ones first. */
-function AgentDetail({ a, t, n, chats, emailCount, roster, now }: {
-  a: AgentLoad; t?: ToggleRow; n: { open: number; waiting: number } | null; chats: Held[] | null; emailCount: number; roster?: Status; now: Date;
+function AgentDetail({ c: limits, a, t, n, chats, emailCount, roster, now }: {
+  c: Controls; a: AgentLoad; t?: ToggleRow; n: { open: number; waiting: number } | null; chats: Held[] | null; emailCount: number; roster?: Status; now: Date;
 }) {
-  const s = statusOf(a.status), v = t && verdict(t);
+  const s = statusOf(a.status), v = t && verdict(t, limits.TOGGLE_HOURS * 60);
   const quiet = (c: Held) => (c.last_activity_at ? Math.max(0, Math.floor((now.getTime() - Date.parse(c.last_activity_at)) / 60_000)) : 0);
   const waiting = (c: Held) => c.resolution_status === "WAITING_ON_AGENT";
   return (
@@ -109,7 +111,7 @@ function AgentDetail({ a, t, n, chats, emailCount, roster, now }: {
         <Fact label="Chats taken today">{t?.chatsTaken ?? "–"}</Fact>
         <Fact label="Toggle on">{t ? hmm(t.onMinutes) : "–"}</Fact>
         <Fact label="Break and calls">{t ? hmm(t.awayMinutes) : "–"}</Fact>
-        <Fact label="Against 7 h">{v?.text ?? "–"}</Fact>
+        <Fact label={`Against ${limits.TOGGLE_HOURS} h`}>{v?.text ?? "–"}</Fact>
       </dl>
       <section>
         <h3 className="mb-1 text-[12px] font-semibold text-ink-2">Chats held now</h3>
@@ -136,7 +138,8 @@ function AgentDetail({ a, t, n, chats, emailCount, roster, now }: {
   );
 }
 
-export function Agents({ loads, others, unmatched, guessed, today, held, emailCounts, now, roster, photos }: ReturnType<typeof agentLoads> & {
+export function Agents({ c, loads, others, unmatched, guessed, today, held, emailCounts, now, roster, photos }: ReturnType<typeof agentLoads> & {
+  c: Controls;
   today: ToggleRow[]; held: Held[] | null; emailCounts?: Map<string, number>; now: Date; roster: Map<number, Status>; photos: Photos;
 }) {
   const times = new Map(today.map((r) => [r.personId, r]));
@@ -147,7 +150,7 @@ export function Agents({ loads, others, unmatched, guessed, today, held, emailCo
         filters={["Online", "Unavailable", "Break", "Offline"]}
         columns={[
           { label: "Agent" }, { label: "Status" },
-          { label: "Chats", hint: "Chats held now against the cap: 7, or 5 for someone who joined in the last 30 days. Emails do not count towards it" },
+          { label: "Chats", hint: `Chats held now against the cap: ${c.CHAT_CAP}${c.NEW_IR_DAYS ? `, or ${c.NEW_IR_CAP} for someone who joined in the last ${c.NEW_IR_DAYS} days` : ""}. Emails do not count towards it` },
           { label: "Open", hint: "Of those chats, the ones with status Open", right: true },
           { label: "Waiting on agent", hint: "Of those chats, the ones with status Waiting on agent", right: true },
           { label: "Chats taken", hint: TAKEN_HINT, right: true },
@@ -159,7 +162,7 @@ export function Agents({ loads, others, unmatched, guessed, today, held, emailCo
           return {
             id: a.id, search: a.name, filter: s.label,
             title: <span className="flex items-center gap-3"><Avatar name={a.name} src={photos.get(nameKey(a.name))} size={40} />{a.name}</span>,
-            detail: <AgentDetail a={a} t={t} n={n} chats={held && held.filter((h) => nameKey(h.assigned_human_agent ?? "") === nameKey(a.robylon))} emailCount={emails} roster={roster.get(a.id)} now={now} />,
+            detail: <AgentDetail c={c} a={a} t={t} n={n} chats={held && held.filter((h) => nameKey(h.assigned_human_agent ?? "") === nameKey(a.robylon))} emailCount={emails} roster={roster.get(a.id)} now={now} />,
             cells: [
               { sort: a.name, view: <Person name={a.name} photos={photos} dot={s.dot} /> },
               { sort: s.label, view: <Tag kind={s.kind}>{s.label}</Tag> },
@@ -204,6 +207,7 @@ const FROM = { customer: ["warn", "Customer waiting"], us: ["neutral", "We repli
 export async function OverdueChats({ photos }: { photos: Photos }) {
   const result = await readOverdueChats().catch((e: unknown) => (e instanceof Error ? e.message : "Could not read Robylon."));
   if (typeof result === "string") return <Empty>{result}</Empty>;
+  const { OVERDUE_MINUTES } = await getControls();
   return (
     <div className="flex flex-col gap-2">
       <DataTable noun="chats" empty="No chat has been quiet that long." filters={["Customer waiting", "We replied last"]}
@@ -231,7 +235,7 @@ export async function OverdueChats({ photos }: { photos: Photos }) {
 
 const TONE: Record<"ok" | "short" | "none", TagKind> = { ok: "half", short: "leave", none: "neutral" };
 
-export function ToggleReport({ rows, days, day, today, note, photos }: { rows: ToggleRow[]; days: string[] | null; day: string; today: string; note: string; photos: Photos }) {
+export function ToggleReport({ c, rows, days, day, today, note, photos }: { c: Controls; rows: ToggleRow[]; days: string[] | null; day: string; today: string; note: string; photos: Photos }) {
   return (
     <div className="flex flex-col gap-2">
       <p className="text-[12px] leading-5 text-ink-2">Toggle on is Robylon&apos;s available time; break and calls is the rest of the logged-in time. {note}</p>
@@ -246,16 +250,16 @@ export function ToggleReport({ rows, days, day, today, note, photos }: { rows: T
       )}
       <DataTable key={day} noun="agents" empty="Nothing to show for this day." filters={["Short", "Met", "Not judged"]}
         columns={[
-          { label: "Agent" }, { label: "Toggle on", hint: "Against 7 hours" }, { label: "Break and calls", right: true },
-          { label: "Chats taken", hint: TAKEN_HINT, right: true }, { label: "Against 7 h" },
+          { label: "Agent" }, { label: "Toggle on", hint: `Against ${c.TOGGLE_HOURS} hours` }, { label: "Break and calls", right: true },
+          { label: "Chats taken", hint: TAKEN_HINT, right: true }, { label: `Against ${c.TOGGLE_HOURS} h` },
         ]}
         rows={rows.map((r) => {
-          const v = verdict(r);
+          const v = verdict(r, c.TOGGLE_HOURS * 60);
           return {
             id: r.personId, search: r.name, filter: v.tone === "ok" ? "Met" : v.tone === "short" ? "Short" : "Not judged",
             cells: [
               { sort: r.name, view: <Person name={r.name} photos={photos} /> },
-              { sort: r.onMinutes, view: <Meter value={r.onMinutes} of={REQUIRED_MINUTES} text={hmm(r.onMinutes)} /> },
+              { sort: r.onMinutes, view: <Meter value={r.onMinutes} of={c.TOGGLE_HOURS * 60} text={hmm(r.onMinutes)} /> },
               { sort: r.awayMinutes, view: hmm(r.awayMinutes) },
               { sort: r.chatsTaken, view: r.chatsTaken },
               { sort: v.text, view: <Tag kind={TONE[v.tone]}>{v.text}</Tag> },
@@ -273,17 +277,17 @@ const EMAIL_STATUS: Record<string, { kind: TagKind; label: string }> = {
 };
 const emailStatusOf = (status: string) => EMAIL_STATUS[status] ?? { kind: "neutral" as const, label: status };
 
-export function EmailSummary({ summary }: { summary: ReturnType<typeof emailLoads>["summary"] }) {
+export function EmailSummary({ c, summary }: { c: Controls; summary: ReturnType<typeof emailLoads>["summary"] }) {
   return (
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       <Stat label="Agents w/ inbox" value={summary.agentsWithInbox}
         note={`${summary.totalAssignedInbox} active ${summary.totalAssignedInbox === 1 ? "email" : "emails"} assigned right now.`} />
-      <Stat label="Unassigned open" alert={summary.unassignedOpen > 15} value={summary.unassignedOpen}
+      <Stat label="Unassigned open" alert={summary.unassignedOpen > c.EMAIL_QUEUE_OVER} value={summary.unassignedOpen}
         note={summary.unassignedOpen ? "OPEN emails (last 7 days) waiting in the queue." : "No unassigned OPEN emails."} />
       <Stat label="Customer responded" value={summary.customerResponded}
         note={`${summary.customerRespondedUnassigned} unassigned · active replies waiting.`} />
       <Stat label="Waiting on agent" value={summary.waitingOnAgent}
-        note={`${summary.openTooLongCount} open over 24 h.`} />
+        note={`${summary.openTooLongCount} open over ${c.EMAIL_OVERDUE_HOURS} h.`} />
     </div>
   );
 }
@@ -332,7 +336,8 @@ function EmailAgentDetail({ a, roster, now }: { a: EmailAgentLoad; roster?: Stat
   );
 }
 
-export function EmailAgents({ loads, unmatched, guessed, now, roster, photos }: Pick<ReturnType<typeof emailLoads>, "loads" | "unmatched" | "guessed"> & {
+export function EmailAgents({ c, loads, unmatched, guessed, now, roster, photos }: Pick<ReturnType<typeof emailLoads>, "loads" | "unmatched" | "guessed"> & {
+  c: Controls;
   now: Date; roster: Map<number, Status>; photos: Photos;
 }) {
   const maxInbox = Math.max(1, ...loads.map((l) => l.inInbox));
@@ -360,7 +365,7 @@ export function EmailAgents({ loads, unmatched, guessed, now, roster, photos }: 
               { sort: s.label, view: <Tag kind={s.kind}>{s.label}</Tag> },
               {
                 sort: a.inInbox,
-                view: <Meter value={a.inInbox} of={maxInbox} over={a.inInbox >= 5} text={a.inInbox} />,
+                view: <Meter value={a.inInbox} of={maxInbox} over={a.inInbox >= c.EMAIL_INBOX_FULL} text={a.inInbox} />,
               },
               { sort: a.takenToday, view: a.takenToday },
               { sort: a.closedToday, view: a.closedToday },
@@ -378,16 +383,16 @@ export function EmailAgents({ loads, unmatched, guessed, now, roster, photos }: 
   );
 }
 
-export function EmailOverdue({ items, photos }: { items: EmailQueueTicket[]; photos: Photos }) {
+export function EmailOverdue({ c, items, photos }: { c: Controls; items: EmailQueueTicket[]; photos: Photos }) {
   return (
-    <DataTable noun="emails" empty="No email has been open over 24 hours."
+    <DataTable noun="emails" empty={`No email has been open over ${c.EMAIL_OVERDUE_HOURS} hours.`}
       filters={["Customer responded", "Waiting on agent", "Open"]}
       columns={[
         { label: "Email", hint: "Opens the ticket in Robylon" },
         { label: "Subject" },
         { label: "Agent" },
         { label: "Status" },
-        { label: "Open for", hint: `${Math.floor(EMAIL_OVERDUE_MINUTES / 60)} hours or more since the customer wrote in`, right: true },
+        { label: "Open for", hint: `${c.EMAIL_OVERDUE_HOURS} hours or more since the customer wrote in`, right: true },
       ]}
       rows={items.map((t) => {
         const st = emailStatusOf(t.status);

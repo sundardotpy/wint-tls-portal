@@ -1,6 +1,7 @@
 // Route /work-distribution: pick a task and a time frame, see who is trained on it and who is not getting their share.
 import { dayParts, shortDate, todayIST } from "@/core/dates";
 import { requireSession } from "@/core/auth";
+import { PageHead } from "@/core/shell/PageHead";
 import { TRAINED_TASKS } from "@/modules/people/types";
 import { getAgentDays, getToday, getAgents } from "@/modules/work-distribution/queries";
 import { pickAgents } from "@/modules/work-distribution/picker";
@@ -25,13 +26,13 @@ export default async function WorkDistributionPage({ searchParams }: { searchPar
   const picked = new Map(pickAgents(working).flatMap((p) => p.names.map((n) => [n.name, p.task] as const)));
   const qs = new URLSearchParams({ range: key, ...(key === "custom" ? { from, to } : {}) }).toString();
   return (
-    <div className="px-5 pb-10 md:px-8">
-      <header className="pb-5 pt-4 md:pt-5">
-        <h1 className="display text-[48px] md:text-[44px]">Work distribution</h1>
-      </header>
+    <>
+      <PageHead title="Work distribution" />
+      <div className="px-4 pb-10 pt-5 md:px-6">
       <Controls view={view} range={key} from={from} to={to} today={today}
         span={`${shortDate(from)}${dayParts(from).year === dayParts(to).year ? "" : ` ${dayParts(from).year}`} to ${shortDate(to)} ${dayParts(to).year}`} />
       {view === "all" ? <Overview agents={agents} qs={qs} /> : <TaskView agents={agents} task={view} onToday={onToday} picked={picked} />}
-    </div>
+      </div>
+    </>
   );
 }

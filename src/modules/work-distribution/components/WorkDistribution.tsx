@@ -34,7 +34,7 @@ function Mix({ rows, className }: { rows: TaskRow[]; className?: string }) {
   const counts = GROUPS.map((g) => ({ g, n: rows.filter((r) => groupOf(r.status) === g).length })).filter((c) => c.n);
   return (
     <span role="img" aria-label={counts.map((c) => `${c.n} ${c.g.label.toLowerCase()}`).join(", ") || "nobody trained"} className={cn("flex h-2 gap-0.5 overflow-hidden rounded-full bg-sunken", className)}>
-      {counts.map((c) => <span key={c.g.key} className={c.g.dot} style={{ flexGrow: c.n }} />)}
+      {counts.map((c) => <span key={c.g.key} className={cn("motion-bar", c.g.dot)} style={{ flexGrow: c.n }} />)}
     </span>
   );
 }
@@ -68,8 +68,8 @@ export function Overview({ agents, qs }: { agents: AgentDays[]; qs: string }) {
       </div>
 
       <Card asChild className="gap-0 overflow-hidden py-0"><section aria-label="Tasks">
-        <div className="hidden grid-cols-[11rem_minmax(0,1fr)_minmax(0,1.15fr)_1.25rem] gap-6 border-b border-line bg-canvas px-5 py-2.5 text-[11px] font-semibold tracking-wide text-ink-3 md:grid">
-          <span>TASK</span><span>HOW FAIR THE SPLIT IS</span><span>GIVE IT NEXT TO</span><span />
+        <div className="hidden grid-cols-[11rem_minmax(0,1fr)_minmax(0,1.15fr)_1.25rem] gap-6 border-b border-line bg-canvas px-5 py-2.5 text-xs font-medium text-ink-3 dark:bg-sunken md:grid">
+          <span>Task</span><span>How fair the split is</span><span>Give it next to</span><span />
         </div>
         <ul>
           {all.map((a) => {
@@ -168,7 +168,7 @@ export function TaskView({ agents, task, onToday, picked }: { agents: AgentDays[
                       <span className="block truncate text-[12px] text-ink-2">Team {r.agent.pod} · {plural(r.agent.daysWorked, "day", "days")} worked</span>
                     </span>
                     <span role="img" aria-label={`${r.days} ${label} days, target ${target(r.expected)}`} className="relative col-span-2 row-start-2 block h-2.5 rounded-full bg-sunken md:col-span-1 md:col-start-2 md:row-start-1">
-                      <span className={cn("absolute inset-y-0 left-0 rounded-full", g.dot)} style={{ width: `${(r.days / scale) * 100}%`, minWidth: r.days ? 6 : 0 }} />
+                      <span className={cn("motion-bar absolute inset-y-0 left-0 rounded-full", g.dot)} style={{ width: `${(r.days / scale) * 100}%`, minWidth: r.days ? 6 : 0 }} />
                       {r.expected > 0 && <span className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded bg-ink" style={{ left: `${(r.expected / scale) * 100}%` }} />}
                     </span>
                     <span className="col-start-2 row-start-1 text-right text-[13px] md:col-start-3"><b className="font-semibold">{r.days}</b> <span className="text-ink-2">of {target(r.expected)}</span>{r.gap ? <b className={cn("ml-2 font-semibold md:hidden", g.text)}>+{r.gap}</b> : null}</span>

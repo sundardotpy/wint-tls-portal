@@ -57,7 +57,7 @@ export function PullCard({ pulls, staffing, yesterdayLabel, hasYesterday, onOpen
           <p className="text-[11px] text-ink-3">Worked it on {yesterdayLabel}, off it today</p>
         </div>
         <Segmented label="Queue" square size="sm" className="ml-auto" value={tab} onChange={(v) => setTab(v as PullChannel)}
-          items={PULL_CHANNELS.map((c) => ({ value: c, label: <>{CHANNEL_LABEL[c].replace(" (BOT)", "")}<span className={cn("rounded-full px-1.5 py-px text-[10px]", pulls[c].length ? "bg-extra-bg text-extra" : "bg-canvas text-ink-3")}>{pulls[c].length}</span></> }))} />
+          items={PULL_CHANNELS.map((c) => ({ value: c, label: <>{CHANNEL_LABEL[c].replace(" (BOT)", "")}<span className={cn("rounded-full px-1.5 py-px text-[11px]", pulls[c].length ? "bg-extra-bg text-extra" : "bg-canvas text-ink-3")}>{pulls[c].length}</span></> }))} />
       </div>
       {cov && <p className="mb-2.5 text-[11px] font-medium text-ink-3">{CHANNEL_LABEL[tab].replace(" (BOT)", "")} today: {cov.text}</p>}
       {!hasYesterday ? (

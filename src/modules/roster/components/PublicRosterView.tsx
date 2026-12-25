@@ -67,18 +67,18 @@ export function PublicRosterView({ base, date, today, view, rows, weekRows, mond
 
   return (
     <>
-      <header className="flex items-center gap-3 px-5 pb-1 pt-5 md:px-8">
-        <Logo className="h-6 shrink-0" />
+      <header className="sticky top-0 z-20 flex min-h-12 items-center gap-3 border-b border-line bg-canvas px-4 py-1.5 md:px-6">
+        <Logo className="h-5 shrink-0" />
         <div className="mr-auto min-w-0">
-          <h1 className="display text-[44px]">Roster</h1>
-          <p className="mt-1 truncate text-[13px] text-ink-2">Who is working, on what</p>
+          <h1 className="text-[17px] font-semibold tracking-[-0.01em] md:text-[15px]">Roster</h1>
+          <p className="truncate text-xs text-ink-3">Who is working, on what</p>
         </div>
         <PublicNav base={base} current="roster" />
         <Tag>View only</Tag>
         <ThemeToggle />
       </header>
 
-      <div className="flex flex-col gap-4 px-4 pb-10 pt-4 md:gap-5 md:px-8 md:pt-6">
+      <div className="flex flex-col gap-4 px-4 pb-10 pt-4 md:gap-5 md:px-6 md:pt-5">
         <div className="flex items-center gap-2">
           <div className="flex flex-1 items-center gap-2 md:flex-none">
             <Arrow off={prevOff} to={href(prev)} label={week ? "Previous week" : "Previous day"}><ChevronLeft className="size-5" /></Arrow>

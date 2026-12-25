@@ -16,7 +16,7 @@ export function PublicNav({ base, current }: { base: string; current: "roster" |
       <nav aria-label="View-only pages" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface pb-[max(env(safe-area-inset-bottom),12px)] pt-2.5 md:hidden">
         {ITEMS.map(([k, l, path, Icon]) => (
           <Link key={k} href={base + path} aria-current={current === k ? "page" : undefined} className="flex min-h-11 flex-1 flex-col items-center justify-center gap-1">
-            <span className={cn("flex h-[30px] w-14 items-center justify-center rounded-full", current === k && "bg-brand-50")}><Icon className={cn("size-5", current === k ? "text-ink" : "text-ink-3")} /></span>
+            <span className={cn("flex h-[30px] w-14 items-center justify-center rounded-full", current === k && "bg-fill")}><Icon className={cn("size-5", current === k ? "text-ink" : "text-ink-3")} /></span>
             <span className={cn("text-[11px]", current === k ? "font-semibold text-ink" : "font-medium text-ink-3")}>{l}</span>
           </Link>
         ))}

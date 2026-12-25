@@ -38,7 +38,7 @@ export function MobileTabBar({ hidden }: { hidden: string[] }) {
   return (
     <nav ref={bar} aria-label="Modules" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface pb-[max(env(safe-area-inset-bottom),12px)] pt-2.5 md:hidden">
       {box && (
-        <span aria-hidden className={cn("absolute left-0 top-0 rounded-full bg-brand-50", ready && "transition-[transform,width] duration-300 ease-[cubic-bezier(0.3,1.2,0.4,1)] motion-reduce:transition-none")}
+        <span aria-hidden className={cn("absolute left-0 top-0 rounded-full bg-fill", ready && "transition-transform duration-300 ease-[cubic-bezier(0.3,1.2,0.4,1)] motion-reduce:transition-none")}
           style={{ width: box.w, height: box.h, transform: `translate(${box.x}px, ${box.y}px)` }} />
       )}
       {tabs.map((m) => {
@@ -47,7 +47,7 @@ export function MobileTabBar({ hidden }: { hidden: string[] }) {
         return (
           <Link key={m.key} href={m.href} data-key={m.key} aria-current={m.key === current ? "page" : undefined} onClick={() => setTarget(m.key)}
             className="relative z-10 flex min-h-11 flex-1 flex-col items-center justify-center gap-1 active:scale-[0.96]">
-            <span data-cap className={cn("flex h-[30px] w-14 items-center justify-center rounded-full", on && !box && "bg-brand-50")}>
+            <span data-cap className={cn("flex h-[30px] w-14 items-center justify-center rounded-full", on && !box && "bg-fill")}>
               <Icon className={cn("size-5 transition-colors duration-200", on ? "text-ink" : "text-ink-3")} />
             </span>
             <span className={cn("text-[11px] transition-colors duration-200", on ? "font-semibold text-ink" : "font-medium text-ink-3")}>{m.label}</span>

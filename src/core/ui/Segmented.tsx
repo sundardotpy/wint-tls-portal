@@ -12,7 +12,7 @@ type Props = {
   onChange: (value: string) => void;
   /** Read out to screen readers. */
   label: string;
-  /** Squarer corners, for controls that sit inside a card or panel. The default has pill ends. */
+  /** A grey track with a lifted choice, for views and settings. The default is a row of separate pills. */
   square?: boolean;
   /** Stretch to the width of the row, with equal slots. */
   fill?: boolean;
@@ -23,12 +23,13 @@ type Props = {
 type Look = Pick<Props, "square" | "fill" | "size">;
 
 const scroller = "no-scrollbar max-w-full overflow-x-auto";
-const track = ({ square, fill }: Look) => cn("flex w-max gap-0.5 bg-sunken p-1", square ? "rounded-md" : "rounded-full", fill && "w-full");
+// The pills keep a little room inside the scroller, or it would cut off their shadow.
+const track = ({ square, fill }: Look) => cn("flex w-max gap-1", square ? "rounded-lg bg-sunken p-1" : "py-0.5", fill && "w-full");
 const item = ({ square, fill, size }: Look, on: boolean) => cn(
-  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap font-medium text-ink-2 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-  size === "sm" ? "h-7 min-w-7 px-2.5 text-xs pointer-coarse:h-9" : "h-8 px-3.5 text-[13px] pointer-coarse:h-10",
-  square ? "rounded-[7px]" : "rounded-full", fill && "min-w-0 flex-1",
-  on && "bg-surface font-semibold text-ink shadow-sm",
+  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap font-medium transition-colors hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+  size === "sm" ? "h-7 min-w-7 px-2.5 text-xs pointer-coarse:h-9" : "h-[30px] px-3 text-[13px] pointer-coarse:h-10",
+  square ? "rounded-[6px] text-ink-2" : "rounded-full border border-line bg-surface text-ink-3 shadow-card", fill && "min-w-0 flex-1",
+  on && (square ? "bg-surface text-ink shadow-sm dark:bg-white/10" : "bg-fill text-ink shadow-none"),
 );
 
 /** The pick shows at once; the parent's value catches up when its state or route does. */
@@ -45,7 +46,7 @@ export function Segmented({ items, value, onChange, label, className, ...look }:
       {/* An empty value is a click on the choice already made. */}
       <ToggleGroup type="single" aria-label={label} spacing={1} value={shown} onValueChange={(v) => { if (v) { setShown(v); onChange(v); } }} className={track(look)}>
         {items.map((i) => (
-          <ToggleGroupItem key={i.value} value={i.value} className={cn(item(look, i.value === shown), "hover:bg-transparent data-[state=on]:bg-surface data-[state=on]:text-ink")}>{i.icon}{i.label}</ToggleGroupItem>
+          <ToggleGroupItem key={i.value} value={i.value} className={cn(item(look, i.value === shown), look.square ? "hover:bg-transparent data-[state=on]:bg-surface dark:data-[state=on]:bg-white/10" : "hover:bg-surface data-[state=on]:bg-fill", "data-[state=on]:text-ink")}>{i.icon}{i.label}</ToggleGroupItem>
         ))}
       </ToggleGroup>
     </div>

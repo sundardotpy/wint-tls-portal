@@ -20,10 +20,10 @@ export default async function PublicToolsPage({ params }: { params: Promise<{ ke
   const collections = publicCollections(await getToolCollections());
   return (
     <>
-      <header className="flex items-center gap-3 px-5 pb-1 pt-5 md:px-8">
-        <Logo className="h-6 shrink-0" />
+      <header className="sticky top-0 z-20 flex min-h-12 items-center gap-3 border-b border-line bg-canvas px-4 py-1.5 md:px-6">
+        <Logo className="h-5 shrink-0" />
         <div className="mr-auto min-w-0">
-          <h1 className="display text-[44px]">Tools</h1>
+          <h1 className="text-[17px] font-semibold tracking-[-0.01em] md:text-[15px]">Tools</h1>
         </div>
         <PublicNav base={`/view/${key}`} current="tools" />
         <Tag>View only</Tag>

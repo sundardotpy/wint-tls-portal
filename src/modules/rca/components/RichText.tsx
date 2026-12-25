@@ -59,7 +59,7 @@ export function RichText({ text, className = "text-[15px] leading-6 text-ink" }:
         const trimmed = block.trim();
         if (/^#{1,3}\s+/.test(trimmed)) {
           return (
-            <h3 key={i} className="pt-1 text-[13px] font-semibold uppercase tracking-wide text-ink-2">
+            <h3 key={i} className="pt-1 text-[13px] font-semibold text-ink">
               {renderInlineMarkdown(trimmed.replace(/^#{1,3}\s+/, ""))}
             </h3>
           );

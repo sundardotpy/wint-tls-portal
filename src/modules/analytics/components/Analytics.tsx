@@ -5,6 +5,7 @@ import { STATUS_LABEL, type Status } from "@/core/channels";
 import { Avatar } from "@/core/ui/Avatar";
 import { cn } from "cn";
 import { DataTable } from "@/core/ui/DataTable";
+import { Stat } from "@/core/ui/Stat";
 import { Tag, type TagKind } from "@/core/ui/Tag";
 import { Empty } from "@/components/ui/empty";
 import { Card } from "@/components/ui/card";
@@ -62,16 +63,6 @@ const Meter = ({ value, of, text, over }: { value: number; of: number; text: Rea
   </span>
 );
 
-function Tile({ label, value, note, alert }: { label: string; value: React.ReactNode; note: React.ReactNode; alert?: boolean }) {
-  return (
-    <Card className={cn("gap-0 p-4", alert && "border-leave bg-leave-bg")} role={alert ? "alert" : undefined}>
-      <p className="text-[12px] font-semibold text-ink-2">{label}</p>
-      <p className={cn("display mt-2 text-[40px]", alert && "text-leave")}>{value}</p>
-      <p className="mt-1 text-[12px] leading-5 text-ink-2">{note}</p>
-    </Card>
-  );
-}
-
 export function Summary({ queue, loads, others, pull }: { queue: ReturnType<typeof waitingQueue>; pull: ReturnType<typeof pullList> } & Pick<ReturnType<typeof agentLoads>, "loads" | "others">) {
   const count = (s: string) => loads.filter((a) => a.status === s).length;
   const held = loads.reduce((n, a) => n + a.chats, 0);
@@ -79,12 +70,12 @@ export function Summary({ queue, loads, others, pull }: { queue: ReturnType<type
   const elsewhere = others.reduce((n, o) => n + o.chats, 0);
   return (
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      <Tile label="Waiting queue" alert={queue.alert} value={queue.waiting}
+      <Stat label="Waiting queue" alert={queue.alert} value={queue.waiting}
         note={queue.alert ? <b className="font-semibold text-leave">Above {QUEUE_ALERT_OVER}: ask agents to take chats.</b>
           : queue.oldestMinutes === null ? "Nobody is waiting." : `Oldest one wrote in ${wait(queue.oldestMinutes)} ago.`} />
-      <Tile label="Chats with IRs" value={held} note={`Room for ${capacity} across IRs not offline.${elsewhere ? ` ${elsewhere} more with others.` : ""}`} />
-      <Tile label="IRs online" value={count("ONLINE")} note={`${count("UNAVAILABLE")} unavailable · ${count("BREAK")} break · ${count("OFFLINE")} offline`} />
-      <Tile label="Chats to pull" value={pull ? pull.reduce((n, a) => n + a.chats, 0) : "–"}
+      <Stat label="Chats with IRs" value={held} note={`Room for ${capacity} across IRs not offline.${elsewhere ? ` ${elsewhere} more with others.` : ""}`} />
+      <Stat label="IRs online" value={count("ONLINE")} note={`${count("UNAVAILABLE")} unavailable · ${count("BREAK")} break · ${count("OFFLINE")} offline`} />
+      <Stat label="Chats to pull" value={pull ? pull.reduce((n, a) => n + a.chats, 0) : "–"}
         note={pull ? `Held by ${pull.length} off or unmarked today.` : "Today's roster is not filled in."} />
     </div>
   );
@@ -249,7 +240,7 @@ export function ToggleReport({ rows, days, day, today, note, photos }: { rows: T
       ) : (
         <nav aria-label="Saved days" className="flex flex-wrap gap-1.5 text-[12px] font-semibold">
           {[today, ...days.filter((d) => d !== today)].map((d) => (
-            <Button key={d} asChild size="sm" variant={d === day ? "default" : "outline"}><Link href={d === today ? "/analytics" : `/analytics?day=${d}`} scroll={false} aria-current={d === day ? "page" : undefined}>{d === today ? "Today" : d.slice(5)}</Link></Button>
+            <Button key={d} asChild size="sm" variant="outline" className={d === day ? "bg-fill shadow-none hover:bg-fill" : undefined}><Link href={d === today ? "/analytics" : `/analytics?day=${d}`} scroll={false} aria-current={d === day ? "page" : undefined}>{d === today ? "Today" : d.slice(5)}</Link></Button>
           ))}
         </nav>
       )}
@@ -285,13 +276,13 @@ const emailStatusOf = (status: string) => EMAIL_STATUS[status] ?? { kind: "neutr
 export function EmailSummary({ summary }: { summary: ReturnType<typeof emailLoads>["summary"] }) {
   return (
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      <Tile label="Agents w/ inbox" value={summary.agentsWithInbox}
+      <Stat label="Agents w/ inbox" value={summary.agentsWithInbox}
         note={`${summary.totalAssignedInbox} active ${summary.totalAssignedInbox === 1 ? "email" : "emails"} assigned right now.`} />
-      <Tile label="Unassigned open" alert={summary.unassignedOpen > 15} value={summary.unassignedOpen}
+      <Stat label="Unassigned open" alert={summary.unassignedOpen > 15} value={summary.unassignedOpen}
         note={summary.unassignedOpen ? "OPEN emails (last 7 days) waiting in the queue." : "No unassigned OPEN emails."} />
-      <Tile label="Customer responded" value={summary.customerResponded}
+      <Stat label="Customer responded" value={summary.customerResponded}
         note={`${summary.customerRespondedUnassigned} unassigned · active replies waiting.`} />
-      <Tile label="Waiting on agent" value={summary.waitingOnAgent}
+      <Stat label="Waiting on agent" value={summary.waitingOnAgent}
         note={`${summary.openTooLongCount} open over 24 h.`} />
     </div>
   );

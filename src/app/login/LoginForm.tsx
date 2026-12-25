@@ -18,7 +18,7 @@ export function LoginForm({ names }: { names: string[] }) {
       </div>
       <label className="flex flex-col gap-2">
         <span className="text-xs font-semibold text-ink-2">Access key</span>
-        <Input name="key" type="password" required autoComplete="current-password" placeholder="Enter the team key" className="min-h-12" />
+        <Input name="key" type="password" required autoComplete="current-password" placeholder="Enter the team key" />
       </label>
       {state.error && <Alert variant="destructive">{state.error}</Alert>}
       <Button size="lg" className="w-full" disabled={pending}>{pending ? "Checking…" : "Open portal"}</Button>

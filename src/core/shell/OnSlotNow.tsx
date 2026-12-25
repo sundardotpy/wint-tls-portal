@@ -15,9 +15,9 @@ export function OnSlotNow({ slots, now, variant }: { slots: SlotLite[]; now: Clo
 
   if (variant === "pill") {
     return (
-      <span className="flex items-center gap-2 rounded-full border border-brand-100 bg-brand-50 py-2 pl-2.5 pr-3.5 text-xs">
+      <span className="flex items-center min-h-8 gap-2 rounded-full bg-brand-50 px-3 text-xs">
         <span className="size-2 animate-pulse rounded-full bg-brand-500" />
-        <span className="font-medium text-ink-2">On slot now</span>
+        <span className="hidden font-medium text-ink-2 lg:inline">On slot now</span>
         <span className="font-semibold text-brand-700">{on.current.name} · till {fmtMinutes(on.current.end).replace(" AM", "").replace(" PM", "")}</span>
       </span>
     );
@@ -26,12 +26,12 @@ export function OnSlotNow({ slots, now, variant }: { slots: SlotLite[]; now: Clo
     <div className="mx-4 mb-3 flex items-center gap-3 rounded-lg bg-brand-600 px-3.5 py-3 text-on-brand">
       <Avatar name={on.current.name} src={on.current.avatarUrl} size={36} className="bg-surface text-brand-700" />
       <div className="mr-auto">
-        <p className="text-[10px] font-semibold opacity-80">ON SLOT NOW</p>
+        <p className="text-[11px] font-medium opacity-90">On slot now</p>
         <p className="text-[15px] font-semibold">{on.current.name} · till {fmtMinutes(on.current.end)}</p>
       </div>
       {on.next && (
         <div className="text-right">
-          <p className="text-[10px] font-semibold opacity-80">Next</p>
+          <p className="text-[11px] font-medium opacity-90">Next</p>
           <p className="text-[13px] font-semibold">{on.next.name}</p>
         </div>
       )}

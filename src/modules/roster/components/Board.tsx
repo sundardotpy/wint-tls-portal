@@ -73,7 +73,7 @@ export function Board({ rows, violations, onOpen, filtered, beforeOthers }: {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+      <div className="motion-stagger grid grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {ORDER.map((c) => (
           <ChannelCard key={c} channel={c} rows={byChannel(c)}
             flagged={violations.filter((v) => v.channel === c).map((v) => v.rule)} filtered={filtered} onOpen={onOpen} />

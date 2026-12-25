@@ -3,68 +3,77 @@
 @import "./shadcn.css";
 @custom-variant dark (&:is([data-theme="dark"] *));
 
-/* Warm paper palette from the Paper redesign ("CX TL Portal · Samantha redesign"). */
+/* The Wint IR portal's look (wint-ir-portal: app/globals.css, app/dark-theme.css), so the two portals read as one product.
+   Surfaces, darkest to lightest: frame (behind the sidebar) > fill (a selected tab) > sunken > canvas (the page panel) > surface (cards).
+   Green is for primary buttons, links and focus. A selected tab, chip or nav row is grey. */
 :root {
-  --brand-700: #24563f;
-  --brand-600: #2e6b4f;
-  --brand-500: #3f8564;
-  --brand-100: #cfe0d3;
-  --brand-50: #e4ece2;
-  --bg-canvas: #f5f4ec;
-  --bg-surface: #fbfaf5;
-  --bg-sunken: #edebe1;
-  --border: #e4e1d5;
-  --border-strong: #d3cfbf;
-  --text: #1b1a17;
-  --text-2: #625f55;
-  --text-3: #6f6b5d;
-  --on-brand: #fbfaf5;
-  --leave: #b3382f;
-  --leave-bg: #f6e3dd;
-  --half: #5c7a22;
-  --half-bg: #e9efd3;
-  --extra: #946a12;
-  --extra-bg: #f5ebc8;
-  --sabbatical: #a5336e;
-  --sabbatical-bg: #f3e1e9;
-  --maternity: #b0501c;
-  --maternity-bg: #f8e8da;
-  --shift: #3a56a8;
-  --shift-bg: #e5e9f3;
-  --late: #7c5e10;
-  --late-bg: #f3ecd2;
+  --brand-700: #155a38;
+  --brand-600: #1f7a4d;
+  --brand-500: #1f7a4d;
+  --brand-100: #c5e2d0;
+  --brand-50: #e3f1e8;
+  --bg-frame: #eeeeef;
+  --bg-canvas: #f9f9fa;
+  --bg-surface: #ffffff;
+  --bg-sunken: #f1f1f2;
+  --bg-fill: #e2e2e4;
+  --border: #e2e2e4;
+  --border-strong: #cfcfd2;
+  --text: #1b1b1d;
+  --text-2: #4a4b50;
+  --text-3: #626369;
+  --on-brand: #ffffff;
+  --leave: #c0352b;
+  --leave-bg: #fbe7e5;
+  --half: #0f5f5c;
+  --half-bg: #e0f2f1;
+  --extra: #92400e;
+  --extra-bg: #fef3c7;
+  --sabbatical: #3e3f45;
+  --sabbatical-bg: #e2e2e4;
+  --maternity: #7a4d39;
+  --maternity-bg: #f3e8e2;
+  --shift: #1d4ed8;
+  --shift-bg: #dbeafe;
+  --late: #6f5410;
+  --late-bg: #eeebe4;
+  --elev-card: 0 3px 6px -2px rgb(0 0 0 / 0.03), 0 1px 1px rgb(0 0 0 / 0.05);
+  --elev-menu: 0 6px 18px rgb(0 0 0 / 0.05), 0 3px 9px rgb(0 0 0 / 0.05), 0 1px 1px rgb(0 0 0 / 0.04);
+  --elev-dialog: 0 9px 48px rgb(0 0 0 / 0.1), 0 6px 24px rgb(0 0 0 / 0.1), 0 1px 1px rgb(0 0 0 / 0.04);
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --brand-700: #9fd3b6;
-  --brand-600: #5fae87;
-  --brand-500: #6fbe97;
-  --brand-100: #25392e;
-  --brand-50: #1d2b23;
-  --bg-canvas: #141310;
-  --bg-surface: #1c1b17;
-  --bg-sunken: #25231e;
-  --border: #302e27;
-  --border-strong: #433f35;
-  --text: #ece9dd;
-  --text-2: #b0ac9d;
-  --text-3: #8a8677;
-  --on-brand: #10170f;
-  --leave: #f08a80;
-  --leave-bg: #3a1e1a;
-  --half: #b3cf72;
-  --half-bg: #2a3016;
-  --extra: #e8bf5a;
-  --extra-bg: #352a0f;
-  --sabbatical: #ee8bba;
-  --sabbatical-bg: #381725;
-  --maternity: #f0a06a;
-  --maternity-bg: #38220f;
-  --shift: #9db4f0;
-  --shift-bg: #1b2440;
-  --late: #e5c56a;
-  --late-bg: #2f2812;
+  --brand-700: #7be0a8;
+  --brand-600: #4cc287;
+  --brand-500: #4cc287;
+  --brand-100: #1f5a37;
+  --brand-50: #1c3326;
+  --bg-frame: #0d0e0f;
+  --bg-canvas: #161719;
+  --bg-surface: #1d1e20;
+  --bg-sunken: #242528;
+  --bg-fill: #313237;
+  --border: #2c2d31;
+  --border-strong: #3e3f45;
+  --text: #e8e8ea;
+  --text-2: #a6a7ad;
+  --text-3: #8b8c93;
+  --on-brand: #0b1a11;
+  --leave: #f07167;
+  --leave-bg: #3a1d1a;
+  --half: #5eead4;
+  --half-bg: #123331;
+  --extra: #fcd34d;
+  --extra-bg: #3d2f10;
+  --sabbatical: #d6d6da;
+  --sabbatical-bg: #3e3f45;
+  --maternity: #dba88f;
+  --maternity-bg: #38251c;
+  --shift: #93c5fd;
+  --shift-bg: #172554;
+  --late: #e0a84a;
+  --late-bg: #30281a;
   color-scheme: dark;
 }
 
@@ -74,9 +83,11 @@
   --color-brand-500: var(--brand-500);
   --color-brand-100: var(--brand-100);
   --color-brand-50: var(--brand-50);
+  --color-frame: var(--bg-frame);
   --color-canvas: var(--bg-canvas);
   --color-surface: var(--bg-surface);
   --color-sunken: var(--bg-sunken);
+  --color-fill: var(--bg-fill);
   --color-line: var(--border);
   --color-line-strong: var(--border-strong);
   --color-ink: var(--text);
@@ -104,8 +115,8 @@
   --color-card-foreground: var(--text);
   --color-popover: var(--bg-surface);
   --color-popover-foreground: var(--text);
-  --color-primary: var(--text);
-  --color-primary-foreground: var(--bg-surface);
+  --color-primary: var(--brand-600);
+  --color-primary-foreground: var(--on-brand);
   --color-secondary: var(--bg-sunken);
   --color-secondary-foreground: var(--text);
   --color-muted: var(--bg-sunken);
@@ -116,13 +127,15 @@
   --color-border: var(--border);
   --color-input: var(--border);
   --color-ring: var(--brand-600);
-  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-instrument), ui-serif, Georgia, serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
-  --radius-2xl: 24px;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius-md: 8px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 16px;
+  --shadow-card: var(--elev-card);
+  --shadow-menu: var(--elev-menu);
+  --shadow-dialog: var(--elev-dialog);
 }
 
 @layer base {
@@ -140,13 +153,7 @@ body {
   font-feature-settings: "tnum";
 }
 
-/* Page titles: the serif display face, tight and large. */
-.display {
-  font-family: var(--font-serif);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 1;
-}
+h1, h2, h3 { text-wrap: balance; }
 
 /* Hide scrollbars on the sideways chip rows (mobile). */
 .no-scrollbar {
@@ -164,7 +171,25 @@ html body[data-scroll-locked] { margin-right: 0 !important; }
 /* ThemeToggle sets this for one frame, so every colour changes together instead of fading at its own speed. */
 .theme-switching * { transition: none !important; }
 
-/* People who ask for less movement get none. Not zero: Radix waits for an animation to end before it closes a panel. */
+/* Entrances, as in the IR portal: a page fades in, its number tiles and cards rise one after another, bars fill. Only opacity,
+   translate and scale, which the browser can move without laying the page out again. Inside data-still (Analytics) nothing plays:
+   the fresh page takes the place of its own saved copy, and playing them again would look like a flicker. */
+@media (prefers-reduced-motion: no-preference) {
+  .motion-page { animation: enter-fade 0.18s ease-out; }
+  :where(.motion-item, .motion-stagger > *) { animation: enter-rise 0.24s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+  :where(.motion-item, .motion-stagger > *):nth-child(2) { animation-delay: 30ms; }
+  :where(.motion-item, .motion-stagger > *):nth-child(3) { animation-delay: 60ms; }
+  :where(.motion-item, .motion-stagger > *):nth-child(4) { animation-delay: 90ms; }
+  :where(.motion-item, .motion-stagger > *):nth-child(n+5) { animation-delay: 120ms; }
+  .motion-bar { animation: enter-bar 0.4s cubic-bezier(0.16, 1, 0.3, 1); transform-origin: left; }
+  [data-still] :is(.motion-item, .motion-bar, .motion-stagger > *) { animation: none; }
+}
+@keyframes enter-fade { from { opacity: 0; } }
+@keyframes enter-rise { from { opacity: 0; translate: 0 8px; } }
+@keyframes enter-bar { from { scale: 0 1; } }
+
+/* People who ask for less movement get none. Animations are not zero: Radix waits for one to end before it closes a panel.
+   Transitions are: any length above zero would put one on every property of every element. */
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; }
 }

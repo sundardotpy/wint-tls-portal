@@ -53,6 +53,13 @@ on, and the page shows the article's name with the passage behind it. Tags that 
 - **No guessing.** Every event links to its source, and what the sources do not show goes under "Still unclear".
 - Confirming or archiving removes the customer's name, contact details and the saved source text. An archived chat does not open. Changing a confirmed record un-confirms it.
 
+## Public share links
+
+Share makes `/share/rca/<token>`, readable without signing in. It serves a snapshot built by `share.ts` when the TL presses
+Create or Update, never the live chat: no links, contacts, source reads, pasted results, SQL or KB passages, and known customer
+names are replaced. A name the sources never labelled can survive, so the TL is told to read it first. Stop sharing or archiving
+turns the link off.
+
 ## Fixed vocabulary
 
 `framework.ts` holds the five handoffs, eight causes, journeys and patterns P1 to P5 (from the 10-case report of 16 Nov to

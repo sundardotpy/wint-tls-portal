@@ -15,6 +15,7 @@ import { Composer } from "./Composer";
 import { History } from "./History";
 import { Progress } from "./Progress";
 import { Linked, RichText } from "./RichText";
+import { Share } from "./Share";
 import { SummaryCard } from "./SummaryCard";
 import { closeSteps, startPhase, type Line, type Step, type SummaryLine } from "./types";
 
@@ -213,6 +214,7 @@ export function Rca({ sessionId: saved, lines: savedLines, confirmed: savedConfi
     <>
       <PageHead title="RCA">
         <History current={sessionId.current} busy={busy} onArchived={(id) => { if (id === sessionId.current) startNew(); else if (!started) router.refresh(); }} />
+        {started && sessionId.current !== null && <Share key={sessionId.current} sessionId={sessionId.current} busy={busy} />}
         {started && <Button variant="outline" size="sm" onClick={startNew}><Plus />New RCA</Button>}
       </PageHead>
       <div className="mx-auto flex w-full max-w-[808px] flex-col px-4 md:min-h-[calc(100dvh-4rem)] md:px-6">

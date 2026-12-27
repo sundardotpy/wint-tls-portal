@@ -117,7 +117,10 @@ export function SqlBuilder({ templates, problems, loadError }: { templates: SqlT
               <label key={p.key} className="flex flex-col gap-1.5">
                 <span className="text-[13px] font-medium text-ink-2">{p.label}</span>
                 <Input value={raw} inputMode={p.kind === "text" ? "text" : "numeric"} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
-                  onChange={(e) => setValues((s) => ({ ...s, [t.key]: { ...(s[t.key] ?? {}), [p.key]: e.target.value } }))}
+                  onChange={(e) => {
+                    setValues((s) => ({ ...s, [t.key]: { ...(s[t.key] ?? {}), [p.key]: e.target.value } }));
+                    setChecked((s) => ({ ...s, [t.key]: false })); // new details, so the check has to be run again
+                  }}
                   placeholder={p.example ? `e.g. ${p.example}` : undefined}
                   aria-invalid={r != null && !r.ok} />
                 {r && !r.ok && <span role="alert" className="text-xs font-medium text-leave">{r.error}</span>}

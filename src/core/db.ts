@@ -7,7 +7,8 @@ const globalForDb = globalThis as unknown as { pool?: Pool };
 export const pool =
   globalForDb.pool ??
   new Pool({
-    connectionString: process.env.DATABASE_URL,
+    // pg already treats these modes as verify-full; saying so stops its warning on every start.
+    connectionString: process.env.DATABASE_URL?.replace(/sslmode=(prefer|require|verify-ca)\b/, "sslmode=verify-full"),
     max: 5,
     // A new connection to Neon costs about 250 ms and pg drops an idle one after 10 s, so every click after a short pause was slow.
     idleTimeoutMillis: 60_000,

@@ -37,6 +37,6 @@ The answer is `200` with counts when the job is done, `202` when it is still run
 - The app connects as the Neon owner role. Before opening it up, create a role limited to the tables the app uses.
 
 ## Rollout
-1. Set env vars, deploy a Preview, log in, check Roster (board, table, week), TL Slots (publish on a spare date), Tools.
+1. Set env vars, deploy a Preview, log in, check Roster (board, table, week), TL Slots (publish on a spare date).
 2. Promote to Production.
 3. Later schema changes: add a numbered file in `db/migrations`, test it locally, then apply to Neon (dbmate against the Neon URL, or the Neon connector).

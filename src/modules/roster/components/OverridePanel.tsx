@@ -131,7 +131,7 @@ export function OverridePanel({ row, onClose }: { row: RosterRow | null; onClose
                     placeholder="Why the change, for the other TLs" />
                 </label>
 
-                <p className="text-[11px] text-ink-3">Changes last until the 9:40 AM sync rewrites this day from the sheet.</p>
+                <p className="text-[11px] text-ink-3">Your change is kept. The sheet sync does not overwrite rows edited here.</p>
               </div>
 
               {error && <Alert variant="destructive" className="mx-5 mb-2 w-auto md:mx-6">{error}</Alert>}

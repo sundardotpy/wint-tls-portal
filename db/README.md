@@ -16,6 +16,7 @@ Migrations are plain SQL with dbmate markers (`-- migrate:up` / `-- migrate:down
 | analytics | `analytics_toggle_days` (one row per agent per day) |
 | robylon | `robylon_connections` (the Robylon sign-in used by Analytics and RCA), `robylon_tickets` (RCA's fallback when Robylon is down) |
 | rca | `rca_sessions`, `rca_messages`, `rca_cases`, `rca_evidence` |
+| issues | `issues` |
 | wint-actions | `wint_action_log` |
 | admin | `admin_settings` (encrypted settings) |
 

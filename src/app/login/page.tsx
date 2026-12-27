@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { pool } from "@/core/db";
 import { getSession } from "@/core/auth";
+import { HANDLERS } from "@/modules/issues/types";
 import { LoginForm } from "./LoginForm";
 import { WintLogo } from "./WintLogo";
 
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
   if (await getSession()) redirect("/roster");
-  const r = await pool.query(`select name from people where team in ('tl','leadership','manager') and is_active order by name`);
+  const r = await pool.query(`select name from people where (team in ('tl','leadership','manager') and is_active) or name = any($1) order by name`, [HANDLERS]);
   const names = (r.rows as { name: string }[]).map((x) => x.name);
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-6 overflow-x-clip bg-frame p-5">

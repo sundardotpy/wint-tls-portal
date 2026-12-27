@@ -1,6 +1,6 @@
 # Wint TL Portal
 
-Internal portal for Wint Wealth's CX team leads. One place for the daily roster, the TL query slots, work distribution and the team's everyday tools.
+Internal portal for Wint Wealth's CX team leads. One place for the daily roster, the TL query slots, and work distribution.
 
 **Run it:** `npm install && npm run dev` with `DATABASE_URL` pointing at the Neon `dev` branch (see below), open http://localhost:3000, pick your name.
 
@@ -11,7 +11,6 @@ Internal portal for Wint Wealth's CX team leads. One place for the daily roster,
 | Roster | `/roster` | The day's roster as board, table or week. TLs override a person's day; rules stop bad saves. |
 | TL Slots | `/slots` | Splits 10 AM to 7 PM (9 PM when a 12-to-9 TL is on duty) across the TLs on duty, arranged by drag and drop, then published. Browser alert before a slot starts. |
 | SQL Repo | `/sql` | Numbered SQL templates for support and ops. Fills in the user's details and builds the query; it never runs against the Wint database. Changes are listed as "Queries to run with Shashank". |
-| Tools | `/tools` | Links to the sheets, dashboards and portals the team uses. |
 | Current CX | `/people` | The people on the CX floor: add, edit, turn off. |
 | Workload | `/work-distribution` | Pick a task and a time frame: who is trained on it and who is not getting their share. |
 | Analytics | `/analytics` | Live Robylon view: chats per agent, waiting queue, overdue chats, morning pull list, toggle time and the email workload. |
@@ -66,7 +65,7 @@ tasks/                todo.md: what is still open
 src/app/              routes: (portal) pages, (public) read-only roster, login, api (wint, analytics, rca, robylon)
 src/core/             db, auth, dates (IST), channels, AI keys, app shell (nav, settings, notifiers), UI pieces
 src/modules/          one folder per module; registry.ts drives the nav
-  roster/ slots/ sql/ tools/ people/ work-distribution/ analytics/ rca/ wint-actions/ admin/ composio/ robylon/
+  roster/ slots/ sql/ people/ work-distribution/ analytics/ rca/ wint-actions/ admin/ composio/ robylon/
 ```
 
 Every source file starts with a comment saying what it is. Read that first.

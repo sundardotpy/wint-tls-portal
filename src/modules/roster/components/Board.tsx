@@ -12,7 +12,7 @@ import { Card } from "@/components/ui/card";
 import { PersonCard } from "./PersonCard";
 import type { RosterRow } from "../types";
 
-const ORDER: Channel[] = ["email", "chat", "calls", "orm", "sip", "repayment", "mld"];
+const ORDER: Channel[] = ["chat", "email", "calls", "orm"]; // the daily tasks; other channels are not shown as columns
 
 /** A person chip in the availability lists: a button when the roster is editable, plain text when it is read-only. */
 function Pill({ row, onOpen, children }: { row: RosterRow; onOpen?: (r: RosterRow) => void; children: React.ReactNode }) {
@@ -67,13 +67,13 @@ export function Board({ rows, violations, onOpen, filtered, beforeOthers }: {
   beforeOthers?: React.ReactNode;
 }) {
   const byChannel = (c: Channel) => rows.filter((r) => isWorking(r.status) && r.channels.includes(c));
-  const unassigned = rows.filter((r) => (r.team === "ir" || r.team === "tl") && isWorking(r.status) && r.channels.length === 0);
+  const unassigned = rows.filter((r) => (r.team === "ir" || r.team === "tl") && isWorking(r.status) && !r.channels.some((c) => ORDER.includes(c)));
   const others = rows.filter((r) => r.team !== "ir" && r.team !== "tl");
   const off = rows.filter((r) => (r.team === "ir" || r.team === "tl") && !isWorking(r.status));
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="motion-stagger grid grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+      <div className="motion-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {ORDER.map((c) => (
           <ChannelCard key={c} channel={c} rows={byChannel(c)}
             flagged={violations.filter((v) => v.channel === c).map((v) => v.rule)} filtered={filtered} onOpen={onOpen} />
@@ -81,7 +81,7 @@ export function Board({ rows, violations, onOpen, filtered, beforeOthers }: {
         {unassigned.length > 0 && (
           <Card asChild className="gap-2 border-dashed border-line-strong p-3"><section>
             <header className="flex items-center gap-2 px-1 pb-1">
-              <h2 className="text-sm font-semibold">No channel yet</h2>
+              <h2 className="text-sm font-semibold">No daily task yet</h2>
               <Badge variant="secondary">{unassigned.length}</Badge>
             </header>
             {unassigned.map((r) => <PersonCard key={r.entryId} row={r} onOpen={onOpen} />)}

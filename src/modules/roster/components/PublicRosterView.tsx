@@ -11,7 +11,6 @@ import { Tag } from "@/core/ui/Tag";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyTitle } from "@/components/ui/empty";
 import { NavSegmented, Segmented } from "@/core/ui/Segmented";
-import { PublicNav } from "./PublicNav";
 import { Board } from "./Board";
 import { RosterStats } from "./RosterStats";
 import { Table } from "./Table";
@@ -73,7 +72,6 @@ export function PublicRosterView({ base, date, today, view, rows, weekRows, mond
           <h1 className="text-[17px] font-semibold tracking-[-0.01em] md:text-[15px]">Roster</h1>
           <p className="truncate text-xs text-ink-3">Who is working, on what</p>
         </div>
-        <PublicNav base={base} current="roster" />
         <Tag>View only</Tag>
         <ThemeToggle />
       </header>

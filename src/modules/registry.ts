@@ -1,6 +1,6 @@
 // Every module registers here. The sidebar and mobile tab bar are drawn from this list,
 // so adding a phase = add a folder under src/modules, a route under src/app/(portal), and a line here.
-export type ModuleIcon = "roster" | "clock" | "database" | "code" | "link" | "chat" | "team" | "chart" | "pulse";
+export type ModuleIcon = "roster" | "clock" | "database" | "code" | "link" | "chat" | "team" | "chart" | "pulse" | "issue";
 
 /** The section a module sits in, the way the left nav groups it (Slack channels, Notion pages). */
 export type ModuleGroup = "operations" | "insights" | "tooling";
@@ -30,6 +30,7 @@ export const MODULE_GROUPS: { key: ModuleGroup; title: string }[] = [
 export const MODULES: PortalModule[] = [
   { key: "roster", label: "Roster", href: "/roster", icon: "roster", enabled: true, group: "operations", pinned: true },
   { key: "slots", label: "TL Slots", href: "/slots", icon: "clock", enabled: true, group: "operations", pinned: true },
+  { key: "issues", label: "Issues", href: "/issues", icon: "issue", enabled: true, group: "operations", badge: "New" },
   { key: "current-cx", label: "Current CX", href: "/people", icon: "team", enabled: true, group: "operations" },
   { key: "one-on-ones", label: "Team 1:1s", href: "/one-on-ones", icon: "chat", enabled: false, group: "operations" },
   { key: "work-distribution", label: "Workload", href: "/work-distribution", icon: "chart", enabled: true, group: "insights" },

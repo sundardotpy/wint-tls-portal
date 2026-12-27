@@ -87,7 +87,7 @@ export function ConnectionsPanel({ o, origin, robylonError }: { o: AdminOverview
           </p>
         </TitledCard>
         <TitledCard title="Slack and the scheduler" hint="Where the queue alert is posted. When it is sent is under Controls > Queue alert.">
-          <Fields o={o} keys={["SLACK_ALERT_CHANNEL_ID", "SLACK_BOT_TOKEN", "CRON_SECRET"]} />
+          <Fields o={o} keys={["SLACK_ALERT_CHANNEL_ID", "SLACK_BOT_TOKEN", "SLACK_SIGNING_SECRET", "ISSUES_CHANNEL_ID", "ISSUES_HANDLER_IDS", "SLACK_FORWARD_URL", "CRON_SECRET"]} />
           <Runs actions={[{ label: "Send a test message", run: testSlackAlert, confirm: "Post a test message in the alert channel?" }]} />
         </TitledCard>
         <TitledCard title="Scheduled jobs" hint="Addresses for cron-job.org. Make one GET job for each, in the Asia/Kolkata time zone, and add the header under Advanced.">

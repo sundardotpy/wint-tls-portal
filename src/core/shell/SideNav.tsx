@@ -22,6 +22,7 @@ import { UserMenu } from "./UserMenu";
 import { ThemeToggle } from "./ThemeToggle";
 import { NotifyButton } from "./SlotNotifier";
 import { openSettings } from "./settings-events";
+import { NewYearLogo } from "@/modules/new-year/NewYearLogo";
 import { LogoJump, type LogoFlight } from "./LogoJump";
 
 const FOLD_BY = 240 - 56; // the open nav and the rail; the portal layout has the same two widths
@@ -34,7 +35,7 @@ function slidePanel(from: number, to: number) {
 }
 
 /** The left nav for a laptop. Mobile uses MobileTabBar. */
-export function SideNav({ user, avatarUrl, hidden, savedState }: { user: string; avatarUrl?: string | null; hidden: string[]; savedState?: string }) {
+export function SideNav({ user, avatarUrl, hidden, savedState, newYear }: { user: string; avatarUrl?: string | null; hidden: string[]; savedState?: string; newYear?: boolean }) {
   const path = usePathname();
   const router = useRouter();
   // The row lights up on the click, not when the page arrives.
@@ -117,7 +118,7 @@ export function SideNav({ user, avatarUrl, hidden, savedState }: { user: string;
     <nav aria-label="Modules" data-collapsed={narrow || undefined}
       className={cn("peer fixed inset-y-0 left-0 hidden flex-col bg-frame md:flex", collapsed ? "w-14" : "w-[240px]")}>
       <div className={cn("flex h-[52px] shrink-0 items-center gap-1 px-2", collapsed && "justify-center")}>
-        {!collapsed && <WorkspaceMenu logoRef={logoRef} logoHidden={flying} />}
+        {!collapsed && <WorkspaceMenu logoRef={logoRef} logoHidden={flying} newYear={newYear} />}
         {/* On the rail this is the logo, which turns into the open button on hover or keyboard focus. */}
         <Hint side="right" text={<>{collapsed ? "Open sidebar" : "Close sidebar"} <span className="ml-1 opacity-70">⇧⌘S</span></>}>
           <Button type="button" variant="quiet" size="icon-sm" className="group/fold shrink-0" aria-label={collapsed ? "Open sidebar" : "Close sidebar"} aria-expanded={!collapsed} onClick={() => fold(!collapsed)}>
@@ -235,9 +236,9 @@ function LogoTile({ ref, hidden, className }: { ref: RefObject<HTMLSpanElement |
 }
 
 /** The workspace row at the top: the mark, the name and the workspace menu. */
-function WorkspaceMenu({ logoRef, logoHidden }: { logoRef: RefObject<HTMLSpanElement | null>; logoHidden: boolean }) {
+function WorkspaceMenu({ logoRef, logoHidden, newYear }: { logoRef: RefObject<HTMLSpanElement | null>; logoHidden: boolean; newYear?: boolean }) {
   return (
-    <div className="min-w-0 flex-1">
+    <div className="relative min-w-0 flex-1">
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger className="group flex w-full items-center gap-2.5 rounded-md p-1.5 text-left transition-colors hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-ring">
           <LogoTile ref={logoRef} hidden={logoHidden} />
@@ -250,6 +251,7 @@ function WorkspaceMenu({ logoRef, logoHidden }: { logoRef: RefObject<HTMLSpanEle
           <DropdownMenuItem onSelect={() => openSettings("prefs")}>Notifications</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {newYear && <NewYearLogo className="left-1.5 top-1.5 size-6" />}
     </div>
   );
 }

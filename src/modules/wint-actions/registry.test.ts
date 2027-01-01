@@ -1,6 +1,6 @@
 // Checks every action builds the request in Wint's collection, and that bad input never gets as far as a request.
 import { describe, expect, it } from "vitest";
-import { ACTIONS, actionByKey, buildRequest, parseGroup, targetOf, validateAuth, validateFields } from "./registry";
+import { ACTIONS, actionByKey, buildRequest, parseGroup, targetOf, validateAuth, validateFields, labelInText } from "./registry";
 
 const auth = { agentId: "333", token: "tok_ABC-123" };
 function make(key: string, input: Record<string, unknown>, secret?: string) {
@@ -110,5 +110,11 @@ describe("groups", () => {
     expect(parseGroup(undefined)).toBe("reports");
     expect(new Set(ACTIONS.map((a) => a.group))).toEqual(new Set(["reports", "kyc", "sip", "account"]));
     expect(ACTIONS).toHaveLength(13);
+  });
+});
+
+describe("labelInText", () => {
+  it("lowers a plain word but keeps abbreviations", () => {
+    expect(["KYC documents", "OTP reset", "SIP cancel", "Nominee reset"].map(labelInText)).toEqual(["KYC documents", "OTP reset", "SIP cancel", "nominee reset"]);
   });
 });

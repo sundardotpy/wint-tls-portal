@@ -97,7 +97,7 @@ export function parseCell(text: string | null | undefined, fill: Fill, team: Tea
 export type PersonRef = { id: number; name: string; team: Team; aliases: string[] };
 
 /** Names on sheet rows that are not part of the CX roster (left, or not CX); skipped without a warning. */
-export const IGNORED = ["anusha", "dhruv", "druv", "dipthi"];
+export const IGNORED = ["anusha", "dipthi"];
 
 /**
  * Finds the person a cell belongs to: the longest known spelling (name or alias) the cell starts with,

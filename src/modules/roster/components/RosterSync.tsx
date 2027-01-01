@@ -43,6 +43,7 @@ export function RosterSync({ start: initial }: { start: string }) {
               </li>
             ))}
           </ul>
+          {ok.newPeople.length > 0 && <p><span className="font-semibold">New names that will be added to Current CX:</span> {ok.newPeople.join(", ")}.</p>}
           {ok.teams.length > 0 && <p><span className="font-semibold">TL changes from the New Team table:</span> {ok.teams.join(", ")}</p>}
           {ok.notes.length > 0 && (
             <div>

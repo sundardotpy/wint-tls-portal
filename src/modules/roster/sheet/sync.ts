@@ -12,6 +12,7 @@ import { parseSheet, sheetNotes, type SheetCell } from "./grid";
 import type { ParsedCell } from "./parse";
 import { buildDay, combos, fingerprint, type Entry } from "./plan";
 import { tlChanges, type TeamPerson, type TlChange } from "./teams";
+import { findNewPeople, newPersonLabel, type NewPerson } from "./new-people";
 
 // Admin > Controls sets the sheet, its range (the newest months sit on the left) and the fewest matches that count as a real
 // roster rather than a broken read.
@@ -47,20 +48,30 @@ export async function readWeek(date: string) {
   const days = sheet.days.filter((d) => d.date >= monday && d.date <= addDays(monday, 6));
   if (!days.length) throw new Error(`The sheet has no week with ${date}.`);
   // An old week's table is how teams were then, so it never changes who reports to whom now.
-  return { days, pods: monday >= mondayOf(todayIST()) ? sheet.pods : [], notes: sheetNotes(cells) };
+  const canAddPeople = monday >= mondayOf(todayIST());
+  return { days, pods: canAddPeople ? sheet.pods : [], notes: sheetNotes(cells), canAddPeople };
 }
 
 // The same cell means the same thing, so an answer is kept: the write uses exactly what the preview showed.
 // ponytail: per server instance. If a restart changes an answer, the hash check asks for a new preview.
 const answers = new Map<string, Omit<ParsedCell, "note">>();
 
-/** Plans the week holding `date`, or with `oneDay` only that day, so the AI has fewer cells to read. */
-async function plan(date: string, oneDay = false) {
-  const [week, p] = await Promise.all([readWeek(date), pool.query('select id::int as id, name, team::text as team, aliases, tl_id::int as "tlId" from people where is_active')]);
-  const { pods, notes } = week;
+/**
+ * Plans the week holding `date`, or with `oneDay` only that day, so the AI has fewer cells to read. `addPeople` treats names nobody
+ * has as new people: only for the week a TL previews, since a typo or a wrong sheet looks just like a new joiner.
+ */
+async function plan(date: string, { oneDay = false, addPeople = false } = {}) {
+  const [week, p] = await Promise.all([readWeek(date), pool.query('select id::int as id, name, team::text as team, aliases, tl_id::int as "tlId", is_active from people')]);
+  const { pods, notes, canAddPeople } = week;
   const days = oneDay ? week.days.filter((d) => d.date === date) : week.days;
   if (!days.length) throw new Error(`The sheet has no column for ${date}.`);
-  const people = p.rows as TeamPerson[];
+  const rows = p.rows as (TeamPerson & { is_active: boolean })[];
+  const active = rows.filter((x) => x.is_active).map(({ is_active: _, ...x }) => x);
+  const newPeople = addPeople && canAddPeople ? findNewPeople(pods, days, active, rows) : [];
+  const people: TeamPerson[] = [
+    ...active,
+    ...newPeople.map((x) => ({ id: x.id, name: x.name, team: x.team, aliases: x.aliases, tlId: x.tlId })),
+  ];
   const all = combos(days, people);
   const asked = [...all].filter(([k]) => !answers.has(k));
   let aiNote: string | null = null;
@@ -77,10 +88,17 @@ async function plan(date: string, oneDay = false) {
     }
   }
   const built = days.map((d) => buildDay(d, people, answers));
-  const teams = tlChanges(pods, people);
-  const hash = createHash("sha256").update(JSON.stringify([teams, built.map((d) => [d.date, d.entries.map((e) => [e.person.id, fingerprint(e.parsed)])])])).digest("hex").slice(0, 16);
-  return { built, hash, aiNote, kinds: all.size, teams, notes };
+  const teams = tlChanges(pods, people).filter((c) => c.id > 0);
+  const hash = createHash("sha256").update(JSON.stringify([
+    teams,
+    built.map((d) => [d.date, d.entries.map((e) => [e.person.id, fingerprint(e.parsed)])]),
+    newPeople.map((x) => [x.id, x.name, x.team, x.tlId, x.aliases]),
+  ])).digest("hex").slice(0, 16);
+  return { built, hash, aiNote, kinds: all.size, teams, notes, newPeople };
 }
+
+/** People the portal already had. Names about to be added do not count, or a wrong sheet would pass as a full roster. */
+const matched = (day: { entries: Entry[] }) => day.entries.filter((e) => e.person.id > 0).length;
 
 async function diff(date: string, entries: Entry[]) {
   const r = await pool.query(`
@@ -98,38 +116,47 @@ async function diff(date: string, entries: Entry[]) {
 }
 
 export async function previewWeek(date: string) {
-  const { built, hash, aiNote, kinds, teams, notes } = await plan(date);
+  const { built, hash, aiNote, kinds, teams, notes, newPeople } = await plan(date, { addPeople: true });
   const min = await minPeople();
   const days = await Promise.all(built.map(async (d) => {
     const x = await diff(d.date, d.entries);
-    return { date: d.date, people: d.entries.length, changed: x.changed.length, kept: x.kept.length, skipped: d.entries.length < min };
+    const skipped = matched(d) < min;
+    return { date: d.date, people: skipped ? matched(d) : d.entries.length, changed: x.changed.length, kept: x.kept.length, skipped };
   }));
   const unknown = [...new Set(built.flatMap((d) => d.unknown))];
   const differences = [...new Map(built.flatMap((d) => d.differences).map((x) => [JSON.stringify(x), x])).values()];
-  return { days, unknown, differences, aiNote, kinds, hash, teams: teams.map((x) => `${x.name} → ${x.tl}`), notes };
+  return {
+    days, unknown, differences, aiNote, kinds, hash, teams: teams.map((x) => `${x.name} → ${x.tl}`), notes,
+    newPeople: days.some((d) => !d.skipped) ? newPeople.map(newPersonLabel) : [], // nobody is added when no day is written
+  };
 }
 
 export async function applyWeek(date: string, hash: string) {
-  const p = await plan(date);
+  const p = await plan(date, { addPeople: true });
   if (p.hash !== hash) return { ok: false as const, message: "The sheet or the reading changed since the preview. Preview again." };
   const min = await minPeople();
+  const valid = p.built.filter((day) => matched(day) >= min);
+  const added = valid.length ? await addNewPeople(p.newPeople) : { ids: new Map<number, number>(), added: [] as NewPerson[] };
   let written = 0;
-  for (const day of p.built) {
-    if (day.entries.length >= min) written += (await saveDay(day)).written;
-  }
-  await writeTls(p.teams);
-  return { ok: true as const, message: `Wrote ${written} roster rows${p.teams.length ? ` and moved ${p.teams.length} people to a new TL` : ""}.` };
+  for (const day of valid) written += (await saveDay({ ...day, entries: remapEntries(day.entries, added.ids) })).written;
+  const teams = remapTeams(p.teams, added.ids);
+  await writeTls(teams);
+  const message = [
+    `Wrote ${written} roster rows${teams.length ? ` and moved ${teams.length} people to a new TL` : ""}.`,
+    added.added.length ? `Added to Current CX: ${added.added.map(newPersonLabel).join(", ")}.` : "",
+  ].filter(Boolean).join(" ");
+  return { ok: true as const, message };
 }
 
 /** One click, no preview: writes `date` from the sheet. Who reports to whom is left for a previewed week. */
 export async function applyDay(date: string) {
-  const { built, aiNote, teams } = await plan(date, true);
+  const { built, aiNote, teams } = await plan(date, { oneDay: true });
   const [day] = built;
   if (day.entries.length < await minPeople()) return { ok: false as const, message: `Only ${day.entries.length} people on the sheet matched for today, so nothing was written.` };
   const { written, changed, kept } = await saveDay(day);
   const message = [
     `Today is synced: ${written} rows, ${changed} changed${kept ? `, ${kept} portal edits kept` : ""}.`,
-    day.unknown.length ? `Not matched to anyone: ${day.unknown.join(", ")}.` : "",
+    day.unknown.length ? `Not matched to anyone: ${day.unknown.join(", ")}. Preview the week to add new people.` : "",
     teams.length ? `TL changes are waiting on the sheet; preview the week to apply them.` : "",
     aiNote ?? "",
   ].filter(Boolean).join(" ");
@@ -145,6 +172,69 @@ export async function applyRest(date: string) {
   for (const d of days) saved.push(await saveDay(d));
   const sum = (k: "written" | "changed" | "kept") => saved.reduce((n, d) => n + d[k], 0);
   return { from: days[0].date, to: days[days.length - 1].date, written: sum("written"), changed: sum("changed"), portalEditsKept: sum("kept"), ...(aiNote && { note: aiNote }) };
+}
+
+/** Adds the new names to Current CX, TLs first so associates can point at them, and maps temporary ids to real ones. */
+async function addNewPeople(people: NewPerson[]) {
+  const ids = new Map<number, number>();
+  const added: NewPerson[] = [];
+  if (!people.length) return { ids, added };
+  const ordered = [...people].sort((a, b) => (a.team === b.team ? a.id - b.id : a.team === "tl" ? -1 : 1));
+  const joinedOn = todayIST();
+  const db = await pool.connect();
+  try {
+    await db.query("begin");
+    for (const p of ordered) {
+      let tlId = p.tlId;
+      if (tlId !== null && tlId < 0) tlId = ids.get(tlId) ?? null;
+      if (tlId !== null) {
+        const tl = await db.query("select 1 from people where id = $1 and team = 'tl' and is_active", [tlId]);
+        if (!tl.rowCount) tlId = null;
+      }
+      const ins = await db.query(
+        `insert into people (name, team, level, tl_id, joined_on, aliases, is_calling_team, week_off_type)
+         values ($1, $2::team_kind, null, $3, $4::date, $5::text[], false, 'rotating')
+         on conflict (name) do nothing
+         returning id`,
+        [p.name, p.team, tlId, joinedOn, p.aliases],
+      );
+      if (ins.rowCount) {
+        const id = Number(ins.rows[0].id);
+        ids.set(p.id, id);
+        added.push(p);
+        if (p.team === "ir") await db.query("insert into people_task_training (person_id, channel) values ($1, 'chat'), ($1, 'calls')", [id]);
+        await db.query("insert into people_log (person_id, action, detail, changed_by) values ($1, 'added', $2, 'roster sheet')", [id, p.team]);
+      } else {
+        // Added by someone else since the preview. Only reuse them if they are active; an inactive person is not brought back.
+        const ex = await db.query("select id::int as id, is_active from people where name = $1", [p.name]);
+        if (ex.rows[0]?.is_active) ids.set(p.id, ex.rows[0].id);
+      }
+    }
+    await db.query("commit");
+  } catch (err) {
+    await db.query("rollback").catch(() => {});
+    throw err;
+  } finally {
+    db.release();
+  }
+  return { ids, added };
+}
+
+/** Replaces temporary negative ids with the ids assigned when the new people were added, dropping any that were not added. */
+function remapEntries(entries: Entry[], ids: Map<number, number>): Entry[] {
+  return entries.flatMap((e) => {
+    if (e.person.id >= 0) return [e];
+    const id = ids.get(e.person.id);
+    return id === undefined ? [] : [{ ...e, person: { ...e.person, id } }];
+  });
+}
+
+function remapTeams(teams: TlChange[], ids: Map<number, number>): TlChange[] {
+  return teams.flatMap((c) => {
+    if (c.id < 0) return [];
+    const tlId = c.tlId < 0 ? ids.get(c.tlId) : c.tlId;
+    return tlId === undefined ? [] : [{ ...c, tlId }];
+  });
 }
 
 async function saveDay(day: ReturnType<typeof buildDay>) {

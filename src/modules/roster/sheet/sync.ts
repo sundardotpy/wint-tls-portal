@@ -56,15 +56,18 @@ export async function readWeek(date: string) {
 // ponytail: per server instance. If a restart changes an answer, the hash check asks for a new preview.
 const answers = new Map<string, Omit<ParsedCell, "note">>();
 
-/** Plans the week holding `date`, or with `oneDay` only that day, so the AI has fewer cells to read. */
-async function plan(date: string, oneDay = false) {
+/**
+ * Plans the week holding `date`, or with `oneDay` only that day, so the AI has fewer cells to read. `addPeople` treats names nobody
+ * has as new people: only for the week a TL previews, since a typo or a wrong sheet looks just like a new joiner.
+ */
+async function plan(date: string, { oneDay = false, addPeople = false } = {}) {
   const [week, p] = await Promise.all([readWeek(date), pool.query('select id::int as id, name, team::text as team, aliases, tl_id::int as "tlId", is_active from people')]);
   const { pods, notes, canAddPeople } = week;
   const days = oneDay ? week.days.filter((d) => d.date === date) : week.days;
   if (!days.length) throw new Error(`The sheet has no column for ${date}.`);
   const rows = p.rows as (TeamPerson & { is_active: boolean })[];
   const active = rows.filter((x) => x.is_active).map(({ is_active: _, ...x }) => x);
-  const newPeople = canAddPeople ? findNewPeople(pods, days, active, rows) : [];
+  const newPeople = addPeople && canAddPeople ? findNewPeople(pods, days, active, rows) : [];
   const people: TeamPerson[] = [
     ...active,
     ...newPeople.map((x) => ({ id: x.id, name: x.name, team: x.team, aliases: x.aliases, tlId: x.tlId })),
@@ -94,6 +97,9 @@ async function plan(date: string, oneDay = false) {
   return { built, hash, aiNote, kinds: all.size, teams, notes, newPeople };
 }
 
+/** People the portal already had. Names about to be added do not count, or a wrong sheet would pass as a full roster. */
+const matched = (day: { entries: Entry[] }) => day.entries.filter((e) => e.person.id > 0).length;
+
 async function diff(date: string, entries: Entry[]) {
   const r = await pool.query(`
     select p.id::int as id, p.name, e.source::text as source, e.status::text as status, e.shift::text as shift, e.availability::text as availability, e.is_late as late,
@@ -110,25 +116,26 @@ async function diff(date: string, entries: Entry[]) {
 }
 
 export async function previewWeek(date: string) {
-  const { built, hash, aiNote, kinds, teams, notes, newPeople } = await plan(date);
+  const { built, hash, aiNote, kinds, teams, notes, newPeople } = await plan(date, { addPeople: true });
   const min = await minPeople();
   const days = await Promise.all(built.map(async (d) => {
     const x = await diff(d.date, d.entries);
-    return { date: d.date, people: d.entries.length, changed: x.changed.length, kept: x.kept.length, skipped: d.entries.length < min };
+    const skipped = matched(d) < min;
+    return { date: d.date, people: skipped ? matched(d) : d.entries.length, changed: x.changed.length, kept: x.kept.length, skipped };
   }));
   const unknown = [...new Set(built.flatMap((d) => d.unknown))];
   const differences = [...new Map(built.flatMap((d) => d.differences).map((x) => [JSON.stringify(x), x])).values()];
   return {
     days, unknown, differences, aiNote, kinds, hash, teams: teams.map((x) => `${x.name} → ${x.tl}`), notes,
-    newPeople: newPeople.map(newPersonLabel),
+    newPeople: days.some((d) => !d.skipped) ? newPeople.map(newPersonLabel) : [], // nobody is added when no day is written
   };
 }
 
 export async function applyWeek(date: string, hash: string) {
-  const p = await plan(date);
+  const p = await plan(date, { addPeople: true });
   if (p.hash !== hash) return { ok: false as const, message: "The sheet or the reading changed since the preview. Preview again." };
   const min = await minPeople();
-  const valid = p.built.filter((day) => day.entries.length >= min);
+  const valid = p.built.filter((day) => matched(day) >= min);
   const added = valid.length ? await addNewPeople(p.newPeople) : { ids: new Map<number, number>(), added: [] as NewPerson[] };
   let written = 0;
   for (const day of valid) written += (await saveDay({ ...day, entries: remapEntries(day.entries, added.ids) })).written;
@@ -143,15 +150,13 @@ export async function applyWeek(date: string, hash: string) {
 
 /** One click, no preview: writes `date` from the sheet. Who reports to whom is left for a previewed week. */
 export async function applyDay(date: string) {
-  const { built, aiNote, teams, newPeople } = await plan(date, true);
+  const { built, aiNote, teams } = await plan(date, { oneDay: true });
   const [day] = built;
   if (day.entries.length < await minPeople()) return { ok: false as const, message: `Only ${day.entries.length} people on the sheet matched for today, so nothing was written.` };
-  const added = await addNewPeople(newPeople);
-  const { written, changed, kept } = await saveDay({ ...day, entries: remapEntries(day.entries, added.ids) });
+  const { written, changed, kept } = await saveDay(day);
   const message = [
     `Today is synced: ${written} rows, ${changed} changed${kept ? `, ${kept} portal edits kept` : ""}.`,
-    added.added.length ? `Added to Current CX: ${added.added.map(newPersonLabel).join(", ")}.` : "",
-    day.unknown.length ? `Not matched to anyone: ${day.unknown.join(", ")}.` : "",
+    day.unknown.length ? `Not matched to anyone: ${day.unknown.join(", ")}. Preview the week to add new people.` : "",
     teams.length ? `TL changes are waiting on the sheet; preview the week to apply them.` : "",
     aiNote ?? "",
   ].filter(Boolean).join(" ");
@@ -160,18 +165,13 @@ export async function applyDay(date: string) {
 
 /** For the scheduler: writes `date` and the days left in its week. Rows edited in the portal are kept, and TL changes are left to the weekly check. */
 export async function applyRest(date: string) {
-  const [{ built, aiNote, newPeople }, min] = await Promise.all([plan(date), minPeople()]);
+  const [{ built, aiNote }, min] = await Promise.all([plan(date), minPeople()]);
   const days = built.filter((d) => d.date >= date && d.entries.length >= min);
   if (!days.length) throw new Error(`No day from ${date} had ${min} people matched, so nothing was written.`);
-  const added = await addNewPeople(newPeople);
   const saved: Awaited<ReturnType<typeof saveDay>>[] = [];
-  for (const d of days) saved.push(await saveDay({ ...d, entries: remapEntries(d.entries, added.ids) }));
+  for (const d of days) saved.push(await saveDay(d));
   const sum = (k: "written" | "changed" | "kept") => saved.reduce((n, d) => n + d[k], 0);
-  return {
-    from: days[0].date, to: days[days.length - 1].date, written: sum("written"), changed: sum("changed"), portalEditsKept: sum("kept"),
-    ...(added.added.length && { added: added.added.map((p) => p.name) }),
-    ...(aiNote && { note: aiNote }),
-  };
+  return { from: days[0].date, to: days[days.length - 1].date, written: sum("written"), changed: sum("changed"), portalEditsKept: sum("kept"), ...(aiNote && { note: aiNote }) };
 }
 
 /** Adds the new names to Current CX, TLs first so associates can point at them, and maps temporary ids to real ones. */

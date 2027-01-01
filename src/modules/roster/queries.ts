@@ -28,7 +28,7 @@ export async function getRosterRange(from: string, to: string): Promise<RosterRo
 
 export async function getStaffing(date: string): Promise<Staffing[]> {
   const r = await pool.query(`
-    select channel::text as channel, doers::int, supervisors::int, typical_low as "typicalLow", typical_high as "typicalHigh"
+    select channel::text as channel, doers::int
       from channel_staffing where date = $1`, [date]);
   return r.rows as unknown as Staffing[];
 }

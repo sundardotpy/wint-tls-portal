@@ -1,7 +1,7 @@
 // Checks how the roster grid is split into weeks and people.
 import { describe, expect, it } from "vitest";
 import { hexToFill, parseSheet, parseSheetDate, sheetNotes, type SheetCell } from "./grid";
-import { tlChanges } from "./teams";
+import { peopleChanges, stillOpen, tlChanges } from "./teams";
 
 /** Turns rows of text into cells. "text@#ff0000" sets a background. */
 const toCells = (grid: string[][]): SheetCell[] =>
@@ -103,6 +103,16 @@ describe("New Team table and notes", () => {
       { id: 3, name: "Bhavika", team: "ir" as const, aliases: [], tlId: 2 }, { id: 4, name: "Sneha", team: "ir" as const, aliases: [], tlId: 2 },
     ];
     expect(tlChanges(parseSheet(cells).pods, people)).toEqual([{ id: 3, name: "Bhavika", tlId: 1, tl: "Harsh" }]);
+  });
+  it("suggests who is gone, who moved and who is in no team, and drops what was dealt with", () => {
+    const p = (id: number, name: string, team: "ir" | "tl" | "quality", tlId: number | null, lastOn: string | null = "2026-10-01") => ({ id, name, team, aliases: [], tlId, lastOn });
+    const people = [p(1, "Harsh", "tl", null), p(2, "Kriti", "tl", null), p(3, "Bhavika", "ir", 2), p(4, "Sneha", "ir", 2),
+      p(5, "Gone", "ir", 1), p(6, "New", "ir", 1, null), p(7, "Loose", "ir", 1), p(8, "Quality", "quality", null)];
+    const pods = parseSheet(cells).pods;
+    const found = peopleChanges(new Set([1, 2, 3, 4, 7]), pods, people);
+    expect(found.map((x) => [x.kind, x.id])).toEqual([["gone", 5], ["moved", 3], ["noTeam", 7]]);
+    expect(peopleChanges(new Set([1, 2, 3, 4, 7]), [], people).map((x) => x.kind)).toEqual(["gone"]); // no table read: nobody is "in no team"
+    expect(stillOpen(found, people.filter((x) => x.id !== 5).map((x) => (x.id === 3 ? { ...x, tlId: 1 } : x))).map((x) => x.id)).toEqual([7]);
   });
   it("lists typed notes with the name beside them", () => {
     expect(sheetNotes(cells)).toEqual(["Aksa: wants week off on 7-8 Dec", "1st jan Sahana is off"]);

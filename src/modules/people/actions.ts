@@ -43,9 +43,8 @@ export async function addPerson(input: z.input<typeof AddPerson>): Promise<Actio
     await client.query("commit");
     refresh();
     return { ok: true };
-  } catch (e) {
+  } catch {
     await client.query("rollback").catch(() => {});
-    void e;
     return { ok: false, error: "Could not add the person. Try again." };
   } finally {
     client.release();
@@ -104,7 +103,7 @@ export async function disablePerson(input: z.input<typeof DisablePerson>): Promi
     const blocked = disableBlocker(p);
     if (blocked) { await client.query("rollback"); return { ok: false, error: blocked }; }
     await client.query(
-      `update people set is_active = false, exit_kind = $2, exit_on = $3::date, moved_to = $4, exit_note = $5, in_slot_rotation = false where id = $1`,
+      `update people set is_active = false, exit_kind = $2, exit_on = $3::date, moved_to = $4, exit_note = $5 where id = $1`,
       [v.id, v.kind, v.effectiveOn, v.kind === "moved_department" ? v.movedTo : null, v.note]);
     await client.query("delete from roster_entries where person_id = $1 and date >= $2::date", [v.id, v.effectiveOn]);
     await client.query("delete from tl_slots where tl_id = $1 and date >= $2::date and published_at is null", [v.id, v.effectiveOn]);

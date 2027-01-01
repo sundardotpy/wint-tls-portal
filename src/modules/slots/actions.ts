@@ -5,9 +5,10 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { pool } from "@/core/db";
 import { requireSession } from "@/core/auth";
+import { getControls } from "@/core/config";
 import { minutesToTime } from "@/core/dates";
 import { effectiveShift, type Shift } from "@/core/channels";
-import { outsideHalf, slotGroup, splitDay } from "./split";
+import { outsideHalf, slotGroup, slotWindow, splitDay } from "./split";
 
 const Publish = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -27,25 +28,19 @@ export async function publishSlots(input: z.input<typeof Publish>): Promise<{ ok
   const evening = rows.filter((x) => x.team === "tl" && x.rot && ["working", "extra_day", "half_day"].includes(x.status) && effectiveShift(date, x.shift) === "12_to_9").map((x) => x.id);
   if (order.some((id) => evening.includes(id))) return { ok: false, error: "A TL on 12 to 9 has the fixed last slot." };
   if (!order.length && !evening.length) return { ok: false, error: "Nobody to publish." };
-  const slots = splitDay(order.length, evening.length);
-  const bad = outsideHalf(order, (id) => grp.get(id) ?? "full", evening.length);
+  const w = slotWindow(await getControls());
+  const slots = splitDay(w, order.length, evening.length);
+  const bad = outsideHalf(w, order, (id) => grp.get(id) ?? "full", evening.length);
   if (bad.length) return { ok: false, error: "A half day TL is outside their half. Move them earlier or later." };
   const client = await pool.connect();
   try {
     await client.query("begin");
     await client.query("delete from tl_slots where date = $1", [date]);
-    for (let i = 0; i < order.length; i++) {
+    for (const [i, tlId] of [...order, ...evening].entries()) {
       await client.query(
         `insert into tl_slots (date, position, tl_id, start_time, end_time, published_at, published_by)
          values ($1, $2, $3, $4, $5, now(), $6)`,
-        [date, i + 1, order[i], minutesToTime(slots[i].start), minutesToTime(slots[i].end), session.name],
-      );
-    }
-    for (let i = 0; i < evening.length; i++) {
-      await client.query(
-        `insert into tl_slots (date, position, tl_id, start_time, end_time, published_at, published_by)
-         values ($1, $2, $3, $4, $5, now(), $6)`,
-        [date, order.length + i + 1, evening[i], minutesToTime(slots[order.length + i].start), minutesToTime(slots[order.length + i].end), session.name],
+        [date, i + 1, tlId, minutesToTime(slots[i].start), minutesToTime(slots[i].end), session.name],
       );
     }
     await client.query("commit");

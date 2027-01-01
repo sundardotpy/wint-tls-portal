@@ -58,6 +58,10 @@ export function shortDate(iso: string): string {
   return `${p.dow}, ${p.day} ${p.month}`;
 }
 
+const stamp = new Intl.DateTimeFormat("en-IN", { timeZone: TZ, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+/** "26 Dec, 9:41 am" in IST */
+export const fmtStamp = (at: Date | string): string => stamp.format(new Date(at));
+
 /** 630 -> "10:30 AM" */
 export function fmtMinutes(m: number): string {
   let h = Math.floor(m / 60);

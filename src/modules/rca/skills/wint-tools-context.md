@@ -1,8 +1,8 @@
 # Wint Internal Lookup Tools (Finder, Mixpanel, CleverTap)
 
-Note: **CX QA Ops** (`cx_qa_ops`) is the **knowledge base / QA MCP connector**, NOT a human team. Never assign `actionOwner` to "CX Ops" — use real teams (`CX`, `CX TL`, `Product / Tech`, `Asset Ops`, `Bot / QA`, `Compliance`, `Issuer / Partner`).
+Note: **CX QA Ops** (`cx_qa_ops`) is the **knowledge base / QA MCP connector**, NOT a human team. Never make "CX Ops" an owner — use real teams (`CX`, `CX TL`, `Product / Tech`, `Asset Ops`, `Bot / QA`, `Compliance`, `Issuer / Partner`).
 
-When connectors (Robylon, Slack, CX QA Ops KB) cannot show customer state, ask the TL via `ask_tl` to check the exact tool/tab below (or use `propose_sql` for Metabase DB queries):
+When the evidence does not show the customer's state and no database check fits, name the exact tab below in `stillUnclear`. If a chat has `withheld_internal_notes` and the answer is likely in one, ask for that note there.
 
 ## 1. Wint Finder (Appsmith internal lookup app)
 Takes mobile number (unless noted). Key pages & tabs:

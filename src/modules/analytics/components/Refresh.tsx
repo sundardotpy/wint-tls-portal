@@ -3,7 +3,7 @@
 // Numbers over 3 minutes old are no longer live, so the button turns to the inverse colour.
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/core/ui/Button";
+import { Button } from "@/components/ui/button";
 
 const STALE_AFTER = 3 * 60_000;
 
@@ -18,7 +18,7 @@ export function Refresh({ readAt }: { readAt: number | null }) {
   }, []);
   const stale = readAt !== null && now - readAt > STALE_AFTER;
   return (
-    <Button variant={stale ? "primary" : "secondary"} title={stale ? "These numbers are over 3 minutes old" : undefined}
+    <Button variant={stale ? "default" : "outline"} title={stale ? "These numbers are over 3 minutes old" : undefined}
       disabled={pending} onClick={() => start(() => router.refresh())}>{pending ? "Reading…" : "Refresh"}</Button>
   );
 }

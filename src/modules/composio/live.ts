@@ -5,6 +5,6 @@ import { openComposio } from "./client";
 
 export async function openComposioLive() {
   const [url, key] = await Promise.all([getSetting("COMPOSIO_MCP_URL"), getSetting("COMPOSIO_API_KEY")]);
-  if (!url || !key) throw new Error("Set the Composio MCP server URL and API key on Admin > Composio first.");
+  if (!url || !key) throw new Error("Set the Composio MCP server URL and API key on Admin > Connections first.");
   return openComposio({ url, key });
 }

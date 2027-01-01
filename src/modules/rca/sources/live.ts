@@ -26,7 +26,7 @@ type ExecutedPayload = {
 const SEARCH_QUERIES = [
   { use_case: "read a customer's Robylon conversations and one conversation in full", known_fields: "" },
   { use_case: "search Slack messages for a customer's mobile number and read a thread with its replies", known_fields: "channel_name: cx-escalation" },
-  { use_case: "search the CX QA Ops knowledge base for the expected answer, gap topics, and open agent issues", known_fields: "" },
+  { use_case: "search the CX QA Ops knowledge base for the expected answer", known_fields: "" },
 ];
 
 const SCHEMA_TTL_MS = 15 * 60_000;
@@ -87,7 +87,8 @@ export async function createComposioRunner(): Promise<ComposioRunner> {
         throw new Error("Composio saved the reply to an unexpected path.");
       }
       const bashOut = await mcp.callTool("COMPOSIO_REMOTE_BASH_TOOL", {
-        command: `jq -c '.results[0].response.data' ${remotePath}`,
+        // Only the first 40,000 characters come back, so Slack's layout and profile data is dropped first.
+        command: `jq -c '.results[0].response.data | walk(if type == "object" then del(.blocks, .bot_profile, .db_message, .reactions) else . end)' ${remotePath}`,
       });
       const parsed = JSON.parse(bashOut) as { data?: { stdout?: string } };
       return parsed.data?.stdout ?? "";

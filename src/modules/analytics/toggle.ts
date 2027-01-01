@@ -1,9 +1,7 @@
-// The evening report: toggle time against 7 hours, per IR. Toggle on is Robylon's own "available" time, and break and calls
+// The evening report: toggle time against the hours set on Admin > Controls, per IR. Toggle on is Robylon's own "available" time, and break and calls
 // is the rest of the logged-in time, so both match Robylon's dashboard. Pure, so it can be tested.
 import { isWorking, STATUS_LABEL, type Status } from "@/core/channels";
 import { nameKey, type AgentLoad, type AvailabilityRow, type Held } from "./agents";
-
-export const REQUIRED_MINUTES = 7 * 60;
 
 export type ToggleRow = { personId: number; name: string; onMinutes: number; awayMinutes: number; chatsTaken: number; status: Status | null };
 
@@ -28,9 +26,9 @@ export function toggleReport(loads: AgentLoad[], rows: AvailabilityRow[], handed
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** `tone`: ok, short, or none when the day is not judged (off, half day, never logged in). */
-export function verdict(r: ToggleRow): { text: string; tone: "ok" | "short" | "none" } {
+/** `required`: the minutes to meet. `tone`: ok, short, or none when the day is not judged (off, half day, never logged in). */
+export function verdict(r: ToggleRow, required: number): { text: string; tone: "ok" | "short" | "none" } {
   if (r.status && (!isWorking(r.status) || r.status === "half_day")) return { text: STATUS_LABEL[r.status], tone: "none" };
   if (r.onMinutes + r.awayMinutes === 0) return { text: "Not logged in", tone: "none" };
-  return r.onMinutes >= REQUIRED_MINUTES ? { text: "Met", tone: "ok" } : { text: `Short by ${hmm(REQUIRED_MINUTES - r.onMinutes)}`, tone: "short" };
+  return r.onMinutes >= required ? { text: "Met", tone: "ok" } : { text: `Short by ${hmm(required - r.onMinutes)}`, tone: "short" };
 }

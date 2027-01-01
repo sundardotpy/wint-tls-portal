@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   output: "standalone", // small Docker image; Vercel ignores this
+  allowedDevOrigins: ["127.0.0.1"], // next dev only: without it a page opened there never becomes interactive
   serverExternalPackages: ["pg"],
   outputFileTracingIncludes: {
     "/api/rca/chat": ["./src/modules/rca/skills/*.md"],

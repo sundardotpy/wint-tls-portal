@@ -5,12 +5,16 @@ import { revalidatePath } from "next/cache";
 import { pool } from "@/core/db";
 import { todayIST } from "@/core/dates";
 import { lockAdmin, requireAdmin, unlockAdmin } from "@/core/admin";
-import { clearSetting, getSetting, setSetting } from "@/core/config";
+import { clearSetting, getSetting, getSettings, setSetting } from "@/core/config";
 import { settingDef, validateSetting } from "@/core/config-defs";
+import { controlConflict, controlDef, readControl, toStored } from "@/core/controls";
 import { postSlack } from "@/modules/analytics/alert";
 import { openComposioLive } from "@/modules/composio/live";
 import { parseConnectors, type Connector } from "@/modules/composio/connectors";
 import { streamCompletion } from "@/modules/rca/llm";
+import { runJob } from "@/modules/roster/cron";
+import { checkPeople } from "@/modules/roster/sheet/people-check";
+import { applyRest } from "@/modules/roster/sheet/sync";
 
 export type Res = { ok: boolean; message: string; text?: string };
 export type ComposioTest = { ok: true; message: string; tools: { name: string; description: string }[] } | { ok: false; message: string };
@@ -46,6 +50,26 @@ export async function clearSavedSetting(key: string): Promise<Res> {
   await clearSetting(key);
   done();
   return { ok: true, message: "Cleared. The environment variable (if any) is used again." };
+}
+
+/** Saves one control, or with null puts it back to its default. Every page may depend on it, so all of them are refreshed. */
+export async function saveControl(key: string, raw: string | null): Promise<Res> {
+  const by = await requireAdmin();
+  const def = controlDef(key);
+  if (!def) return fail("Unknown control.");
+  const v = raw === null ? null : validateSetting(key, String(raw));
+  if (v && !v.ok) return fail(v.error);
+  if (key.startsWith("SLOT_")) {
+    // After a reset the environment variable counts again, if there is one.
+    const next: Record<string, string | undefined> = { ...(await getSettings(["SLOT_START", "SLOT_END", "SLOT_EVENING_END"])), [key]: v ? v.value : process.env[key] ?? toStored(def.default) };
+    const clash = controlConflict({
+      SLOT_START: readControl("SLOT_START", next.SLOT_START), SLOT_END: readControl("SLOT_END", next.SLOT_END), SLOT_EVENING_END: readControl("SLOT_EVENING_END", next.SLOT_EVENING_END),
+    });
+    if (clash) return fail(clash);
+  }
+  await (v ? setSetting(key, v.value, by) : clearSetting(key));
+  revalidatePath("/", "layout");
+  return { ok: true, message: v ? "Saved" : "Back to the default" };
 }
 
 // ---- Composio ----
@@ -144,6 +168,21 @@ export async function testSlackAlert(): Promise<Res> {
   await requireAdmin();
   const sent = await postSlack("Test message from the CX TL Portal: queue alerts will be posted here.");
   return sent.ok ? { ok: true, message: "Sent. Check the channel." } : fail(sent.error);
+}
+
+// ---- Scheduled jobs, run by hand ----
+export async function runRosterSync(): Promise<Res> {
+  await requireAdmin();
+  const r = await runJob("cron-sync", async () => ({ reply: await applyRest(todayIST()) }));
+  for (const p of ["/roster", "/slots", "/analytics", "/admin"]) done(p);
+  return r.ok ? { ok: true, message: `Synced ${r.from} to ${r.to}: ${r.written} rows, ${r.changed} changed, ${r.portalEditsKept} portal edits kept.${r.note ? ` ${r.note}` : ""}` } : fail(r.error);
+}
+
+export async function runPeopleCheck(): Promise<Res> {
+  await requireAdmin();
+  const r = await runJob("people-check", checkPeople);
+  revalidatePath("/", "layout"); // the toast lives in the portal layout
+  return r.ok ? { ok: true, message: r.suggestions ? `${r.suggestions} suggested updates. They are on Current CX.` : "Nothing to update: the people list matches the sheet." } : fail(r.error);
 }
 
 // ---- Database ----

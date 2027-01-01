@@ -18,3 +18,26 @@ export function tlChanges(pods: Pod[], people: TeamPerson[]) {
   }
   return changes;
 }
+
+export type CheckPerson = TeamPerson & { /** Last day up to today the sheet had them. */ lastOn: string | null };
+/** gone: not on the sheet. moved: in another TL's team. noTeam: on the sheet, but in nobody's team. */
+export type PeopleChange = { id: number; name: string } & ({ kind: "gone"; lastOn: string } | { kind: "moved"; tlId: number; tl: string } | { kind: "noTeam" });
+
+/** What the sheet says has changed. Only associates and TLs, and only people the sheet has had before: a new joiner may not be on it yet. */
+export function peopleChanges(onSheet: Set<number>, pods: Pod[], people: CheckPerson[]): PeopleChange[] {
+  const inPod = new Set(pods.flatMap((p) => p.members.map((m) => matchPerson(m, people)?.person.id)));
+  const floor = people.filter((p) => p.team === "ir" || p.team === "tl");
+  const gone = floor.filter((p) => p.lastOn && !onSheet.has(p.id)); // even if a team table, which is redone monthly, still lists them
+  const noTeam = pods.length ? floor.filter((p) => p.team === "ir" && p.tlId !== null && onSheet.has(p.id) && !inPod.has(p.id)) : [];
+  return [
+    ...gone.map((p) => ({ id: p.id, name: p.name, kind: "gone" as const, lastOn: p.lastOn! })),
+    ...tlChanges(pods, people).filter((c) => onSheet.has(c.id)).map((c) => ({ ...c, kind: "moved" as const })),
+    ...noTeam.map((p) => ({ id: p.id, name: p.name, kind: "noTeam" as const })),
+  ];
+}
+
+/** Drops what has been dealt with since the check. `people` are the active ones. */
+export const stillOpen = (items: PeopleChange[], people: Pick<TeamPerson, "id" | "tlId">[]) => items.filter((i) => {
+  const p = people.find((x) => x.id === i.id);
+  return p && (i.kind === "gone" || (i.kind === "moved" ? p.tlId !== i.tlId : p.tlId !== null));
+});

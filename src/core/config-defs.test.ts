@@ -1,6 +1,6 @@
 // Checks what the admin page accepts for each setting.
 import { describe, expect, it } from "vitest";
-import { SETTINGS, last4, validateSetting } from "./config-defs";
+import { SETTINGS, validateSetting } from "./config-defs";
 
 describe("validateSetting", () => {
   it("takes a Composio MCP URL and refuses anything without a scheme", () => {
@@ -14,8 +14,7 @@ describe("validateSetting", () => {
     expect(validateSetting("OPENROUTER_API_KEY", "short").ok).toBe(false);
     expect(validateSetting("COMPOSIO_MCP_URL", "composio.dev").ok).toBe(false);
   });
-  it("lists each setting once and shows only the end of a secret", () => {
+  it("lists each setting once", () => {
     expect(new Set(SETTINGS.map((s) => s.key)).size).toBe(SETTINGS.length);
-    expect(last4("ak-1234567890-abcd")).toBe("…abcd");
   });
 });

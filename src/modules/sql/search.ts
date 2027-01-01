@@ -34,7 +34,7 @@ function tokenMatches(t: string, docWords: string[]): boolean {
   return docWords.some((w) => {
     if (w.includes(t)) return true;
     if (t.length < 3) return false;
-    if (t.length >= 3 && isSubsequence(t, w)) return true;
+    if (isSubsequence(t, w)) return true;
     if (tol && (editDistance(t, w, tol) <= tol || editDistance(t, w.slice(0, t.length), tol) <= tol)) return true;
     return false;
   });

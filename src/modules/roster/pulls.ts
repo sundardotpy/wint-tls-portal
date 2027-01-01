@@ -12,7 +12,6 @@ export type PullItem = {
   name: string;
   avatarUrl: string | null;
   tlName: string | null;
-  channel: PullChannel;
   reason: PullReason;
   /** Short text for the row: "Week off", "Now on Calls, ORM", "Half day, still on Emails". */
   detail: string;
@@ -41,7 +40,7 @@ export function findPulls(yesterday: RosterRow[], today: RosterRow[]): Pulls {
     const t = todayBy.get(y.personId) ?? null;
     for (const ch of PULL_CHANNELS) {
       if (!y.channels.includes(ch)) continue;
-      const base = { personId: y.personId, name: y.name, avatarUrl: y.avatarUrl, tlName: y.tlName, channel: ch, today: t, yesterday: y, halfDay: null as Half | null };
+      const base = { personId: y.personId, name: y.name, avatarUrl: y.avatarUrl, tlName: y.tlName, today: t, yesterday: y, halfDay: null as Half | null };
 
       if (!t) { out[ch].push({ ...base, reason: "not_on_roster", detail: "Not on today's roster" }); continue; }
       if (!isWorking(t.status)) {

@@ -1,8 +1,9 @@
 // Two-model OpenAI-compatible router with native tool calling and SSE streaming.
 // - fetch role: hy4-flash (reasoning_effort: none) for fast data fetching and tool calling
-// - analyst role: deepseek-v4.1-flash (reasoning_effort: medium) for analysis, skills, framing, and card graphs
+// - analyst role: deepseek-v4.1-flash (reasoning_effort: medium unless Admin > Controls says otherwise) for analysis, skills, framing, and card graphs
 import "server-only";
 import { getSettings } from "@/core/config";
+import { readControl } from "@/core/controls";
 
 export type LlmRole = "fetch" | "analyst";
 
@@ -23,7 +24,7 @@ export type ModelConfig = {
   url: string;
   key: string;
   model: string;
-  reasoningEffort?: "none" | "medium";
+  reasoningEffort?: string;
   fallbackAliases?: string[];
 };
 
@@ -39,6 +40,7 @@ export async function resolveModel(role: LlmRole): Promise<ModelConfig> {
     "OPENROUTER_MODEL",
     "RCA_FETCH_MODEL",
     "RCA_ANALYST_MODEL",
+    "RCA_ANALYST_EFFORT",
   ]);
 
   if (s.OPENCODE_API_KEY) {
@@ -58,7 +60,7 @@ export async function resolveModel(role: LlmRole): Promise<ModelConfig> {
       url: OPENCODE_URL,
       key: s.OPENCODE_API_KEY,
       model,
-      reasoningEffort: "medium",
+      reasoningEffort: readControl("RCA_ANALYST_EFFORT", s.RCA_ANALYST_EFFORT),
       fallbackAliases: model === "deepseek-v4.1-flash" ? ["deepseek-flash"] : undefined,
     };
   }
@@ -73,7 +75,7 @@ export async function resolveModel(role: LlmRole): Promise<ModelConfig> {
     };
   }
 
-  throw new Error("No AI key is set. Add an OpenCode Go or OpenRouter key on Admin > AI.");
+  throw new Error("No AI key is set. Add an OpenCode Go or OpenRouter key on Admin > Connections.");
 }
 
 export type StreamResult = {
@@ -129,6 +131,8 @@ export async function streamCompletion(opts: {
   sessionKey?: string;
   signal?: AbortSignal;
   onTextDelta?: (delta: string) => void;
+  /** The model's thinking, as it comes. */
+  onReasoningDelta?: (delta: string) => void;
   onToolName?: (name: string) => void;
   fetchFn?: typeof fetch;
 }): Promise<StreamResult> {
@@ -218,6 +222,9 @@ export async function streamCompletion(opts: {
           choices?: {
             delta?: {
               content?: string;
+              /** OpenCode Go and DeepSeek send the thinking here; OpenRouter calls it `reasoning`. */
+              reasoning_content?: string;
+              reasoning?: string;
               tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[];
             };
           }[];
@@ -225,6 +232,8 @@ export async function streamCompletion(opts: {
         try { chunk = JSON.parse(data); } catch { continue; }
         const delta = chunk.choices?.[0]?.delta;
         if (!delta) continue;
+        const thinking = delta.reasoning_content || delta.reasoning;
+        if (typeof thinking === "string" && thinking) opts.onReasoningDelta?.(thinking);
         if (typeof delta.content === "string" && delta.content) {
           content += delta.content;
           opts.onTextDelta?.(delta.content);

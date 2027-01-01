@@ -3,7 +3,9 @@
 // or on the Actions page until one is saved. An event keeps every open copy in step when it changes.
 
 import { useEffect, useState } from "react";
-import { Button } from "@/core/ui/Button";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ConfirmButton } from "@/core/ui/ConfirmButton";
 
 export type Creds = { agentId: string; token: string };
 const keyFor = (user: string) => `wtl-wint-auth:${user}`;
@@ -26,7 +28,6 @@ export function useCreds(user: string) {
   return { creds, ready, save: (c: Creds) => write(c), clear: () => write(null) };
 }
 
-const input = "min-h-11 w-full rounded-[14px] border border-line bg-surface px-3.5 text-base outline-none focus:border-ink md:text-sm";
 
 /** Add or replace the agent ID and auth code; once saved, shows them with Change and Remove. */
 export function CredsForm({ creds, ready, save, clear }: ReturnType<typeof useCreds>) {
@@ -37,8 +38,8 @@ export function CredsForm({ creds, ready, save, clear }: ReturnType<typeof useCr
   if (creds && !editing) return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <p className="mr-auto text-[13px] text-ink-2">Agent <b className="font-semibold text-ink">{creds.agentId}</b>, auth code ending <b className="font-semibold text-ink">{creds.token.slice(-4)}</b></p>
-      <Button onClick={() => { setAgentId(creds.agentId); setEditing(true); }}>Change</Button>
-      <Button onClick={() => { if (window.confirm("Remove your agent ID and auth code from this browser?")) clear(); }}>Remove</Button>
+      <Button variant="outline" onClick={() => { setAgentId(creds.agentId); setEditing(true); }}>Change</Button>
+      <ConfirmButton variant="outline" danger title="Remove your agent ID and auth code from this browser?" action="Remove" onConfirm={clear}>Remove</ConfirmButton>
     </div>
   );
   return (
@@ -49,9 +50,9 @@ export function CredsForm({ creds, ready, save, clear }: ReturnType<typeof useCr
       setError(null); save({ agentId: agentId.trim(), token: token.trim() }); setEditing(false); setToken("");
     }}>
       <div className="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)_auto] sm:items-end">
-        <label className="flex flex-col gap-1.5"><span className="text-xs font-semibold text-ink-2">Agent ID</span><input value={agentId} onChange={(e) => setAgentId(e.target.value)} inputMode="numeric" autoComplete="off" className={input} /></label>
-        <label className="flex flex-col gap-1.5"><span className="text-xs font-semibold text-ink-2">Auth code</span><input value={token} onChange={(e) => setToken(e.target.value)} type="password" autoComplete="off" spellCheck={false} className={input} /></label>
-        <div className="flex gap-2"><Button variant="primary">Save</Button>{creds && <Button type="button" onClick={() => { setEditing(false); setToken(""); }}>Cancel</Button>}</div>
+        <label className="flex flex-col gap-1.5"><span className="text-xs font-semibold text-ink-2">Agent ID</span><Input value={agentId} onChange={(e) => setAgentId(e.target.value)} inputMode="numeric" autoComplete="off" /></label>
+        <label className="flex flex-col gap-1.5"><span className="text-xs font-semibold text-ink-2">Auth code</span><Input value={token} onChange={(e) => setToken(e.target.value)} type="password" autoComplete="off" spellCheck={false} /></label>
+        <div className="flex gap-2"><Button>Save</Button>{creds && <Button variant="outline" type="button" onClick={() => { setEditing(false); setToken(""); }}>Cancel</Button>}</div>
       </div>
       {error && <p role="alert" className="text-[13px] font-medium text-leave">{error}</p>}
     </form>

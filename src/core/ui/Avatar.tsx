@@ -1,5 +1,5 @@
 // Round avatar: the person's profile photo, or their initials.
-import { cn } from "./cn";
+import { cn } from "cn";
 
 export const initials = (n: string) =>
   n.split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
@@ -11,8 +11,8 @@ export function Avatar({ name, src, strong, size = 28, className }: { name: stri
       aria-hidden
       style={{ width: size, height: size, fontSize: size <= 28 ? 11 : 13 }}
       className={cn(
-        "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[34%] font-semibold",
-        strong ? "bg-ink text-surface" : "bg-sunken text-ink-2",
+        "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold",
+        strong ? "bg-brand-600 text-on-brand" : "bg-sunken text-ink-2",
         className,
       )}
     >

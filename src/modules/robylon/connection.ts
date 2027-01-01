@@ -1,5 +1,5 @@
 // The team's one Robylon sign-in (OAuth tokens, encrypted) and the refresh that keeps it alive. Robylon has no API key, so an
-// admin signs in once on Admin > Composio. Rows under people's names belong to the old connector on main: never touch them.
+// admin signs in once on Admin > Connections. Rows under people's names belong to the old connector on main: never touch them.
 import "server-only";
 import type { PoolClient } from "pg";
 import { decryptKey, encryptKey } from "@/core/ai-keys";
@@ -11,7 +11,7 @@ const OWNER = "portal:analytics";
 
 export class NotConnected extends Error {
   constructor(expired = false) {
-    super(expired ? "The Robylon sign-in has expired. Reconnect it on Admin > Composio." : "Robylon is not connected. Connect it on Admin > Composio.");
+    super(expired ? "The Robylon sign-in has expired. Reconnect it on Admin > Connections." : "Robylon is not connected. Connect it on Admin > Connections.");
   }
 }
 

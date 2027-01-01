@@ -18,6 +18,10 @@ describe("when", () => {
     expect(when("2026-12-15")).toBe("15 Dec");
   });
 
+  it("leaves Robylon's own IST times alone", () => {
+    expect(when("Dec 16, 7:30 PM")).toBe("Dec 16, 7:30 PM");
+  });
+
   it("keeps a line with no time as it was written", () => {
     expect(when("not established")).toBe("not established");
   });

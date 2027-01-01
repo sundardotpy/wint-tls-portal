@@ -8,7 +8,6 @@ export const TEAM_NAME: Record<PersonTeam, string> = {
 
 export const LEVELS = ["L1", "L2", "L3", "L4", "L5"] as const;
 
-/** Where people go when they leave CX for another team. Free text is allowed too. */
 // Where someone can move when they leave CX. QA, L&D and Operations are teams inside this portal, so they are not listed.
 export const DEPARTMENTS = ["Analytics", "Business Analyst", "Product ops", "PCG", "Influencer marketing", "PM"] as const;
 
@@ -24,8 +23,6 @@ export type PersonRow = {
   exitKind: "left_company" | "moved_department" | null;
   exitOn: string | null;
   movedTo: string | null;
-  exitNote: string | null;
-  aliases: string[];
   avatarUrl: string | null;
   /** Associates reporting to this person (TLs only). */
   reports: number;

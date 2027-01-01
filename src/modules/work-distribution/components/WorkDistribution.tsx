@@ -3,10 +3,13 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { CHANNEL_SHORT } from "@/core/channels";
-import { cn } from "@/core/ui/cn";
-import { Card, Empty } from "./ui";
+import { cn } from "cn";
+import { Card } from "@/components/ui/card";
+import { Empty } from "@/components/ui/empty";
+import { Tag } from "@/core/ui/Tag";
 import type { TrainedTask } from "@/modules/people/types";
 import { analyse, analyseAll, todayFor, type AgentDays, type Status, type TaskAnalysis, type TaskRow, type Today } from "../distribution";
+import { TitledCard } from "@/core/ui/TitledCard";
 
 /** The five groups a trained associate can fall in, most urgent first. "None yet" and "under half" read as one: well behind. */
 const GROUPS = [
@@ -31,7 +34,7 @@ function Mix({ rows, className }: { rows: TaskRow[]; className?: string }) {
   const counts = GROUPS.map((g) => ({ g, n: rows.filter((r) => groupOf(r.status) === g).length })).filter((c) => c.n);
   return (
     <span role="img" aria-label={counts.map((c) => `${c.n} ${c.g.label.toLowerCase()}`).join(", ") || "nobody trained"} className={cn("flex h-2 gap-0.5 overflow-hidden rounded-full bg-sunken", className)}>
-      {counts.map((c) => <span key={c.g.key} className={c.g.dot} style={{ flexGrow: c.n }} />)}
+      {counts.map((c) => <span key={c.g.key} className={cn("motion-bar", c.g.dot)} style={{ flexGrow: c.n }} />)}
     </span>
   );
 }
@@ -64,9 +67,9 @@ export function Overview({ agents, qs }: { agents: AgentDays[]; qs: string }) {
         <Legend />
       </div>
 
-      <section aria-label="Tasks" className="overflow-hidden rounded-[24px] border border-line bg-surface">
-        <div className="hidden grid-cols-[11rem_minmax(0,1fr)_minmax(0,1.15fr)_1.25rem] gap-6 border-b border-line bg-canvas px-5 py-2.5 text-[11px] font-semibold tracking-wide text-ink-3 md:grid">
-          <span>TASK</span><span>HOW FAIR THE SPLIT IS</span><span>GIVE IT NEXT TO</span><span />
+      <Card asChild className="gap-0 overflow-hidden py-0"><section aria-label="Tasks">
+        <div className="hidden grid-cols-[11rem_minmax(0,1fr)_minmax(0,1.15fr)_1.25rem] gap-6 border-b border-line bg-canvas px-5 py-2.5 text-xs font-medium text-ink-3 dark:bg-sunken md:grid">
+          <span>Task</span><span>How fair the split is</span><span>Give it next to</span><span />
         </div>
         <ul>
           {all.map((a) => {
@@ -103,14 +106,14 @@ export function Overview({ agents, qs }: { agents: AgentDays[]; qs: string }) {
             );
           })}
         </ul>
-      </section>
+      </section></Card>
     </div>
   );
 }
 
 /** The Today column: on this task already, suggested for it, busy elsewhere, free or off. */
 function TodayCell({ t }: { t: Today }) {
-  if (t.kind === "suggested") return <span className="whitespace-nowrap rounded-full bg-brand-50 px-2 py-0.5 text-[12px] font-semibold text-brand-700">Suggested</span>;
+  if (t.kind === "suggested") return <Tag kind="edited">Suggested</Tag>;
   if (t.kind === "on") return <span className="whitespace-nowrap text-[12px] font-semibold text-ink">On it</span>;
   if (t.kind === "elsewhere") return <span className="whitespace-nowrap text-[12px] text-ink-2">{t.picked ? `Suggested ${CHANNEL_SHORT[t.task as TrainedTask] ?? t.task}` : `On ${CHANNEL_SHORT[t.task as TrainedTask] ?? t.task}`}</span>;
   return <span className="whitespace-nowrap text-[12px] text-ink-3">{t.kind === "free" ? "Free" : "Off"}</span>;
@@ -126,20 +129,20 @@ export function TaskView({ agents, task, onToday, picked }: { agents: AgentDays[
   const well = wellBehind(a);
   return (
     <div className="flex flex-col gap-4">
-      <section className="flex flex-col gap-3 rounded-[24px] border border-line bg-surface p-5 md:p-6">
+      <Card asChild className="gap-3 p-5 md:p-6"><section>
         <p className="text-[15px] leading-6">
           <b className={cn("font-semibold", well ? "text-leave" : "text-brand-700")}>{well} of {a.trainedCount}</b> trained associates {well === 1 ? "is" : "are"} well behind on {label}.
           <span className="text-ink-2"> {a.total} {label} days in this period, {n1(a.rate * 10)} per 10 days worked.</span>
         </p>
         <Mix rows={a.rows} className="h-2.5" />
         <Legend rows={a.rows} />
-      </section>
+      </section></Card>
 
       {a.shortOfTurns && (
         <Empty>Only {plural(a.turns, `${label} day`, `${label} days`)} for {a.trainedCount} trained people, so not everyone can have had a turn yet. Try a longer time frame.</Empty>
       )}
 
-      <section aria-label={`${label} days, trained associates`} className="overflow-hidden rounded-[24px] border border-line bg-surface">
+      <Card asChild className="gap-0 overflow-hidden py-0"><section aria-label={`${label} days, trained associates`}>
         <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-5 pb-3 pt-5 md:px-6">
           <h2 className="text-[15px] font-semibold">{label} days, trained associates</h2>
           <p className="flex items-center gap-3 text-[12px] text-ink-2">
@@ -165,7 +168,7 @@ export function TaskView({ agents, task, onToday, picked }: { agents: AgentDays[
                       <span className="block truncate text-[12px] text-ink-2">Team {r.agent.pod} · {plural(r.agent.daysWorked, "day", "days")} worked</span>
                     </span>
                     <span role="img" aria-label={`${r.days} ${label} days, target ${target(r.expected)}`} className="relative col-span-2 row-start-2 block h-2.5 rounded-full bg-sunken md:col-span-1 md:col-start-2 md:row-start-1">
-                      <span className={cn("absolute inset-y-0 left-0 rounded-full", g.dot)} style={{ width: `${(r.days / scale) * 100}%`, minWidth: r.days ? 6 : 0 }} />
+                      <span className={cn("motion-bar absolute inset-y-0 left-0 rounded-full", g.dot)} style={{ width: `${(r.days / scale) * 100}%`, minWidth: r.days ? 6 : 0 }} />
                       {r.expected > 0 && <span className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded bg-ink" style={{ left: `${(r.expected / scale) * 100}%` }} />}
                     </span>
                     <span className="col-start-2 row-start-1 text-right text-[13px] md:col-start-3"><b className="font-semibold">{r.days}</b> <span className="text-ink-2">of {target(r.expected)}</span>{r.gap ? <b className={cn("ml-2 font-semibold md:hidden", g.text)}>+{r.gap}</b> : null}</span>
@@ -177,12 +180,12 @@ export function TaskView({ agents, task, onToday, picked }: { agents: AgentDays[
             </div>
           );
         })}
-      </section>
+      </section></Card>
 
       {a.untrained.length > 0 && (
-        <Card title={`Held ${label} without being marked trained`} hint="Not compared above. Mark them trained in Current CX if that is right.">
+        <TitledCard title={`Held ${label} without being marked trained`} hint="Not compared above. Mark them trained in Current CX if that is right.">
           <p className="text-[13px] text-ink-2">{a.untrained.map((u) => `${u.name} (${u.days})`).join(", ")}</p>
-        </Card>
+        </TitledCard>
       )}
     </div>
   );

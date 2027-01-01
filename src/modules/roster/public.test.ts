@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampDate, inWindow, PUBLIC_DAYS_AHEAD, PUBLIC_DAYS_BACK, publicWindow, toPublicRow, viewKeyOk } from "./public";
+import { clampDate, inWindow, publicWindow, toPublicRow, viewKeyOk } from "./public";
 import type { RosterRow } from "./types";
 
 const row: RosterRow = {
@@ -32,19 +32,18 @@ describe("toPublicRow", () => {
 });
 
 describe("public date window", () => {
-  const today = "2026-10-10";
-  it("is a week back and two weeks ahead", () => expect(publicWindow(today)).toEqual({ min: "2026-10-03", max: "2026-10-24" }));
+  const w = publicWindow("2026-10-10", 7, 14);
+  it("is as many days back and ahead as set", () => expect(w).toEqual({ min: "2026-10-03", max: "2026-10-24" }));
   it("pulls dates back into the window", () => {
-    expect(clampDate("2026-01-01", today)).toBe("2026-10-03");
-    expect(clampDate("2027-01-01", today)).toBe("2026-10-24");
-    expect(clampDate("2026-10-12", today)).toBe("2026-10-12");
+    expect(clampDate("2026-01-01", w)).toBe("2026-10-03");
+    expect(clampDate("2027-01-01", w)).toBe("2026-10-24");
+    expect(clampDate("2026-10-12", w)).toBe("2026-10-12");
   });
   it("includes both ends and nothing beyond", () => {
-    expect(inWindow("2026-10-03", today)).toBe(true);
-    expect(inWindow("2026-10-24", today)).toBe(true);
-    expect(inWindow("2026-10-02", today)).toBe(false);
-    expect(inWindow("2026-10-25", today)).toBe(false);
-    expect([PUBLIC_DAYS_BACK, PUBLIC_DAYS_AHEAD]).toEqual([7, 14]);
+    expect(inWindow("2026-10-03", w)).toBe(true);
+    expect(inWindow("2026-10-24", w)).toBe(true);
+    expect(inWindow("2026-10-02", w)).toBe(false);
+    expect(inWindow("2026-10-25", w)).toBe(false);
   });
 });
 

@@ -1,9 +1,8 @@
 // Chats per agent from Robylon's AGENT_AVAILABILITY rows, matched to portal IRs, fewest chats first. Pure, so it can be tested.
 import { addDays } from "@/core/dates";
 
-export const CHAT_CAP = 7;
-export const NEW_IR_CAP = 5;
-const NEW_IR_DAYS = 30;
+/** Chats an agent can hold, and the lower cap for the first `newDays` days after joining. */
+export type Caps = { cap: number; newCap: number; newDays: number };
 
 export type AvailabilityRow = {
   id: string; agent_name: string; agent_status: { name: string }; active_tickets: { chats: number; emails?: number };
@@ -17,7 +16,7 @@ export const nameKey = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase(
 const namesOf = (ir: Ir) => [ir.name, ...ir.aliases].map(nameKey);
 const firstWord = (s: string) => nameKey(s).split(" ")[0];
 
-export function agentLoads(rows: AvailabilityRow[], irs: Ir[], today: string) {
+export function matchIrsToAvailability(rows: AvailabilityRow[], irs: Ir[]) {
   const byName = new Map(rows.map((r) => [nameKey(r.agent_name), r]));
   const exact = irs.map((ir) => namesOf(ir).map((n) => byName.get(n)).find(Boolean));
   const used = new Set(exact.filter((r) => r !== undefined));
@@ -28,8 +27,7 @@ export function agentLoads(rows: AvailabilityRow[], irs: Ir[], today: string) {
       if (hits.length === 1 && irs.filter((o) => namesOf(o).some((n) => firstWord(n) === name)).length === 1) return hits[0];
     }
   };
-  const newSince = addDays(today, -NEW_IR_DAYS);
-  const loads: AgentLoad[] = [];
+  const matched = new Map<number, AvailabilityRow>();
   /** IRs with no Robylon agent: shown on the page, never silently dropped. */
   const unmatched: string[] = [];
   /** First-name matches, shown so a wrong one can be spotted. */
@@ -42,11 +40,23 @@ export function agentLoads(rows: AvailabilityRow[], irs: Ir[], today: string) {
       used.add(row);
       guessed.push({ name: ir.name, robylon: row.agent_name.trim() });
     }
+    matched.set(ir.id, row);
+  });
+  return { matched, used, unmatched, guessed };
+}
+
+export function agentLoads(rows: AvailabilityRow[], irs: Ir[], today: string, caps: Caps) {
+  const { matched, used, unmatched, guessed } = matchIrsToAvailability(rows, irs);
+  const newSince = addDays(today, -caps.newDays);
+  const loads: AgentLoad[] = [];
+  for (const ir of irs) {
+    const row = matched.get(ir.id);
+    if (!row) continue;
     loads.push({
       id: ir.id, name: ir.name, robylon: row.agent_name.trim(), status: row.agent_status.name, chats: row.active_tickets.chats, emails: row.active_tickets.emails ?? 0,
-      cap: ir.joinedOn && ir.joinedOn > newSince ? NEW_IR_CAP : CHAT_CAP,
+      cap: ir.joinedOn && ir.joinedOn > newSince ? caps.newCap : caps.cap,
     });
-  });
+  }
   loads.sort((a, b) => a.chats - b.chats || a.name.localeCompare(b.name));
   /** Chats held by someone who is not a matched IR (a TL, say), so no chat drops out of sight. */
   const others = rows.filter((r) => r.active_tickets.chats > 0 && !used.has(r))

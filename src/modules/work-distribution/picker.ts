@@ -3,9 +3,6 @@
 export const TASKS = ["orm", "sip", "calls", "email"] as const;
 export type Task = (typeof TASKS)[number];
 
-/** How many people each task usually has. Roster since 1 Oct: ORM 1, SIP 1, Calls 3 to 6 (average 4), Emails 3 to 7 (average 4). */
-export const TARGET: Record<Task, number> = { orm: 1, sip: 1, calls: 4, email: 4 };
-
 export type Agent = {
   id: number;
   name: string;
@@ -35,8 +32,8 @@ export type Pick = {
 // SIP is call-based work: 23 of 25 SIP days in October went to the calling team, so it is gated like Calls.
 const can = (a: Agent, t: Task) => (t === "orm" ? a.trained.includes("orm") : t === "email" ? a.trained.includes("email") : a.callingTeam && a.trained.includes("calls"));
 
-/** Filled scarcest first (ORM, SIP, Calls, Emails), and nobody is suggested for two tasks or on top of one the roster already gave them. */
-export function pickAgents(agents: Agent[], target: Record<Task, number> = TARGET): Pick[] {
+/** `target`: how many people each task should have (Admin > Controls). Filled scarcest first (ORM, SIP, Calls, Emails), and nobody is suggested for two tasks or on top of one the roster already gave them. */
+export function pickAgents(agents: Agent[], target: Record<Task, number> ): Pick[] {
   const busy = new Set(agents.filter((a) => a.today.length).map((a) => a.id));
   return TASKS.map((task) => {
     const already = agents.filter((a) => a.today.includes(task)).map((a) => a.name);

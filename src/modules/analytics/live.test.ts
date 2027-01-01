@@ -10,11 +10,11 @@ describe("waitingQueue", () => {
   const at = new Date("2026-12-16T08:30:00Z");
   it("counts every chat in the queue, including ones Robylon leaves open with no handover time", () => {
     const two = [chat("2026-12-16T08:00:00Z"), chat("2026-12-16T08:20:00Z")];
-    expect(waitingQueue({ total_count: 2, conversations: two }, at)).toEqual({ waiting: 2, oldestMinutes: 30, alert: false });
+    expect(waitingQueue({ total_count: 2, conversations: two }, 15, at)).toEqual({ waiting: 2, oldestMinutes: 30, alert: false });
   });
   it("alerts above 15, counting past the page read, and prefers the handover time", () => {
-    expect(waitingQueue({ total_count: 15, conversations: [] }, at)).toEqual({ waiting: 15, oldestMinutes: null, alert: false });
-    expect(waitingQueue({ total_count: 60, conversations: [chat("2026-12-16T06:00:00Z", "2026-12-16T07:00:00Z")] }, at))
+    expect(waitingQueue({ total_count: 15, conversations: [] }, 15, at)).toEqual({ waiting: 15, oldestMinutes: null, alert: false });
+    expect(waitingQueue({ total_count: 60, conversations: [chat("2026-12-16T06:00:00Z", "2026-12-16T07:00:00Z")] }, 15, at))
       .toEqual({ waiting: 60, oldestMinutes: 90, alert: true });
   });
 });

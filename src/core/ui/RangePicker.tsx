@@ -1,10 +1,12 @@
 "use client";
 // A date-range picker in a popover: two months side by side (one on a phone), Monday first. Tap a start day, tap an end day, Apply.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { dayParts, shortDate } from "@/core/dates";
-import { cn } from "./cn";
+import { cn } from "cn";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 type Draft = { from: string | null; to: string | null };
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -24,51 +26,36 @@ export function RangePicker({ from, to, max, open, onOpenChange, onApply }: {
 }) {
   const [draft, setDraft] = useState<Draft>({ from, to });
   const [view, setView] = useState(() => shift(monthOf(to), -1)); // the left month; the right one is the month of `to`
-  const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => { if (open) { setDraft({ from, to }); setView(shift(monthOf(to), -1)); } }, [open, from, to]);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) onOpenChange(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onOpenChange(false); };
-    document.addEventListener("mousedown", away); document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
-  }, [open, onOpenChange]);
-
   const right = shift(view, 1);
   const last = monthOf(max);
   const atEnd = right.y > last.y || (right.y === last.y && right.m >= last.m);
   const label = `${shortDate(from)} – ${shortDate(to)} ${dayParts(to).year}`;
 
   return (
-    <div ref={box} className="relative">
-      <button type="button" aria-expanded={open} onClick={() => onOpenChange(!open)}
-        className="flex min-h-9 items-center gap-2 rounded-full border border-line bg-surface px-4 text-[13px] font-medium hover:bg-sunken">
-        <CalendarDays className="size-4 text-ink-2" />{label}
-      </button>
-      {open && (
-        <div role="dialog" aria-label="Pick dates" className="absolute left-0 top-full z-30 mt-2 w-[min(92vw,22rem)] rounded-[24px] border border-line bg-surface p-5 shadow-xl md:w-[40rem]">
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild><Button type="button" variant="outline" className="min-h-9 rounded-full text-[13px] font-medium"><CalendarDays className="text-ink-2" />{label}</Button></PopoverTrigger>
+      <PopoverContent align="start" aria-label="Pick dates" collisionPadding={12} className="w-[min(92vw,22rem)] p-5 md:w-[40rem]">
           <div className="mb-3 flex items-center gap-2">
-            <button type="button" aria-label="Earlier months" onClick={() => setView(shift(view, -1))} className="rounded-full border border-line p-2 hover:bg-sunken"><ChevronLeft className="size-4" /></button>
+            <Button type="button" variant="outline" size="icon-sm" aria-label="Earlier months" onClick={() => setView(shift(view, -1))}><ChevronLeft /></Button>
             <div className="grid flex-1 md:grid-cols-2">
               <h3 className="hidden text-center text-[14px] font-semibold md:block">{MONTHS[view.m]} {view.y}</h3>
               <h3 className="text-center text-[14px] font-semibold">{MONTHS[right.m]} {right.y}</h3>
             </div>
-            <button type="button" aria-label="Later months" disabled={atEnd} onClick={() => setView(shift(view, 1))} className="rounded-full border border-line p-2 hover:bg-sunken disabled:opacity-30 disabled:hover:bg-transparent"><ChevronRight className="size-4" /></button>
+            <Button type="button" variant="outline" size="icon-sm" aria-label="Later months" disabled={atEnd} onClick={() => setView(shift(view, 1))}><ChevronRight className="size-4" /></Button>
           </div>
           <div className="grid gap-x-8 md:grid-cols-2">
             <Month {...view} draft={draft} max={max} onPick={(d) => setDraft(pickDay(draft, d))} className="hidden md:block" />
             <Month {...right} draft={draft} max={max} onPick={(d) => setDraft(pickDay(draft, d))} />
           </div>
           <div className="mt-4 flex items-center gap-2 border-t border-line pt-4 text-[14px]">
-            <button type="button" onClick={() => setDraft({ from: null, to: null })} className="mr-auto px-2 py-1.5 font-semibold">Clear</button>
-            <button type="button" onClick={() => onOpenChange(false)} className="px-3 py-1.5 font-semibold">Cancel</button>
-            <button type="button" disabled={!draft.from} onClick={() => draft.from && onApply(draft.from, draft.to ?? draft.from)}
-              className="rounded-[14px] bg-ink px-5 py-2 font-semibold text-surface disabled:opacity-40">Apply</button>
+            <Button type="button" variant="quiet" onClick={() => setDraft({ from: null, to: null })} className="mr-auto">Clear</Button>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="button" disabled={!draft.from} onClick={() => draft.from && onApply(draft.from, draft.to ?? draft.from)}>Apply</Button>
           </div>
-        </div>
-      )}
-    </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -86,9 +73,9 @@ function Month({ y, m, draft, max, onPick, className }: { y: number; m: number; 
           const edge = day === draft.from || day === end;
           const inside = !!draft.from && !!end && day >= draft.from && day <= end;
           return (
-            <button key={day} type="button" disabled={day > max} aria-label={day} aria-pressed={inside} onClick={() => onPick(day)}
-              className={cn("mx-auto flex size-9 items-center justify-center rounded-[10px] text-[14px] transition-colors disabled:text-ink-3/40",
-                edge ? "bg-brand-600 font-semibold text-on-brand" : inside ? "bg-brand-100 text-ink" : "hover:bg-sunken", day === max && !edge && "font-bold")}>{i + 1}</button>
+            <Button key={day} type="button" variant="quiet" disabled={day > max} aria-label={day} aria-pressed={inside} onClick={() => onPick(day)}
+              className={cn("mx-auto size-9 min-h-0 rounded-md p-0 font-normal text-ink",
+                edge ? "bg-brand-600 font-semibold text-on-brand hover:bg-brand-600 hover:text-on-brand" : inside && "bg-brand-100", day === max && !edge && "font-bold")}>{i + 1}</Button>
           );
         })}
       </div>

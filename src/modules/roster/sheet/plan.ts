@@ -2,7 +2,8 @@
 import { effectiveShift } from "@/core/channels";
 import type { Combo } from "./ai";
 import type { RowInput, SheetDay } from "./grid";
-import { isIgnored, matchPerson, parseCell, tagsOf, type ParsedCell, type PersonRef, type Team } from "./parse";
+import { isIgnored, matchPerson, parseCell, tagsOf, type ParsedCell, type PersonRef } from "./parse";
+import type { Team } from "@/core/channels";
 
 export type Entry = { person: PersonRef; parsed: ParsedCell };
 type Matched = { person: PersonRef; row: RowInput; spelling: string };

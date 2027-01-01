@@ -2,22 +2,22 @@
 // Light and dark theme switch.
 
 import { Moon, Sun } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { Button } from "@/components/ui/button";
 
 export function ThemeToggle({ bare }: { bare?: boolean } = {}) {
-  const [dark, setDark] = useState(false);
   const clicks = useRef(0);
   const resetClicks = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => setDark(document.documentElement.dataset.theme === "dark"), []);
   useEffect(() => () => clearTimeout(resetClicks.current), []);
   return (
-    <button
-      aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+    <Button type="button" variant={bare ? "quiet" : "outline"} size={bare ? "icon-sm" : "icon"} aria-label="Switch between light and dark mode"
       onClick={() => {
-        const next = dark ? "light" : "dark";
-        document.documentElement.dataset.theme = next;
+        const root = document.documentElement;
+        const next = root.dataset.theme === "dark" ? "light" : "dark";
+        root.classList.add("theme-switching");
+        root.dataset.theme = next;
+        requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("theme-switching")));
         try { localStorage.setItem("wtl-theme", next); } catch {}
-        setDark(!dark);
 
         clicks.current += 1;
         clearTimeout(resetClicks.current);
@@ -28,12 +28,10 @@ export function ThemeToggle({ bare }: { bare?: boolean } = {}) {
         } else {
           resetClicks.current = setTimeout(() => { clicks.current = 0; resetClicks.current = undefined; }, 1500);
         }
-      }}
-      className={bare
-        ? "flex size-9 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-surface hover:text-ink"
-        : "flex size-10 items-center justify-center rounded-[14px] border border-line bg-surface text-ink-2 hover:bg-sunken"}
-    >
-      {dark ? <Sun className="size-[18px]" strokeWidth={1.6} /> : <Moon className="size-[18px]" strokeWidth={1.6} />}
-    </button>
+      }}>
+      {/* Both icons are drawn and CSS picks one, so the right one is there from the first paint. */}
+      <Sun className="hidden size-[18px] dark:block" strokeWidth={1.6} />
+      <Moon className="size-[18px] dark:hidden" strokeWidth={1.6} />
+    </Button>
   );
 }

@@ -9,6 +9,7 @@ function deps(over: Partial<Deps> = {}) {
     begin: async (e) => { calls.begin.push(e); return 7; },
     finish: async (id, r) => { calls.finish.push([id, r]); },
     secret: async () => "shared-secret",
+    paused: [],
     ...over,
   };
   return { d, calls };
@@ -39,6 +40,12 @@ describe("runAction", () => {
       expect(calls.fetch).toHaveLength(0);
       expect(calls.begin).toHaveLength(0);
     }
+  });
+  it("sends and logs nothing for an action paused in Admin, and still runs the others", async () => {
+    const { d, calls } = deps({ paused: ["kyc"] });
+    expect(await runAction(input(), d)).toMatchObject({ status: 403 });
+    expect([calls.fetch, calls.begin]).toEqual([[], []]);
+    expect("upstream" in await runAction(input(), deps({ paused: ["something-else"] }).d)).toBe(true);
   });
   it("refuses a changing action when the audit row cannot be written, but still lets a report run", async () => {
     const a = deps({ begin: async () => null });

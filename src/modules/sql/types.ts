@@ -10,7 +10,6 @@ export type ParamDef = {
 };
 
 export type SqlTemplate = {
-  id: number;
   key: string;
   title: string;
   description: string;

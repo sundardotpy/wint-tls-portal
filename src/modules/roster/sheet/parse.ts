@@ -1,10 +1,8 @@
 // Turns one cell of the "Roster CX Team" sheet into a roster entry. Pure functions, no I/O, so the
 // rules are unit tested.
 
-export type Team = "ir" | "tl" | "quality" | "operations" | "lnd" | "leadership" | "manager";
-export type Status = "working" | "leave" | "half_day" | "sabbatical" | "maternity" | "extra_day" | "week_off";
-export type Half = "full" | "first_half" | "second_half";
-export type Channel = "chat" | "email" | "calls" | "orm" | "sip" | "repayment" | "mld";
+import type { Channel, Half, Status, Team } from "@/core/channels";
+
 /** Google Sheets colour: components are 0 to 1 and a zero component is left out. */
 export type Fill = { red?: number; green?: number; blue?: number } | undefined;
 

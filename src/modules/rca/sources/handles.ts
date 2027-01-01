@@ -1,25 +1,11 @@
-// Swaps the handles the model asked by for the real customer identifiers. The model never sees the real value.
+// Swaps {{handle}} for the real customer identifier just before a source is called. The model never sees the real value.
 
-/** Replaces a handle in an argument with the value the server holds for it. */
-export function substituteHandles(args: Record<string, unknown>, values: Record<string, string>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(args)) {
-    out[key] = substituteValue(value, values);
+/** A handle the server does not know is left as it is. A plain word ("mobile app") is never touched, only one in braces. */
+export function substituteHandles<T>(value: T, handles: Record<string, string>): T {
+  if (typeof value === "string") return value.replace(/\{\{\s*(\w+)\s*\}\}/g, (whole, h: string) => handles[h] ?? whole) as T;
+  if (Array.isArray(value)) return value.map((v) => substituteHandles(v, handles)) as T;
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, substituteHandles(v, handles)])) as T;
   }
-  return out;
-}
-
-function substituteValue(value: unknown, values: Record<string, string>): unknown {
-  if (typeof value === "string") {
-    if (values[value] !== undefined) return values[value];
-    // A handle inside a longer string: "repayment for primary" becomes "repayment for 9845465983".
-    let out = value;
-    for (const [handle, real] of Object.entries(values)) {
-      out = out.replace(new RegExp(`\\b${handle}\\b`, "g"), real);
-    }
-    return out;
-  }
-  if (Array.isArray(value)) return value.map((v) => substituteValue(v, values));
-  if (value && typeof value === "object") return substituteHandles(value as Record<string, unknown>, values);
   return value;
 }

@@ -1,10 +1,11 @@
 // Root layout: fonts, global styles, page metadata and viewport.
 import type { Metadata, Viewport } from "next";
-// Self-hosted, no Google Fonts call at build time.
-import "@fontsource-variable/geist";
-import "@fontsource-variable/geist-mono";
-import "@fontsource/instrument-serif";
+import { Inter } from "next/font/google";
 import "./globals.css";
+import { ThemeScript } from "./ThemeScript";
+
+// Downloaded at build time and served from our own domain.
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
   title: "CX TL Portal",
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#f5f4ec",
+  themeColor: "#eeeeef",
 };
 
 // Applies the saved theme before first paint so there is no flash.
@@ -22,9 +23,9 @@ const themeScript = `try{var t=localStorage.getItem('wtl-theme');if(t)document.d
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <ThemeScript code={themeScript} />
       </head>
       <body className="min-h-dvh font-sans">{children}</body>
     </html>

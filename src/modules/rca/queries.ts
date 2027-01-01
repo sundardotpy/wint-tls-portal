@@ -4,6 +4,8 @@ import { decryptKey, encryptKey } from "@/core/ai-keys";
 import { pool } from "@/core/db";
 import { revealFound, type Found, type Typed } from "./found";
 import type { PriorSource } from "./harness";
+import { fillSql } from "./query";
+import type { Summary } from "./summary";
 
 export type RcaSession = {
   id: number;
@@ -27,31 +29,6 @@ export type RcaMessage = {
   createdAt: string;
 };
 
-export type RcaCase = {
-  id: number;
-  sessionId: number;
-  caseKey: string;
-  journey: string | null;
-  problem: string;
-  expected: string;
-  actual: string;
-  breakPoint: string | null;
-  breakReason: string;
-  cause: string | null;
-  escalationTrigger: string;
-  action: string;
-  actionOwner: string;
-  actionDue: string | null;
-  outcome: string | null;
-  confidence: string | null;
-  confidenceReason: string;
-  patternTags: string[];
-  confirmedBy: string | null;
-  confirmedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-};
-
 export type RcaEvidence = {
   id: number;
   kind: string;
@@ -62,25 +39,20 @@ export type RcaEvidence = {
   createdAt: string;
 };
 
-/** One record with everything the page shows: write-up, interactive card graph, timeline, tree, and sources. */
-export type RcaCaseDetail = RcaCase & {
-  writeup: string;
-  graph: unknown;
-  timeline: unknown;
-  tree: unknown;
-  sources: unknown;
-};
+/** A saved chat in a list. `day` is the IST date it was last used; `caseKey` is what it was opened with. */
+export type Chat = { id: number; title: string; status: string; caseKey: string | null; day: string; when: string };
 
-export async function listSessions(name: string, limit = 40): Promise<RcaSession[]> {
+export async function listChats(name: string, limit: number): Promise<Chat[]> {
   const r = await pool.query(
-    `select id, name, title, status, confidence, active_case_id as "activeCaseId",
-            created_at::text as "createdAt", updated_at::text as "updatedAt"
-       from rca_sessions
-      where name = $1 and status <> 'archived'
-      order by updated_at desc limit $2`,
+    `select s.id, s.title, s.status, c.case_key as "caseKey",
+            to_char(s.updated_at at time zone 'Asia/Kolkata', 'YYYY-MM-DD') as day,
+            to_char(s.updated_at at time zone 'Asia/Kolkata', 'DD Mon, HH24:MI') as "when"
+       from rca_sessions s left join rca_cases c on c.id = s.active_case_id
+      where s.name = $1 and s.status <> 'archived'
+      order by s.updated_at desc limit $2`,
     [name, limit],
   );
-  return r.rows as RcaSession[];
+  return r.rows as Chat[];
 }
 
 export async function getSession(id: number): Promise<RcaSession | null> {
@@ -103,50 +75,20 @@ export async function listMessages(sessionId: number): Promise<RcaMessage[]> {
   return r.rows as RcaMessage[];
 }
 
-export async function listCases(ownerName: string, limit = 50): Promise<RcaCase[]> {
+/** The chat a saved record belongs to, for links to the old record page. */
+export async function getCaseSession(id: number, ownerName: string): Promise<number | null> {
   const r = await pool.query(
-    `select c.id, c.session_id as "sessionId", c.case_key as "caseKey", c.journey, c.problem, c.expected, c.actual,
-            c.break_point as "breakPoint", c.break_reason as "breakReason", c.cause, c.escalation_trigger as "escalationTrigger",
-            c.action, c.action_owner as "actionOwner", c.action_due::text as "actionDue", c.outcome, c.confidence,
-            c.confidence_reason as "confidenceReason", c.pattern_tags as "patternTags",
-            c.confirmed_by as "confirmedBy", c.confirmed_at::text as "confirmedAt",
-            c.created_at::text as "createdAt", c.updated_at::text as "updatedAt"
-       from rca_cases c
-       join rca_sessions s on s.id = c.session_id
-      where s.name = $1
-      order by c.updated_at desc limit $2`,
-    [ownerName, limit],
+    `select c.session_id as "sessionId" from rca_cases c join rca_sessions s on s.id = c.session_id where c.id = $1 and s.name = $2 and s.status <> 'archived'`,
+    [id, ownerName],
   );
-  return r.rows as RcaCase[];
+  return (r.rows[0] as { sessionId: number } | undefined)?.sessionId ?? null;
 }
 
-export async function getCaseDetail(id: number, ownerName?: string): Promise<RcaCaseDetail | null> {
-  const r = ownerName
-    ? await pool.query(
-        `select c.id, c.session_id as "sessionId", c.case_key as "caseKey", c.journey, c.problem, c.expected, c.actual,
-                c.break_point as "breakPoint", c.break_reason as "breakReason", c.cause, c.escalation_trigger as "escalationTrigger",
-                c.action, c.action_owner as "actionOwner", c.action_due::text as "actionDue", c.outcome, c.confidence,
-                c.confidence_reason as "confidenceReason", c.pattern_tags as "patternTags",
-                c.confirmed_by as "confirmedBy", c.confirmed_at::text as "confirmedAt",
-                c.created_at::text as "createdAt", c.updated_at::text as "updatedAt",
-                c.writeup, c.graph, c.timeline, c.tree, c.sources
-           from rca_cases c
-           join rca_sessions s on s.id = c.session_id
-          where c.id = $1 and s.name = $2`,
-        [id, ownerName],
-      )
-    : await pool.query(
-        `select id, session_id as "sessionId", case_key as "caseKey", journey, problem, expected, actual,
-                break_point as "breakPoint", break_reason as "breakReason", cause, escalation_trigger as "escalationTrigger",
-                action, action_owner as "actionOwner", action_due::text as "actionDue", outcome, confidence,
-                confidence_reason as "confidenceReason", pattern_tags as "patternTags",
-                confirmed_by as "confirmedBy", confirmed_at::text as "confirmedAt",
-                created_at::text as "createdAt", updated_at::text as "updatedAt",
-                writeup, graph, timeline, tree, sources
-           from rca_cases where id = $1`,
-        [id],
-      );
-  return (r.rows[0] as RcaCaseDetail) ?? null;
+/** The summary as the signed-in TL sees it: known customer values filled into the database check. */
+export function showSummary(summary: Summary, handles: Record<string, string>): Summary {
+  return summary.dataCheck
+    ? { ...summary, dataCheck: { ...summary.dataCheck, sql: fillSql(summary.dataCheck.sql, handles) } }
+    : summary;
 }
 
 export async function listEvidence(sessionId: number): Promise<RcaEvidence[]> {
@@ -205,26 +147,25 @@ export async function saveSessionHandles(sessionId: number, values: Record<strin
   ]);
 }
 
-/** Wipes encrypted PII handles and saved source text when a case is confirmed or archived. */
+/** Wipes encrypted PII handles, saved source text and the customer's name when a case is confirmed or archived. */
 export async function wipeSessionHandles(sessionId: number): Promise<void> {
   await pool.query(`update rca_messages set metadata = metadata - 'result' - 'customer' where session_id = $1 and role = 'tool'`, [sessionId]);
+  // The answer keeps its own copy of the name.
+  await pool.query(`update rca_messages set metadata = jsonb_set(metadata, '{found,name}', '""') where session_id = $1 and metadata->'found' ? 'name'`, [sessionId]);
   await pool.query(`update rca_sessions set handles_enc = null, updated_at = now() where id = $1`, [sessionId]);
 }
 
-/** Loads a full session (messages, evidence, active case) for restoring the chat workspace. */
-export async function getSessionDetail(sessionId: number, ownerName?: string) {
+/** A saved chat, ready to show to its TL. An archived one does not open. */
+export async function getSessionDetail(sessionId: number, ownerName: string) {
   const session = await getSession(sessionId);
-  if (!session) return null;
-  if (ownerName && session.name !== ownerName) return null;
-  const [rows, evidence, activeCase, handles] = await Promise.all([
-    listMessages(sessionId),
-    listEvidence(sessionId),
-    session.activeCaseId ? getCaseDetail(session.activeCaseId) : Promise.resolve(null),
-    getSessionHandles(sessionId),
-  ]);
+  if (session?.name !== ownerName || session.status === "archived") return null;
+  const [rows, handles] = await Promise.all([listMessages(sessionId), getSessionHandles(sessionId)]);
   const messages = rows.map((m) => {
-    const found = m.metadata.found as Found | undefined;
-    return found ? { ...m, metadata: { ...m.metadata, found: revealFound(found, handles) } } : m;
+    const { found, summary } = m.metadata as { found?: Found; summary?: Summary };
+    return {
+      ...m,
+      metadata: { ...m.metadata, ...(found && { found: revealFound(found, handles) }), ...(summary && { summary: showSummary(summary, handles) }) },
+    };
   });
-  return { session, messages, evidence, activeCase };
+  return { session, messages };
 }

@@ -17,7 +17,7 @@ export type TemplateProblem = { key: string; problems: string[] };
 /** Active templates. A template that fails validation or the safety lint is held back and reported, never shown. */
 export async function getTemplates(): Promise<{ templates: SqlTemplate[]; problems: TemplateProblem[] }> {
   const r = await pool.query(`
-    select id::int as id, key, title, description, category, risk::text as risk, params, sql_text as "sqlText",
+    select key, title, description, category, risk::text as risk, params, sql_text as "sqlText",
            check_sql as "checkSql", notes
       from sql_templates where is_active order by position, title`);
   const templates: SqlTemplate[] = [];
@@ -34,7 +34,7 @@ export async function getTemplates(): Promise<{ templates: SqlTemplate[]; proble
     ];
     if (found.length) { problems.push({ key, problems: found }); continue; }
     templates.push({
-      id: Number(x.id), key, title: String(x.title), description: String(x.description ?? ""), category: String(x.category),
+      key, title: String(x.title), description: String(x.description ?? ""), category: String(x.category),
       risk, params: params.data, sql: String(x.sqlText),
       checkSql: x.checkSql ? String(x.checkSql) : null, notes: x.notes ? String(x.notes) : null,
     });

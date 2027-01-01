@@ -14,6 +14,7 @@ describe("cleanSheetName", () => {
     expect(cleanSheetName("New Person (12-9) E")).toBe("New Person");
     expect(cleanSheetName("Someone avl in 1st half")).toBe("Someone");
     expect(cleanSheetName("Bhavika - L2")).toBe("Bhavika");
+    expect(cleanSheetName("Druv C")).toBe("Dhruv");
   });
 });
 
@@ -39,5 +40,13 @@ describe("findNewPeople", () => {
     const days = [day("Gone Person C"), day("Old Name - E")];
     const found = findNewPeople(pods, days, people, inactive);
     expect(found.map((p) => [p.name, p.tlId])).toEqual([["New A", 10]]);
+  });
+
+  it("adds Dhruv back and treats Druv as the same person", () => {
+    const people: PersonRef[] = [{ id: 10, name: "Existing TL", team: "tl", aliases: [] }, ...existing];
+    const pods = [{ tl: "Existing TL", members: ["Druv"] }];
+    const days = [day("Dhruv (ORM)"), day("Druv - C")];
+    const found = findNewPeople(pods, days, people, inactive);
+    expect(found).toEqual([{ id: -1, name: "Dhruv", team: "ir", tlName: "Existing TL", tlId: 10, aliases: ["Druv"] }]);
   });
 });

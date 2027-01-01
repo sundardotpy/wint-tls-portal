@@ -11,10 +11,15 @@ export type NewPerson = {
   tlName: string | null;
   /** Real TL id, or the temporary id of a new TL added in the same sync. */
   tlId: number | null;
+  /** Other sheet spellings for the same person, so later syncs match them. */
+  aliases: string[];
 };
 
-/** A cell like "Sheryl (Swap Dhawal)" or "Dhawal C" to the person's name: "Sheryl", "Dhawal". */
-export function cleanSheetName(raw: string): string {
+/** Sheet spellings that are the same person under a cleaner name. */
+const NAME_FIXES: Record<string, string> = { druv: "Dhruv" };
+const EXTRA_ALIASES: Record<string, string[]> = { dhruv: ["Druv"] };
+
+function stripSheetName(raw: string): string {
   let s = raw.replace(/\s+/g, " ").trim();
   s = s.replace(/\s*\([^)]*\)/g, "").trim();
   s = s.replace(/\s+-\s+.*$/, "").trim();
@@ -25,6 +30,12 @@ export function cleanSheetName(raw: string): string {
     s = next;
   }
   return s;
+}
+
+/** A cell like "Sheryl (Swap Dhawal)" or "Dhawal C" to the person's name: "Sheryl", "Dhawal". */
+export function cleanSheetName(raw: string): string {
+  const s = stripSheetName(raw);
+  return NAME_FIXES[norm(s)] ?? s;
 }
 
 const validName = (s: string) => s.length >= 2 && s.length <= 80 && /[A-Za-z]/.test(s);
@@ -72,7 +83,8 @@ export function findNewPeople(pods: Pod[], days: SheetDay[], active: PersonRef[]
       if (existingTl?.team === "tl") tlId = existingTl.id;
       else tlId = ids.get(norm(c.tlName)) ?? null;
     }
-    return { ...c, id, tlId };
+    const aliases = EXTRA_ALIASES[norm(c.name)] ?? [];
+    return { ...c, id, tlId, aliases };
   });
 }
 

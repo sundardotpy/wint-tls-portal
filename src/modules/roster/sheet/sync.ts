@@ -67,7 +67,7 @@ async function plan(date: string, oneDay = false) {
   const newPeople = canAddPeople ? findNewPeople(pods, days, active, rows) : [];
   const people: TeamPerson[] = [
     ...active,
-    ...newPeople.map((x) => ({ id: x.id, name: x.name, team: x.team, aliases: [], tlId: x.tlId })),
+    ...newPeople.map((x) => ({ id: x.id, name: x.name, team: x.team, aliases: x.aliases, tlId: x.tlId })),
   ];
   const all = combos(days, people);
   const asked = [...all].filter(([k]) => !answers.has(k));
@@ -89,7 +89,7 @@ async function plan(date: string, oneDay = false) {
   const hash = createHash("sha256").update(JSON.stringify([
     teams,
     built.map((d) => [d.date, d.entries.map((e) => [e.person.id, fingerprint(e.parsed)])]),
-    newPeople.map((x) => [x.id, x.name, x.team, x.tlId]),
+    newPeople.map((x) => [x.id, x.name, x.team, x.tlId, x.aliases]),
   ])).digest("hex").slice(0, 16);
   return { built, hash, aiNote, kinds: all.size, teams, notes, newPeople };
 }
@@ -193,10 +193,10 @@ async function addNewPeople(people: NewPerson[]) {
       }
       const ins = await db.query(
         `insert into people (name, team, level, tl_id, joined_on, aliases, is_calling_team, week_off_type)
-         values ($1, $2::team_kind, null, $3, $4::date, '{}'::text[], false, 'rotating')
+         values ($1, $2::team_kind, null, $3, $4::date, $5::text[], false, 'rotating')
          on conflict (name) do nothing
          returning id`,
-        [p.name, p.team, tlId, joinedOn],
+        [p.name, p.team, tlId, joinedOn, p.aliases],
       );
       if (ins.rowCount) {
         const id = Number(ins.rows[0].id);

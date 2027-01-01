@@ -121,7 +121,7 @@ describe("emailLoads", () => {
     ...partial,
   });
 
-  it("pins agents with In inbox > 0 first, counts OPEN + Customer reponded + WAITING_ON_AGENT, and combines closed today", () => {
+  it("shows only agents with In inbox > 0, counts OPEN + Customer reponded + WAITING_ON_AGENT, and counts answered today without the closed rollup", () => {
     const irs = [
       { id: 1, name: "Asha", aliases: [], joinedOn: null },
       { id: 2, name: "Pooja Verma", aliases: ["Pooja"], joinedOn: null },
@@ -146,16 +146,16 @@ describe("emailLoads", () => {
       email({ ticket_id: "e7", short_id: 107, assigned_human_agent: null, resolution_status: CUSTOMER_RESPONDED }),
       email({ ticket_id: "e8", short_id: 108, assigned_human_agent: "Asha", resolution_status: "Answered" }),
     ];
-    const closedEmailsToday: EmailConversation[] = [
+    const answeredEmailsToday: EmailConversation[] = [
       ...Array.from({ length: 4 }, (_, i) => email({ ticket_id: `c${i}`, short_id: 200 + i, assigned_human_agent: "Pooja", resolution_status: "CLOSED", closed_at: "2026-12-22T14:00:00Z" })),
       email({ ticket_id: "c-prev", short_id: 299, assigned_human_agent: "Asha", resolution_status: "CLOSED", closed_at: "2026-12-21T18:29:00Z" }),
     ];
 
-    const res = emailLoads({ rows, irs, perfRows, activeEmails, closedEmailsToday, today: "2026-12-22", overdueMinutes: 1440, now });
-    expect(res.loads.map((l) => l.name)).toEqual(["Pooja Verma", "Divya Dalmia", "Lead User", "Asha"]);
-    expect(res.loads[0]).toMatchObject({ inInbox: 3, takenToday: 7, closedToday: 4, status: "ONLINE" });
-    expect(res.loads[1]).toMatchObject({ inInbox: 1, takenToday: 4, closedToday: 2, status: "BREAK" });
-    expect(res.loads[3]).toMatchObject({ inInbox: 0, takenToday: 0, closedToday: 0 });
+    const res = emailLoads({ rows, irs, perfRows, activeEmails, answeredEmailsToday, today: "2026-12-22", overdueMinutes: 1440, now });
+    expect(res.loads.map((l) => l.name)).toEqual(["Pooja Verma", "Divya Dalmia", "Lead User"]);
+    expect(res.loads[0]).toMatchObject({ inInbox: 3, takenToday: 7, answeredToday: 4, status: "ONLINE" });
+    expect(res.loads[1]).toMatchObject({ inInbox: 1, takenToday: 4, answeredToday: 0, status: "BREAK" });
+    expect(res.loads[2]).toMatchObject({ inInbox: 1, takenToday: 0, answeredToday: 0, status: "OFFLINE" });
     expect(res.summary).toEqual({
       agentsWithInbox: 3,
       totalAssignedInbox: 5,

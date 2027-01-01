@@ -4,7 +4,7 @@ import { getControls } from "@/core/config";
 import { addDays, todayIST } from "@/core/dates";
 import { openMcp } from "@/modules/composio/client";
 import { accessToken, BASE } from "@/modules/robylon/connection";
-import type { AvailabilityRow, Held } from "./agents";
+import { nameKey, type AvailabilityRow, type Held } from "./agents";
 import { EMAIL_CHANNEL, EMAIL_INBOX_STATUSES, type EmailConversation, type PerfRow } from "./emails";
 import { idleChats, lastSender, retry, type From, type HeldSearch, type Overdue } from "./overdue";
 import type { QueueSearch } from "./queue";
@@ -90,7 +90,42 @@ async function read() {
     }, 6),
     [1000, 3000],
   ).catch(() => [] as EmailConversation[]);
-  return { day, rows, held, taken, queue, perf, activeEmails, closedEmailsToday, readAt: new Date() };
+  const answeredEmailsToday = await answeredClosedEmails(call, closedEmailsToday);
+  return { day, rows, held, taken, queue, perf, activeEmails, answeredEmailsToday, readAt: new Date() };
+}
+
+// Closed emails only count as answered today when our side sent the last reply: a status change with no reply
+// (often unassigned straight after) must not show up in the Answered today column.
+const emailSenders = new Map<string, From>();
+
+async function answeredClosedEmails(call: Call, closed: EmailConversation[]) {
+  const candidates = closed.filter((c) => {
+    const rawAgent = c.assigned_human_agent?.trim() ?? "";
+    return Boolean(rawAgent && nameKey(rawAgent) !== "unassigned");
+  });
+  if (!candidates.length) return [];
+  const answered: EmailConversation[] = [];
+  const giveUpAt = Date.now() + 30_000;
+  for (let i = 0; i < candidates.length; i += 4) {
+    const batch = await Promise.all(candidates.slice(i, i + 4).map(async (c) => {
+      const key = `${c.ticket_id}:${c.last_activity_at ?? c.closed_at ?? ""}`;
+      let from = emailSenders.get(key);
+      if (from === undefined) {
+        const read = async () => lastSender((await call<{ turns: { author_type: string }[] }>("get_conversation", { ticket_id: c.ticket_id })).turns);
+        try {
+          from = await retry(read, Date.now() < giveUpAt ? [1000, 3000] : []);
+          if (emailSenders.size > 500) emailSenders.clear();
+          emailSenders.set(key, from);
+        } catch (e) {
+          console.warn(`Analytics: could not read email ${c.short_id}: ${e instanceof Error ? e.message : e}`);
+          from = null;
+        }
+      }
+      return from === "us" ? c : null;
+    }));
+    answered.push(...batch.filter((c): c is EmailConversation => c !== null));
+  }
+  return answered;
 }
 
 // Who spoke last on a chat cannot change unless its last activity does, so each transcript is read once.

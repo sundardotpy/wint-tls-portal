@@ -1,4 +1,4 @@
-// Pure email workload aggregation from Robylon MCP (availability, AGENT_PERFORMANCE daily rollup, and active/closed email searches).
+// Pure email workload aggregation from Robylon MCP (availability, AGENT_PERFORMANCE daily rollup, and active/answered email searches).
 import { todayIST } from "@/core/dates";
 import { matchIrsToAvailability, nameKey, type AvailabilityRow, type Ir } from "./agents";
 
@@ -36,7 +36,7 @@ export type EmailAgentLoad = {
   status: string;
   inInbox: number;
   takenToday: number;
-  closedToday: number;
+  answeredToday: number;
   held: EmailConversation[];
 };
 
@@ -90,7 +90,8 @@ export function emailLoads(input: {
   irs: Ir[];
   perfRows: PerfRow[];
   activeEmails: EmailConversation[];
-  closedEmailsToday: EmailConversation[];
+  /** Closed emails today where our side sent the last reply. */
+  answeredEmailsToday: EmailConversation[];
   today: string;
   /** An email open this long is overdue. */
   overdueMinutes: number;
@@ -108,8 +109,7 @@ export function emailLoads(input: {
     robylon: string;
     status: string;
     takenToday: number;
-    perfClosed: number;
-    searchClosed: number;
+    answeredToday: number;
     held: EmailConversation[];
   };
 
@@ -127,8 +127,7 @@ export function emailLoads(input: {
       robylon: rbName,
       status: row?.agent_status.name ?? "OFFLINE",
       takenToday: 0,
-      perfClosed: 0,
-      searchClosed: 0,
+      answeredToday: 0,
       held: [],
     });
     for (const alias of [ir.name, ...ir.aliases, rbName]) {
@@ -153,8 +152,7 @@ export function emailLoads(input: {
         robylon: clean,
         status: avail?.agent_status.name ?? "OFFLINE",
         takenToday: 0,
-        perfClosed: 0,
-        searchClosed: 0,
+        answeredToday: 0,
         held: [],
       };
       buckets.set(rbKey, b);
@@ -165,16 +163,14 @@ export function emailLoads(input: {
 
   for (const p of input.perfRows) {
     const taken = p.inflow?.emails?.new_assigned ?? 0;
-    const closed = p.tickets_closed?.emails?.number ?? 0;
     const k = nameKey(p.agent_name);
-    if (!aliasToKey.has(k) && taken === 0 && closed === 0) continue;
+    if (!aliasToKey.has(k) && taken === 0) continue;
     const b = ensureAgent(p.agent_name);
     b.takenToday = Math.max(b.takenToday, taken);
-    b.perfClosed = Math.max(b.perfClosed, closed);
   }
 
   const activeEmails = dedupeEmails(input.activeEmails);
-  const closedEmails = dedupeEmails(input.closedEmailsToday);
+  const answeredEmails = dedupeEmails(input.answeredEmailsToday);
 
   let unassignedOpen = 0;
   let customerResponded = 0;
@@ -206,14 +202,16 @@ export function emailLoads(input: {
     if (item.minutes >= input.overdueMinutes) overdue.push(item);
   }
 
-  for (const c of closedEmails) {
+  for (const c of answeredEmails) {
     const rawAgent = c.assigned_human_agent?.trim() ?? "";
     if (!rawAgent || nameKey(rawAgent) === "unassigned") continue;
     if (c.closed_at && todayIST(new Date(c.closed_at)) !== input.today) continue;
-    ensureAgent(rawAgent).searchClosed += 1;
+    ensureAgent(rawAgent).answeredToday += 1;
   }
 
+  // Only agents with emails currently in their inbox belong in the email analytics section.
   const loads: EmailAgentLoad[] = [...buckets.values()]
+    .filter((b) => b.held.length > 0)
     .map((b) => ({
       key: b.key,
       personId: b.personId,
@@ -222,30 +220,23 @@ export function emailLoads(input: {
       status: b.status,
       inInbox: b.held.length,
       takenToday: b.takenToday,
-      closedToday: Math.max(b.perfClosed, b.searchClosed),
+      answeredToday: b.answeredToday,
       held: b.held,
     }))
-    // Default view pins everyone holding active inbox emails to the top, descending by load.
-    .sort((a, b) => {
-      const aHas = a.inInbox > 0 ? 1 : 0;
-      const bHas = b.inInbox > 0 ? 1 : 0;
-      if (aHas !== bHas) return bHas - aHas;
-      return b.inInbox - a.inInbox || b.takenToday - a.takenToday || b.closedToday - a.closedToday || a.name.localeCompare(b.name);
-    });
+    .sort((a, b) =>
+      b.inInbox - a.inInbox || b.takenToday - a.takenToday || b.answeredToday - a.answeredToday || a.name.localeCompare(b.name));
 
   overdue.sort((a, b) => b.minutes - a.minutes);
   toPull.sort((a, b) => b.minutes - a.minutes);
 
   const byRobylonName = new Map<string, number>();
   for (const l of loads) {
-    if (l.inInbox > 0) {
-      byRobylonName.set(nameKey(l.name), l.inInbox);
-      byRobylonName.set(nameKey(l.robylon), l.inInbox);
-    }
+    byRobylonName.set(nameKey(l.name), l.inInbox);
+    byRobylonName.set(nameKey(l.robylon), l.inInbox);
   }
 
   const summary: EmailSummary = {
-    agentsWithInbox: loads.filter((l) => l.inInbox > 0).length,
+    agentsWithInbox: loads.length,
     totalAssignedInbox: loads.reduce((n, l) => n + l.inInbox, 0),
     unassignedOpen,
     customerResponded,

@@ -30,6 +30,8 @@ export type ActionDef = {
   query?: Record<string, string>;
   /** Changes the customer's data (the button is red, and it does not run without an audit row). Reports have none. */
   changes?: true;
+  /** Answers with links to the customer's identity documents: shown as downloads, never as raw text, and not run without an audit row. */
+  documents?: true;
   /** Sends the shared admin API secret (kept on the admin page) as the admin-api-secret header. */
   secret?: boolean;
   /** The field recorded in the audit log as who it was done to. */
@@ -44,6 +46,7 @@ export const ACTIONS: ActionDef[] = [
   { key: "taxation", group: "reports", label: "Taxation report", blurb: "The user's taxation report.", method: "GET", host: "elb", path: "/admin/users/{userId}/taxation-report", fields: [userId], target: "userId" },
   { key: "master", group: "reports", label: "Master report", blurb: "The user's master report.", method: "GET", host: "elb", path: "/admin/users/{userId}/master-report", fields: [userId], target: "userId" },
 
+  { key: "kycDocs", group: "kyc", label: "KYC documents", blurb: "Download the user's PAN, Aadhaar and bank documents.", method: "GET", host: "elb", path: "/admin/kyc/users/{userId}/docs", fields: [userId], documents: true, target: "userId" },
   { key: "acf", group: "kyc", label: "Account closing form link", blurb: "Creates the account closing form for a user.", method: "POST", host: "api", path: "/admin/kyc/account-closing-form",
     fields: [inBody({ ...userId }), { key: "accountClosureReason", label: "Closure reason", kind: "text", to: "body", placeholder: "Demat Account not required" }], changes: true, target: "userId" },
   { key: "nominee", group: "kyc", label: "Nominee reset", blurb: "Deletes the user's nominee (product OBP) so they can add it again.", method: "DELETE", host: "elb", path: "/admin/kyc/users/{userId}/delete-nominee", query: { product: "OBP" }, fields: [userId], changes: true, target: "userId" },
@@ -65,6 +68,9 @@ export const ACTIONS: ActionDef[] = [
   { key: "reactivate", group: "account", label: "Account reactivation", blurb: "Reactivates a closed account.", method: "PUT", host: "liquid", path: "/admin/users/reactivate-user", secret: true,
     fields: [inBody({ ...userId }), { key: "mobileNumber", label: "Mobile number", kind: "mobile", to: "body" }, { key: "email", label: "Email", kind: "email", to: "body" }], changes: true, target: "userId" },
 ];
+
+/** The label inside a sentence: "Nominee reset" becomes "nominee reset", but "KYC reset" keeps its capitals. */
+export const labelInText = (label: string) => label.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
 
 export const actionByKey = (key: string) => ACTIONS.find((a) => a.key === key);
 

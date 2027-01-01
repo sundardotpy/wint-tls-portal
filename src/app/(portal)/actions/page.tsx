@@ -1,4 +1,4 @@
-// Route /actions: the usual Wint admin API actions (reports, KYC resets, SIP changes, OTP and reactivation), run with the TL's own agent ID
+// Route /actions: the usual Wint admin API actions (reports, KYC docs and resets, SIP changes, OTP and reactivation), run with the TL's own agent ID
 // and auth code, which stay in their browser. Every change is logged (Admin > Activity).
 import { requireSession } from "@/core/auth";
 import { getControls } from "@/core/config";

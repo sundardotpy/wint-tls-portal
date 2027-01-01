@@ -1,6 +1,6 @@
 // Checks the runner: nothing is sent on bad input or a missing audit row, the audit row is written first, and the token never leaks.
 import { describe, expect, it, vi } from "vitest";
-import { runAction, type Deps, type RunInput } from "./runner";
+import { downloadDocument, runAction, type Deps, type RunInput } from "./runner";
 
 function deps(over: Partial<Deps> = {}) {
   const calls: { begin: unknown[]; finish: unknown[]; fetch: [string, RequestInit][] } = { begin: [], finish: [], fetch: [] };
@@ -54,6 +54,11 @@ describe("runAction", () => {
     const b = deps({ begin: async () => null });
     expect("upstream" in (await runAction(input({ action: "master", fields: { userId: "1" } }), b.d))).toBe(true);
   });
+  it("does not look up KYC documents when the audit row cannot be written", async () => {
+    const { d, calls } = deps({ begin: async () => null });
+    expect(await runAction(input({ action: "kycDocs", fields: { userId: "1" } }), d)).toMatchObject({ status: 503 });
+    expect(calls.fetch).toHaveLength(0);
+  });
   it("needs the shared secret for reactivation and sends it", async () => {
     const reactivate = input({ action: "reactivate", fields: { userId: "1", mobileNumber: "9008226810", email: "a@b.co" } });
     const none = deps({ secret: async () => undefined });
@@ -70,5 +75,33 @@ describe("runAction", () => {
     const redir = deps({ fetch: (async () => new Response(null, { status: 302, headers: { location: "https://evil.example" } })) as unknown as typeof fetch });
     expect(await runAction(input(), redir.d)).toMatchObject({ status: 502 });
     expect(redir.calls.finish).toEqual([[7, { ok: false, status: 302, detail: "redirected" }]]);
+  });
+});
+
+describe("downloadDocument", () => {
+  const url = "https://wobp-user-kyc-documents.s3.ap-south-1.amazonaws.com/abc/aadhaar/AADHAAR.pdf?X-Amz-Signature=SIGNED";
+  const ask = (o: object = {}) => ({ who: "Sundar", userId: "1249422", url, ...o });
+
+  it("logs who downloaded which file, without the signature, and returns the file", async () => {
+    const { d, calls } = deps();
+    expect("upstream" in (await downloadDocument(ask(), d))).toBe(true);
+    expect(calls.begin).toEqual([{ who: "Sundar", action: "kycDocsDownload", target: "1249422" }]);
+    expect(calls.finish).toEqual([[7, { ok: true, status: 200, detail: "/abc/aadhaar/AADHAAR.pdf" }]]);
+    expect(calls.fetch[0][1].redirect).toBe("manual");
+  });
+  it("fetches nothing from another host, for a bad user ID, when paused, or without an audit row", async () => {
+    for (const [req, over, status] of [
+      [ask({ url: "https://checkip.amazonaws.com/" }), {}, 400], [ask({ userId: "1x" }), {}, 400], [ask({ userId: undefined }), {}, 400],
+      [ask(), { paused: ["kycDocs"] }, 403], [ask(), { begin: async () => null }, 503],
+    ] as [ReturnType<typeof ask>, Partial<Deps>, number][]) {
+      const { d, calls } = deps(over);
+      expect(await downloadDocument(req, d)).toMatchObject({ status });
+      expect(calls.fetch).toHaveLength(0);
+    }
+  });
+  it("says an expired link has expired, and logs it as failed", async () => {
+    const { d, calls } = deps({ fetch: (async () => new Response("<Error/>", { status: 403 })) as unknown as typeof fetch });
+    expect(await downloadDocument(ask(), d)).toMatchObject({ status: 502, error: expect.stringContaining("expired") });
+    expect(calls.finish).toEqual([[7, { ok: false, status: 403, detail: "/abc/aadhaar/AADHAAR.pdf" }]]);
   });
 });

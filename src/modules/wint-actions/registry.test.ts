@@ -19,6 +19,10 @@ describe("buildRequest, one per request in the collection", () => {
     expect(t.r.headers["X-AUTH-TOKEN"]).toBe("tok_ABC-123");
     expect(make("master", { userId: "1430643" }).path).toBe("/admin/users/1430643/master-report");
   });
+  it("KYC documents is a GET with the user in the path", () => {
+    const t = make("kycDocs", { userId: "1249422" });
+    expect([t.r.method, t.host, t.path, t.query, t.body]).toEqual(["GET", "elb.api.wintwealth.com", "/admin/kyc/users/1249422/docs", { agentId: "333" }, undefined]);
+  });
   it("ACF link goes to api.wintwealth.com with a numeric userId and the reason in the body", () => {
     const t = make("acf", { userId: "2515775", accountClosureReason: "Demat Account not required" });
     expect([t.r.method, t.host, t.path, t.query]).toEqual(["POST", "api.wintwealth.com", "/admin/kyc/account-closing-form", { agentId: "333" }]);
@@ -82,8 +86,8 @@ describe("validateFields", () => {
 });
 
 describe("changes, target and auth", () => {
-  it("marks every action as a change except the two reports", () => {
-    expect(ACTIONS.filter((a) => !a.changes).map((a) => a.key)).toEqual(["taxation", "master"]);
+  it("marks every action as a change except the reports and KYC documents", () => {
+    expect(ACTIONS.filter((a) => !a.changes).map((a) => a.key)).toEqual(["taxation", "master", "kycDocs"]);
   });
   it("logs the user ID, but only the last four digits of a mobile number", () => {
     expect(targetOf(actionByKey("kyc")!, { userId: 2690082 })).toBe("2690082");
@@ -105,6 +109,6 @@ describe("groups", () => {
     expect(parseGroup("nonsense")).toBe("reports");
     expect(parseGroup(undefined)).toBe("reports");
     expect(new Set(ACTIONS.map((a) => a.group))).toEqual(new Set(["reports", "kyc", "sip", "account"]));
-    expect(ACTIONS).toHaveLength(12);
+    expect(ACTIONS).toHaveLength(13);
   });
 });

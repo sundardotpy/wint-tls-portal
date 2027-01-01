@@ -44,6 +44,7 @@ export const ACTIONS: ActionDef[] = [
   { key: "taxation", group: "reports", label: "Taxation report", blurb: "The user's taxation report.", method: "GET", host: "elb", path: "/admin/users/{userId}/taxation-report", fields: [userId], target: "userId" },
   { key: "master", group: "reports", label: "Master report", blurb: "The user's master report.", method: "GET", host: "elb", path: "/admin/users/{userId}/master-report", fields: [userId], target: "userId" },
 
+  { key: "kycDocs", group: "kyc", label: "KYC documents", blurb: "Shows the user's KYC documents.", method: "GET", host: "elb", path: "/admin/kyc/users/{userId}/docs", fields: [userId], target: "userId" },
   { key: "acf", group: "kyc", label: "Account closing form link", blurb: "Creates the account closing form for a user.", method: "POST", host: "api", path: "/admin/kyc/account-closing-form",
     fields: [inBody({ ...userId }), { key: "accountClosureReason", label: "Closure reason", kind: "text", to: "body", placeholder: "Demat Account not required" }], changes: true, target: "userId" },
   { key: "nominee", group: "kyc", label: "Nominee reset", blurb: "Deletes the user's nominee (product OBP) so they can add it again.", method: "DELETE", host: "elb", path: "/admin/kyc/users/{userId}/delete-nominee", query: { product: "OBP" }, fields: [userId], changes: true, target: "userId" },

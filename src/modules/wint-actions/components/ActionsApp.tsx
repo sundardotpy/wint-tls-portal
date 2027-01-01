@@ -7,6 +7,7 @@ import { cn } from "@/core/ui/cn";
 import { NavSegmented } from "@/core/ui/Segmented";
 import { openSettings } from "@/core/shell/settings-events";
 import { ACTIONS, GROUPS, validateFields, type ActionDef, type Group } from "../registry";
+import { allowedDownloadUrl, downloadHref, downloadLinksFromJson, fileNameFromUrl, linkLabel, type DownloadLink } from "../download";
 import { CredsForm, useCreds, type Creds } from "../creds";
 
 /** Shown only until an agent ID and auth code are saved; after that they are changed in Settings > Wint auth code. */
@@ -23,13 +24,11 @@ function CredentialsCard(c: ReturnType<typeof useCreds>) {
 
 const input = "min-h-11 w-full rounded-[14px] border border-line bg-surface px-3.5 text-base outline-none focus:border-ink md:text-sm";
 
-type Result = { ok: boolean; headline: string; /** Wint refused the auth code: offer to update it. */ authExpired?: boolean; text?: string; fileUrl?: string; fileName?: string; /** A report link Wint gave us: download it now and copy it. */ report?: boolean };
+type Result = { ok: boolean; headline: string; /** Wint refused the auth code: offer to update it. */ authExpired?: boolean; text?: string; fileUrl?: string; fileName?: string; /** A report link Wint gave us: download it now and copy it. */ report?: boolean; links?: DownloadLink[] };
 
-/** Reports come back as {reportUrl}, a signed download link. Only follow an https link on Amazon's storage. */
+/** Reports come back as {reportUrl}, a signed download link on Amazon's storage. */
 function reportLink(j: unknown): URL | null {
-  const u = (j as { reportUrl?: unknown } | null)?.reportUrl;
-  if (typeof u !== "string") return null;
-  try { const url = new URL(u); return url.protocol === "https:" && /\.amazonaws\.com$/.test(url.hostname) ? url : null; } catch { return null; }
+  return allowedDownloadUrl((j as { reportUrl?: unknown } | null)?.reportUrl);
 }
 
 const WHY: Record<number, string> = { 401: "Your auth code has expired or was not accepted.", 403: "Wint did not allow this for your agent ID or auth code.", 404: "Wint could not find that. Check the ID.", 400: "Wint refused the request.", 422: "Wint refused the request." };
@@ -56,12 +55,13 @@ async function send(def: ActionDef, values: Record<string, string>, creds: Creds
   const status = Number(res.headers.get("x-wint-status")), ok = status >= 200 && status < 300, type = res.headers.get("content-type") ?? "";
   if (/json|text/.test(type) || status === 204) {
     const raw = status === 204 ? "" : await res.text();
-    let text = raw, said = "";
+    let text = raw, said = "", links: DownloadLink[] = [];
     try {
       const j = JSON.parse(raw), link = ok ? reportLink(j) : null;
-      if (link) return { ok, headline: "Report downloading.", fileUrl: link.href, fileName: decodeURIComponent(link.pathname.split("/").pop() ?? "report"), report: true };
+      if (link) return { ok, headline: "Report downloading.", fileUrl: link.href, fileName: fileNameFromUrl(link, "report"), report: true };
+      if (ok) links = downloadLinksFromJson(j);
       text = JSON.stringify(j, null, 2); if (!ok && typeof j?.message === "string") said = ` "${j.message}"`; } catch { /* not JSON: show as it came */ }
-    return { ok, status, headline: ok ? `Done (${status})` : `Wint said ${status}.${said} ${WHY[status] ?? ""}`.trim(), text: text.slice(0, 20_000) || undefined };
+    return { ok, status, headline: ok ? `Done (${status})` : `Wint said ${status}.${said} ${WHY[status] ?? ""}`.trim(), text: text.slice(0, 20_000) || undefined, links: links.length ? links : undefined };
   }
   const headline = ok ? `Done (${status})` : `Wint said ${status}. ${WHY[status] ?? ""}`.trim();
   const blob = await res.blob();
@@ -119,6 +119,15 @@ function ActionCard({ def, creds, onCopied }: { def: ActionDef; creds: Creds | n
           <p className="font-medium">{res.headline}</p>
           {res.authExpired && <button type="button" onClick={() => openSettings("wint")} className="mt-2 rounded-full bg-leave px-3.5 py-1.5 text-[13px] font-semibold text-on-brand hover:opacity-90">Update auth code</button>}
           {res.fileUrl && <a href={res.fileUrl} download={res.fileName} rel="noopener" className="mt-2 inline-block break-all font-semibold underline">{res.report ? "Download again" : "Download"} {res.fileName}</a>}
+          {res.links?.length ? (
+            <div className="mt-2 flex flex-col gap-1.5">
+              {res.links.map((l) => (
+                <a key={l.url} href={downloadHref(l.url)} download={l.fileName} rel="noopener" className="break-all font-semibold underline">
+                  Download {linkLabel(l.key)} ({l.fileName})
+                </a>
+              ))}
+            </div>
+          ) : null}
           {res.text && <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-[10px] bg-surface p-3 font-mono text-[12px] leading-5 text-ink">{res.text}</pre>}
         </div>
       )}

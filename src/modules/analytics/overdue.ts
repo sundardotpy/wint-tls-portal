@@ -15,10 +15,20 @@ export function idleChats(search: HeldSearch, overMinutes: number, now = new Dat
   });
 }
 
+export type Turn = { author_type?: string | null; sender_type?: string | null; role?: string | null };
+
+const authorOf = (t: Turn) => (t.author_type ?? t.sender_type ?? t.role ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+const SYSTEM_AUTHORS = new Set(["system", "note", "internal_note"]);
+const CUSTOMER_AUTHORS = new Set(["customer", "user", "contact", "requester", "end_user", "visitor"]);
+
 /** Who spoke last, ignoring system lines. The bot counts as us. */
-export function lastSender(turns: { author_type: string }[]): From {
-  const last = turns.findLast((t) => t.author_type !== "system");
-  return !last ? null : last.author_type === "customer" ? "customer" : "us";
+export function lastSender(turns: Turn[]): From {
+  const last = turns.findLast((t) => {
+    const author = authorOf(t);
+    return Boolean(author) && !SYSTEM_AUTHORS.has(author);
+  });
+  if (!last) return null;
+  return CUSTOMER_AUTHORS.has(authorOf(last)) ? "customer" : "us";
 }
 
 /** Customers left waiting first, then the longest quiet. */

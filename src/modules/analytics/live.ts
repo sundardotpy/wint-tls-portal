@@ -4,9 +4,9 @@ import { getControls } from "@/core/config";
 import { addDays, todayIST } from "@/core/dates";
 import { openMcp } from "@/modules/composio/client";
 import { accessToken, BASE } from "@/modules/robylon/connection";
-import { nameKey, type AvailabilityRow, type Held } from "./agents";
-import { EMAIL_CHANNEL, EMAIL_INBOX_STATUSES, type EmailConversation, type PerfRow } from "./emails";
-import { idleChats, lastSender, retry, type From, type HeldSearch, type Overdue } from "./overdue";
+import type { AvailabilityRow, Held } from "./agents";
+import { ANSWERED_STATUS, EMAIL_CHANNEL, EMAIL_INBOX_STATUSES, emailAgentName, type EmailConversation, type PerfRow } from "./emails";
+import { idleChats, lastSender, retry, type From, type HeldSearch, type Overdue, type Turn } from "./overdue";
 import type { QueueSearch } from "./queue";
 
 const WORKSPACE = "869519a6-ac5d-4ace-8694-a0f4667bd3bb"; // wintwealth, Asia/Kolkata
@@ -73,7 +73,7 @@ async function read() {
     [1000, 3000],
   ).catch(() => [] as PerfRow[]);
   const activeEmails = await retry(
-    () => searchAll<EmailConversation>(call, {
+    () => searchEmails(call, {
       start_date: addDays(day, -7),
       end_date: day,
       sort: "chat_first_user_message_at",
@@ -82,46 +82,58 @@ async function read() {
     }, 10),
     [1000, 3000],
   ).catch(() => [] as EmailConversation[]);
-  const closedEmailsToday = await retry(
-    () => searchAll<EmailConversation>(call, {
+  const answeredToday = await retry(
+    () => searchEmails(call, {
       start_date: day,
       end_date: day,
-      filters: { channels: [...EMAIL_CHANNEL], chat_status: ["CLOSED"], date_range_type: "CLOSED_AT" },
+      filters: { channels: [...EMAIL_CHANNEL], chat_status: [ANSWERED_STATUS] },
     }, 6),
     [1000, 3000],
   ).catch(() => [] as EmailConversation[]);
-  const answeredEmailsToday = await answeredClosedEmails(call, closedEmailsToday);
+  const answeredEmailsToday = await answeredByUs(call, answeredToday);
   return { day, rows, held, taken, queue, perf, activeEmails, answeredEmailsToday, readAt: new Date() };
 }
 
-// Closed emails only count as answered today when our side sent the last reply: a status change with no reply
-// (often unassigned straight after) must not show up in the Answered today column.
+type RawEmail = Partial<EmailConversation> & Pick<EmailConversation, "ticket_id" | "short_id"> & { chat_status?: string | null; status?: string | null };
+type ConversationPayload = { turns?: Turn[]; data?: { turns?: Turn[] } };
+
+async function searchEmails(call: Call, args: object, maxPages: number) {
+  const rows = await searchAll<RawEmail>(call, args, maxPages);
+  return rows.map((c) => ({ ...c, resolution_status: c.resolution_status ?? c.chat_status ?? c.status ?? "" }) as EmailConversation);
+}
+
+const turnsOf = (r: ConversationPayload) => (Array.isArray(r.turns) ? r.turns : Array.isArray(r.data?.turns) ? r.data.turns : []);
+const rateLimited = (e: unknown) => /429|rate limit|too many requests/i.test(e instanceof Error ? e.message : String(e));
+
+// Answered emails count when a human agent is on the ticket and our side sent the last reply. The Answered status
+// already means our team replied; the transcript catches status changes whose last message is still the customer's.
+// If Robylon's per-connection rate limit stops the transcript reads, the remaining Answered emails still count.
 const emailSenders = new Map<string, From>();
 
-async function answeredClosedEmails(call: Call, closed: EmailConversation[]) {
-  const candidates = closed.filter((c) => {
-    const rawAgent = c.assigned_human_agent?.trim() ?? "";
-    return Boolean(rawAgent && nameKey(rawAgent) !== "unassigned");
-  });
+async function answeredByUs(call: Call, emails: EmailConversation[]) {
+  const candidates = emails.filter((c) => c.resolution_status === ANSWERED_STATUS && emailAgentName(c));
   if (!candidates.length) return [];
   const answered: EmailConversation[] = [];
-  const giveUpAt = Date.now() + 30_000;
+  const giveUpAt = Date.now() + 20_000;
+  let stop = false;
   for (let i = 0; i < candidates.length; i += 4) {
     const batch = await Promise.all(candidates.slice(i, i + 4).map(async (c) => {
+      if (stop) return c;
       const key = `${c.ticket_id}:${c.last_activity_at ?? c.closed_at ?? ""}`;
       let from = emailSenders.get(key);
       if (from === undefined) {
-        const read = async () => lastSender((await call<{ turns: { author_type: string }[] }>("get_conversation", { ticket_id: c.ticket_id })).turns);
+        const read = async () => lastSender(turnsOf(await call<ConversationPayload>("get_conversation", { ticket_id: c.ticket_id })));
         try {
-          from = await retry(read, Date.now() < giveUpAt ? [1000, 3000] : []);
+          from = await retry(read, Date.now() < giveUpAt ? [500, 1500] : []);
           if (emailSenders.size > 500) emailSenders.clear();
           emailSenders.set(key, from);
         } catch (e) {
+          if (rateLimited(e)) stop = true;
           console.warn(`Analytics: could not read email ${c.short_id}: ${e instanceof Error ? e.message : e}`);
-          from = null;
+          return c;
         }
       }
-      return from === "us" ? c : null;
+      return from === "customer" ? null : c;
     }));
     answered.push(...batch.filter((c): c is EmailConversation => c !== null));
   }
@@ -147,7 +159,7 @@ async function readOverdue() {
       const key = `${c.ticket_id}:${c.last_activity_at}`;
       let from = senders.get(key);
       if (from === undefined) {
-        const read = async () => lastSender((await call<{ turns: { author_type: string }[] }>("get_conversation", { ticket_id: c.ticket_id })).turns);
+        const read = async () => lastSender(turnsOf(await call<ConversationPayload>("get_conversation", { ticket_id: c.ticket_id })));
         try {
           from = await retry(read, Date.now() < giveUpAt ? [1000, 3000] : []);
           if (senders.size > 500) senders.clear();

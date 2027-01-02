@@ -5,6 +5,7 @@ import { matchIrsToAvailability, nameKey, type AvailabilityRow, type Ir } from "
 export const EMAIL_CHANNEL = ["ROBYLON_EMAIL"] as const;
 /** Robylon's own spelling of the status, typo included. */
 export const CUSTOMER_RESPONDED = "Customer reponded";
+export const ANSWERED_STATUS = "Answered";
 export const EMAIL_INBOX_STATUSES = ["OPEN", CUSTOMER_RESPONDED, "WAITING_ON_AGENT"] as const;
 
 export type EmailConversation = {
@@ -19,7 +20,20 @@ export type EmailConversation = {
   requester_name: string | null;
   preview: string | null;
   extra?: { subject?: string | null } | null;
+  /** Robylon's fallback assignee when assigned_human_agent is empty. */
+  handled_by?: { name?: string | null; type?: string | null } | null;
 };
+
+/** The human agent on an email, from the assigned agent with handled_by as a fallback. Never the AI or Unassigned. */
+export function emailAgentName(c: Pick<EmailConversation, "assigned_human_agent" | "handled_by">): string | null {
+  const assigned = c.assigned_human_agent?.trim() ?? "";
+  if (assigned && nameKey(assigned) !== "unassigned" && nameKey(assigned) !== "robylon ai") return assigned;
+  const type = c.handled_by?.type?.trim().toUpperCase() ?? "";
+  if (type === "SERVER" || type === "AI" || type === "BOT" || type === "AI_AGENT") return null;
+  const handled = c.handled_by?.name?.trim() ?? "";
+  if (handled && nameKey(handled) !== "unassigned" && nameKey(handled) !== "robylon ai") return handled;
+  return null;
+}
 
 export type PerfRow = {
   id: string;
@@ -90,7 +104,7 @@ export function emailLoads(input: {
   irs: Ir[];
   perfRows: PerfRow[];
   activeEmails: EmailConversation[];
-  /** Closed emails today where our side sent the last reply. */
+  /** Emails set to Answered today where our side sent the last reply. */
   answeredEmailsToday: EmailConversation[];
   today: string;
   /** An email open this long is overdue. */
@@ -185,11 +199,11 @@ export function emailLoads(input: {
     if (c.resolution_status === CUSTOMER_RESPONDED) customerResponded++;
     if (c.resolution_status === "WAITING_ON_AGENT") waitingOnAgent++;
 
-    const rawAgent = c.assigned_human_agent?.trim() ?? "";
-    const assigned = Boolean(rawAgent && nameKey(rawAgent) !== "unassigned");
+    const agentName = emailAgentName(c);
+    const assigned = agentName !== null;
     let assigneeName: string | null = null;
-    if (assigned) {
-      const b = ensureAgent(rawAgent);
+    if (agentName) {
+      const b = ensureAgent(agentName);
       b.held.push(c);
       assigneeName = b.name;
     } else {
@@ -203,10 +217,12 @@ export function emailLoads(input: {
   }
 
   for (const c of answeredEmails) {
-    const rawAgent = c.assigned_human_agent?.trim() ?? "";
-    if (!rawAgent || nameKey(rawAgent) === "unassigned") continue;
-    if (c.closed_at && todayIST(new Date(c.closed_at)) !== input.today) continue;
-    ensureAgent(rawAgent).answeredToday += 1;
+    if (c.resolution_status !== ANSWERED_STATUS) continue;
+    const last = c.last_activity_at ? Date.parse(c.last_activity_at) : NaN;
+    if (Number.isFinite(last) && todayIST(new Date(last)) !== input.today) continue;
+    const agentName = emailAgentName(c);
+    if (!agentName) continue;
+    ensureAgent(agentName).answeredToday += 1;
   }
 
   // Only agents with emails currently in their inbox belong in the email analytics section.

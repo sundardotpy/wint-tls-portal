@@ -1,5 +1,6 @@
 // Chats an agent holds that have gone quiet. Only Open and Waiting-on-agent chats are searched, so parked ones (Hold,
 // a dependency, Repayment) are the "keep open" exception. Pure, so it can be tested.
+import { todayIST } from "@/core/dates";
 
 export type HeldSearch = {
   total_count: number;
@@ -15,10 +16,56 @@ export function idleChats(search: HeldSearch, overMinutes: number, now = new Dat
   });
 }
 
+export type Turn = {
+  author_type?: string | null; sender_type?: string | null; role?: string | null;
+  author?: string | null; message_type?: string | null;
+  created_at?: string | number | null; timestamp?: string | number | null;
+  sent_at?: string | number | null; at?: string | number | null;
+  [key: string]: unknown;
+};
+
+const authorOf = (t: Turn) =>
+  (t.author_type ?? t.sender_type ?? t.role ?? t.author ?? t.message_type ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+const SYSTEM_AUTHORS = new Set(["system", "note", "internal_note", "internal"]);
+const CUSTOMER_AUTHORS = new Set(["customer", "user", "contact", "requester", "end_user", "visitor"]);
+const NON_HUMAN_AUTHORS = /(^|_)(ai|bot|server|workflow|automation|robylon|assistant|llm|robot|api|webhook|trigger|system|note)(_|$)/;
+const NOTE_KEY = /^(internal_?notes?|notes?|agent_?notes?)$/i;
+
 /** Who spoke last, ignoring system lines. The bot counts as us. */
-export function lastSender(turns: { author_type: string }[]): From {
-  const last = turns.findLast((t) => t.author_type !== "system");
-  return !last ? null : last.author_type === "customer" ? "customer" : "us";
+export function lastSender(turns: Turn[]): From {
+  const last = turns.findLast((t) => {
+    const author = authorOf(t);
+    return Boolean(author) && !SYSTEM_AUTHORS.has(author);
+  });
+  if (!last) return null;
+  return CUSTOMER_AUTHORS.has(authorOf(last)) ? "customer" : "us";
+}
+
+const turnTime = (t: Turn): number => {
+  const raw = t.created_at ?? t.timestamp ?? t.sent_at ?? t.at;
+  if (typeof raw === "number") return raw < 1e12 ? raw * 1000 : raw;
+  if (typeof raw !== "string") return NaN;
+  const stamp = raw.match(/\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?/)?.[0];
+  if (!stamp) return NaN;
+  const iso = stamp.replace(" ", "T");
+  const zoned = /Z|[+-]\d{2}:?\d{2}$/.test(iso);
+  return Date.parse(iso + (zoned || iso.length <= 10 ? "" : "Z"));
+};
+
+const isHumanOutgoing = (t: Turn): boolean => {
+  const author = authorOf(t);
+  if (!author || CUSTOMER_AUTHORS.has(author) || SYSTEM_AUTHORS.has(author) || NON_HUMAN_AUTHORS.test(author)) return false;
+  if (t.is_internal_note === true || t.is_private === true || t.internal === true) return false;
+  return !Object.entries(t).some(([k, v]) => NOTE_KEY.test(k) && Boolean(v));
+};
+
+/** True when a human agent sent a reply on the given IST day, whatever the ticket's current status. */
+export function hasHumanReplyOn(turns: Turn[], day: string): boolean {
+  return turns.some((t) => {
+    if (!isHumanOutgoing(t)) return false;
+    const at = turnTime(t);
+    return Number.isFinite(at) && todayIST(new Date(at)) === day;
+  });
 }
 
 /** Customers left waiting first, then the longest quiet. */

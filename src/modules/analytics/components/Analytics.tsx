@@ -1,5 +1,4 @@
-// The Analytics views: summary tiles, and tables for agents, chats open too long, chats to pull and the toggle report.
-import Link from "next/link";
+// The Analytics views: summary tiles and tables for agents, chats open too long, and emails/chats to pull.
 import { ChevronDown } from "lucide-react";
 import { STATUS_LABEL, type Status } from "@/core/channels";
 import { getControls } from "@/core/config";
@@ -10,10 +9,8 @@ import { DataTable } from "@/core/ui/DataTable";
 import { Stat } from "@/core/ui/Stat";
 import { Tag, type TagKind } from "@/core/ui/Tag";
 import { Empty } from "@/components/ui/empty";
-import { Card } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
-import { Alert } from "@/components/ui/alert";
 import { nameKey, statusCounts, type AgentLoad, type agentLoads, type Held } from "../agents";
 import { CUSTOMER_RESPONDED, type EmailAgentLoad, type EmailQueueTicket, type emailLoads } from "../emails";
 import { readOverdueChats } from "../live";
@@ -144,9 +141,11 @@ export function Agents({ c, loads, others, unmatched, guessed, today, held, emai
 }) {
   const times = new Map(today.map((r) => [r.personId, r]));
   const counts = held && statusCounts(held);
+  // Only IRs holding chats belong in this table; zero-chat rows are left out.
+  const withChats = loads.filter((a) => a.chats > 0);
   return (
     <div className="flex flex-col gap-2">
-      <DataTable noun="agents" empty="No IR matched a Robylon agent." sortBy={{ column: 2, desc: false }}
+      <DataTable noun="agents" empty="No IR has a chat in their inbox." sortBy={{ column: 2, desc: false }}
         filters={["Online", "Unavailable", "Break", "Offline"]}
         columns={[
           { label: "Agent" }, { label: "Status" },
@@ -155,7 +154,7 @@ export function Agents({ c, loads, others, unmatched, guessed, today, held, emai
           { label: "Waiting on agent", hint: "Of those chats, the ones with status Waiting on agent", right: true },
           { label: "Chats taken", hint: TAKEN_HINT, right: true },
         ]}
-        rows={loads.map((a) => {
+        rows={withChats.map((a) => {
           const s = statusOf(a.status), t = times.get(a.id);
           const n = counts && (counts.get(nameKey(a.robylon)) ?? { open: 0, waiting: 0 });
           const emails = Math.max(a.emails, emailCounts?.get(nameKey(a.robylon)) ?? 0);
@@ -233,43 +232,6 @@ export async function OverdueChats({ photos }: { photos: Photos }) {
   );
 }
 
-const TONE: Record<"ok" | "short" | "none", TagKind> = { ok: "half", short: "leave", none: "neutral" };
-
-export function ToggleReport({ c, rows, days, day, today, note, photos }: { c: Controls; rows: ToggleRow[]; days: string[] | null; day: string; today: string; note: string; photos: Photos }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <p className="text-[12px] leading-5 text-ink-2">Toggle on is Robylon&apos;s available time; break and calls is the rest of the logged-in time. {note}</p>
-      {days === null ? (
-        <Alert role="status" variant="warning">History is not being saved: the database change for it has not been applied.</Alert>
-      ) : (
-        <nav aria-label="Saved days" className="flex flex-wrap gap-1.5 text-[12px] font-semibold">
-          {[today, ...days.filter((d) => d !== today)].map((d) => (
-            <Button key={d} asChild size="sm" variant="outline" className={d === day ? "bg-fill shadow-none hover:bg-fill" : undefined}><Link href={d === today ? "/analytics" : `/analytics?day=${d}`} scroll={false} aria-current={d === day ? "page" : undefined}>{d === today ? "Today" : d.slice(5)}</Link></Button>
-          ))}
-        </nav>
-      )}
-      <DataTable key={day} noun="agents" empty="Nothing to show for this day." filters={["Short", "Met", "Not judged"]}
-        columns={[
-          { label: "Agent" }, { label: "Toggle on", hint: `Against ${c.TOGGLE_HOURS} hours` }, { label: "Break and calls", right: true },
-          { label: "Chats taken", hint: TAKEN_HINT, right: true }, { label: `Against ${c.TOGGLE_HOURS} h` },
-        ]}
-        rows={rows.map((r) => {
-          const v = verdict(r, c.TOGGLE_HOURS * 60);
-          return {
-            id: r.personId, search: r.name, filter: v.tone === "ok" ? "Met" : v.tone === "short" ? "Short" : "Not judged",
-            cells: [
-              { sort: r.name, view: <Person name={r.name} photos={photos} /> },
-              { sort: r.onMinutes, view: <Meter value={r.onMinutes} of={c.TOGGLE_HOURS * 60} text={hmm(r.onMinutes)} /> },
-              { sort: r.awayMinutes, view: hmm(r.awayMinutes) },
-              { sort: r.chatsTaken, view: r.chatsTaken },
-              { sort: v.text, view: <Tag kind={TONE[v.tone]}>{v.text}</Tag> },
-            ],
-          };
-        })} />
-    </div>
-  );
-}
-
 const EMAIL_STATUS: Record<string, { kind: TagKind; label: string }> = {
   [CUSTOMER_RESPONDED]: { kind: "extra", label: "Customer responded" },
   WAITING_ON_AGENT: { kind: "leave", label: "Waiting on agent" },
@@ -307,7 +269,7 @@ function EmailAgentDetail({ a, roster, now }: { a: EmailAgentLoad; roster?: Stat
       <dl className="grid grid-cols-3 gap-2">
         <Fact label="In inbox">{a.inInbox}</Fact>
         <Fact label="Taken today">{a.takenToday}</Fact>
-        <Fact label="Closed today">{a.closedToday}</Fact>
+        <Fact label="Answered today">{a.answeredToday}</Fact>
       </dl>
       <section>
         <h3 className="mb-1 text-[12px] font-semibold text-ink-2">Inbox emails now</h3>
@@ -348,9 +310,9 @@ export function EmailAgents({ c, loads, unmatched, guessed, now, roster, photos 
         columns={[
           { label: "Agent" },
           { label: "Status" },
-          { label: "In inbox", hint: "Assigned OPEN, Customer responded, and Waiting on agent emails. Agents with active inbox emails are pinned to the top" },
-          { label: "Taken today", hint: "Emails newly assigned to this agent today in IST (from Robylon daily rollup)", right: true },
-          { label: "Closed today", hint: "Emails closed today in IST while assigned to this agent", right: true },
+          { label: "In inbox", hint: "Assigned OPEN, Customer responded, and Waiting on agent emails. Only agents with active inbox emails are shown" },
+          { label: "Taken today", hint: "Emails assigned to this agent today in IST (Robylon inflow, from the daily rollup)", right: true },
+          { label: "Answered today", hint: "Emails assigned to this agent where a human reply was sent from our end today in IST, whatever the ticket status", right: true },
         ]}
         rows={loads.map((a) => {
           const s = statusOf(a.status);
@@ -368,7 +330,7 @@ export function EmailAgents({ c, loads, unmatched, guessed, now, roster, photos 
                 view: <Meter value={a.inInbox} of={maxInbox} over={a.inInbox >= c.EMAIL_INBOX_FULL} text={a.inInbox} />,
               },
               { sort: a.takenToday, view: a.takenToday },
-              { sort: a.closedToday, view: a.closedToday },
+              { sort: a.answeredToday, view: a.answeredToday },
             ],
           };
         })} />

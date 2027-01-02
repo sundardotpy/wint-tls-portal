@@ -4,9 +4,9 @@ import { getControls } from "@/core/config";
 import { addDays, todayIST } from "@/core/dates";
 import { openMcp } from "@/modules/composio/client";
 import { accessToken, BASE } from "@/modules/robylon/connection";
-import type { AvailabilityRow, Held } from "./agents";
-import { ANSWERED_STATUS, EMAIL_CHANNEL, EMAIL_INBOX_STATUSES, emailAgentName, type EmailConversation, type PerfRow } from "./emails";
-import { idleChats, lastSender, retry, type From, type HeldSearch, type Overdue, type Turn } from "./overdue";
+import { nameKey, type AvailabilityRow, type Held } from "./agents";
+import { EMAIL_CHANNEL, EMAIL_INBOX_STATUSES, emailAgentName, type EmailConversation, type PerfRow } from "./emails";
+import { hasHumanReplyOn, idleChats, lastSender, retry, type From, type HeldSearch, type Overdue, type Turn } from "./overdue";
 import type { QueueSearch } from "./queue";
 
 const WORKSPACE = "869519a6-ac5d-4ace-8694-a0f4667bd3bb"; // wintwealth, Asia/Kolkata
@@ -82,16 +82,17 @@ async function read() {
     }, 10),
     [1000, 3000],
   ).catch(() => [] as EmailConversation[]);
-  const answeredToday = await retry(
+  const activeAgents = new Set(activeEmails.map((c) => emailAgentName(c)).filter((n): n is string => Boolean(n)).map((n) => nameKey(n)));
+  const todaysEmails = await retry(
     () => searchEmails(call, {
       start_date: day,
       end_date: day,
-      filters: { channels: [...EMAIL_CHANNEL], chat_status: [ANSWERED_STATUS] },
-    }, 6),
+      filters: { channels: [...EMAIL_CHANNEL] },
+    }, 10),
     [1000, 3000],
   ).catch(() => [] as EmailConversation[]);
-  const answeredEmailsToday = await answeredByUs(call, answeredToday);
-  return { day, rows, held, taken, queue, perf, activeEmails, answeredEmailsToday, readAt: new Date() };
+  const repliedEmailsToday = await repliedByAgent(call, todaysEmails, day, activeAgents);
+  return { day, rows, held, taken, queue, perf, activeEmails, repliedEmailsToday, readAt: new Date() };
 }
 
 type RawEmail = Partial<EmailConversation> & Pick<EmailConversation, "ticket_id" | "short_id"> & { chat_status?: string | null; status?: string | null };
@@ -103,41 +104,51 @@ async function searchEmails(call: Call, args: object, maxPages: number) {
 }
 
 const turnsOf = (r: ConversationPayload) => (Array.isArray(r.turns) ? r.turns : Array.isArray(r.data?.turns) ? r.data.turns : []);
-const rateLimited = (e: unknown) => /429|rate limit|too many requests/i.test(e instanceof Error ? e.message : String(e));
+const rateLimited = (e: unknown) => /429|rate.?limit|too many requests|try again in \d+ seconds/i.test(e instanceof Error ? e.message : String(e));
 
-// Answered emails count when a human agent is on the ticket and our side sent the last reply. The Answered status
-// already means our team replied; the transcript catches status changes whose last message is still the customer's.
-// If Robylon's per-connection rate limit stops the transcript reads, the remaining Answered emails still count.
-const emailSenders = new Map<string, From>();
+// A reply counts when the transcript has an outgoing human-agent turn dated today IST, whatever the ticket status.
+// Never infer this from the status: a ticket may be Answered without a reply today, or replied today and left Open.
+// If Robylon's per-connection rate limit stops the transcript reads, fetched checks stay cached for the next refresh.
+const emailReplies = new Map<string, boolean>();
 
-async function answeredByUs(call: Call, emails: EmailConversation[]) {
-  const candidates = emails.filter((c) => c.resolution_status === ANSWERED_STATUS && emailAgentName(c));
+async function repliedByAgent(call: Call, emails: EmailConversation[], day: string, activeAgents: Set<string>) {
+  const unique = new Map<string, EmailConversation>();
+  for (const c of emails) {
+    if (!emailAgentName(c) || unique.has(c.ticket_id)) continue;
+    unique.set(c.ticket_id, c);
+  }
+  const keyOf = (c: EmailConversation) => `${c.ticket_id}:${c.last_activity_at ?? c.closed_at ?? ""}:${day}`;
+  // Check agents with an active inbox first, so a rate limit cannot hide the rows that are on screen.
+  const candidates = [...unique.values()].sort((a, b) =>
+    Number(activeAgents.has(nameKey(emailAgentName(b)!))) - Number(activeAgents.has(nameKey(emailAgentName(a)!))));
   if (!candidates.length) return [];
-  const answered: EmailConversation[] = [];
+
+  const results = new Map<string, boolean>();
+  const missing: EmailConversation[] = [];
+  for (const c of candidates) {
+    const cached = emailReplies.get(keyOf(c));
+    if (cached === undefined) missing.push(c);
+    else results.set(c.ticket_id, cached);
+  }
+
   const giveUpAt = Date.now() + 20_000;
   let stop = false;
-  for (let i = 0; i < candidates.length; i += 4) {
-    const batch = await Promise.all(candidates.slice(i, i + 4).map(async (c) => {
-      if (stop) return c;
-      const key = `${c.ticket_id}:${c.last_activity_at ?? c.closed_at ?? ""}`;
-      let from = emailSenders.get(key);
-      if (from === undefined) {
-        const read = async () => lastSender(turnsOf(await call<ConversationPayload>("get_conversation", { ticket_id: c.ticket_id })));
-        try {
-          from = await retry(read, Date.now() < giveUpAt ? [500, 1500] : []);
-          if (emailSenders.size > 500) emailSenders.clear();
-          emailSenders.set(key, from);
-        } catch (e) {
-          if (rateLimited(e)) stop = true;
-          console.warn(`Analytics: could not read email ${c.short_id}: ${e instanceof Error ? e.message : e}`);
-          return c;
-        }
+  for (let i = 0; i < missing.length; i += 4) {
+    await Promise.all(missing.slice(i, i + 4).map(async (c) => {
+      if (stop) return;
+      const read = async () => hasHumanReplyOn(turnsOf(await call<ConversationPayload>("get_conversation", { ticket_id: c.ticket_id })), day);
+      try {
+        const replied = await retry(read, Date.now() < giveUpAt ? [500, 1500] : []);
+        if (emailReplies.size > 1000) emailReplies.clear();
+        emailReplies.set(keyOf(c), replied);
+        results.set(c.ticket_id, replied);
+      } catch (e) {
+        if (rateLimited(e)) stop = true;
+        console.warn(`Analytics: could not read email ${c.short_id}: ${e instanceof Error ? e.message : e}`);
       }
-      return from === "customer" ? null : c;
     }));
-    answered.push(...batch.filter((c): c is EmailConversation => c !== null));
   }
-  return answered;
+  return candidates.filter((c) => results.get(c.ticket_id));
 }
 
 // Who spoke last on a chat cannot change unless its last activity does, so each transcript is read once.

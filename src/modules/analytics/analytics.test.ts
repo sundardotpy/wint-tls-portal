@@ -2,8 +2,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { statusCounts, agentLoads } from "./agents";
 import { alertText } from "./alert";
-import { ANSWERED_STATUS, CUSTOMER_RESPONDED, emailAgentName, emailLoads, type EmailConversation } from "./emails";
-import { byUrgency, idleChats, lastSender, retry } from "./overdue";
+import { CUSTOMER_RESPONDED, emailAgentName, emailLoads, type EmailConversation } from "./emails";
+import { byUrgency, hasHumanReplyOn, idleChats, lastSender, retry } from "./overdue";
 import { toggleReport, verdict } from "./toggle";
 
 vi.mock("server-only", () => ({}));
@@ -123,7 +123,7 @@ describe("emailLoads", () => {
     ...partial,
   });
 
-  it("shows only agents with In inbox > 0, counts inbox statuses, and counts Answered today per agent", () => {
+  it("shows only agents with In inbox > 0, counts inbox statuses, and counts actual replies per agent whatever the status", () => {
     const irs = [
       { id: 1, name: "Asha", aliases: [], joinedOn: null },
       { id: 2, name: "Pooja Verma", aliases: ["Pooja"], joinedOn: null },
@@ -148,18 +148,19 @@ describe("emailLoads", () => {
       email({ ticket_id: "e7", short_id: 107, assigned_human_agent: null, resolution_status: CUSTOMER_RESPONDED }),
       email({ ticket_id: "e8", short_id: 108, assigned_human_agent: "Asha", resolution_status: "Answered" }),
     ];
-    const answeredEmailsToday: EmailConversation[] = [
-      ...Array.from({ length: 4 }, (_, i) => email({ ticket_id: `c${i}`, short_id: 200 + i, assigned_human_agent: "Pooja", resolution_status: ANSWERED_STATUS, last_activity_at: "2026-12-22T14:00:00Z" })),
-      email({ ticket_id: "c-fallback", short_id: 204, handled_by: { name: "Pooja", type: "USER" }, resolution_status: ANSWERED_STATUS }),
+    const repliedEmailsToday: EmailConversation[] = [
+      ...Array.from({ length: 4 }, (_, i) => email({ ticket_id: `c${i}`, short_id: 200 + i, assigned_human_agent: "Pooja", resolution_status: "Answered", last_activity_at: "2026-12-22T14:00:00Z" })),
+      email({ ticket_id: "c-fallback", short_id: 204, handled_by: { name: "Pooja", type: "USER" }, resolution_status: "Answered" }),
       email({ ticket_id: "c-closed", short_id: 205, assigned_human_agent: "Pooja", resolution_status: "CLOSED" }),
-      email({ ticket_id: "c-old", short_id: 206, assigned_human_agent: "Pooja", resolution_status: ANSWERED_STATUS, last_activity_at: "2026-12-21T18:29:00Z" }),
-      email({ ticket_id: "c-ai", short_id: 207, handled_by: { name: "Robylon AI", type: "SERVER" }, resolution_status: ANSWERED_STATUS }),
-      email({ ticket_id: "c-prev", short_id: 299, assigned_human_agent: "Asha", resolution_status: ANSWERED_STATUS, last_activity_at: "2026-12-21T18:29:00Z" }),
+      email({ ticket_id: "c-open", short_id: 206, assigned_human_agent: "Pooja", resolution_status: "OPEN" }),
+      email({ ticket_id: "c0", short_id: 200, assigned_human_agent: "Pooja", resolution_status: "Answered" }),
+      email({ ticket_id: "c-ai", short_id: 207, handled_by: { name: "Robylon AI", type: "SERVER" }, resolution_status: "Answered" }),
+      email({ ticket_id: "c-prev", short_id: 299, assigned_human_agent: "Asha", resolution_status: "Answered", last_activity_at: "2026-12-21T18:29:00Z" }),
     ];
 
-    const res = emailLoads({ rows, irs, perfRows, activeEmails, answeredEmailsToday, today: "2026-12-22", overdueMinutes: 1440, now });
+    const res = emailLoads({ rows, irs, perfRows, activeEmails, repliedEmailsToday, today: "2026-12-22", overdueMinutes: 1440, now });
     expect(res.loads.map((l) => l.name)).toEqual(["Pooja Verma", "Divya Dalmia", "Lead User"]);
-    expect(res.loads[0]).toMatchObject({ inInbox: 3, takenToday: 7, answeredToday: 5, status: "ONLINE" });
+    expect(res.loads[0]).toMatchObject({ inInbox: 3, takenToday: 7, answeredToday: 7, status: "ONLINE" });
     expect(res.loads[1]).toMatchObject({ inInbox: 1, takenToday: 4, answeredToday: 0, status: "BREAK" });
     expect(res.loads[2]).toMatchObject({ inInbox: 1, takenToday: 0, answeredToday: 0, status: "OFFLINE" });
     expect(res.summary).toEqual({
@@ -173,6 +174,23 @@ describe("emailLoads", () => {
     });
     expect(res.overdue.map((t) => t.shortId)).toEqual([106, 102]);
     expect(res.toPull.map((t) => t.shortId)).toEqual([106, 107]);
+  });
+
+  it("counts a reply only on the day it was sent in IST, by a human, never a customer, AI, system or note", () => {
+    const day = "2026-12-22";
+    expect(hasHumanReplyOn([
+      { author_type: "customer", created_at: "2026-12-22T05:00:00Z" },
+      { author_type: "human_agent", created_at: "2026-12-22T06:00:00Z" },
+    ], day)).toBe(true);
+    expect(hasHumanReplyOn([
+      { author_type: "USER", created_at: "2026-12-22T11:00:00Z" },
+      { author_type: "AI", created_at: "2026-12-22T11:05:00Z" },
+      { author_type: "system", created_at: "2026-12-22T11:06:00Z" },
+    ], day)).toBe(false);
+    expect(hasHumanReplyOn([{ author_type: "human_agent", created_at: "2026-12-21T18:29:00Z" }], day)).toBe(false); // 23:59 IST
+    expect(hasHumanReplyOn([{ author_type: "human_agent", created_at: "2026-12-21T18:30:00Z" }], day)).toBe(true); // 00:00 IST
+    expect(hasHumanReplyOn([{ author_type: "human_agent", created_at: "2026-12-22T10:00:00Z", is_internal_note: true }], day)).toBe(false);
+    expect(hasHumanReplyOn([{ sender_type: "AGENT", timestamp: "2026-12-22 10:00:00" }], day)).toBe(true);
   });
 
   it("takes the agent from handled_by only when it is a human, never Unassigned or the AI", () => {

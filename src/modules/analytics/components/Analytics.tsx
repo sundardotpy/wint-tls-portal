@@ -312,7 +312,7 @@ export function EmailAgents({ c, loads, unmatched, guessed, now, roster, photos 
           { label: "Status" },
           { label: "In inbox", hint: "Assigned OPEN, Customer responded, and Waiting on agent emails. Only agents with active inbox emails are shown" },
           { label: "Taken today", hint: "Emails assigned to this agent today in IST (Robylon inflow, from the daily rollup)", right: true },
-          { label: "Answered today", hint: "Emails assigned to this agent set to Answered today in IST with our reply as the last message", right: true },
+          { label: "Answered today", hint: "Emails assigned to this agent where a human reply was sent from our end today in IST, whatever the ticket status", right: true },
         ]}
         rows={loads.map((a) => {
           const s = statusOf(a.status);

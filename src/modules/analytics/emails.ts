@@ -1,11 +1,9 @@
-// Pure email workload aggregation from Robylon MCP (availability, AGENT_PERFORMANCE daily rollup, and active/answered email searches).
-import { todayIST } from "@/core/dates";
+// Pure email workload aggregation from Robylon MCP (availability, AGENT_PERFORMANCE daily rollup, and active/replied email searches).
 import { matchIrsToAvailability, nameKey, type AvailabilityRow, type Ir } from "./agents";
 
 export const EMAIL_CHANNEL = ["ROBYLON_EMAIL"] as const;
 /** Robylon's own spelling of the status, typo included. */
 export const CUSTOMER_RESPONDED = "Customer reponded";
-export const ANSWERED_STATUS = "Answered";
 export const EMAIL_INBOX_STATUSES = ["OPEN", CUSTOMER_RESPONDED, "WAITING_ON_AGENT"] as const;
 
 export type EmailConversation = {
@@ -104,8 +102,8 @@ export function emailLoads(input: {
   irs: Ir[];
   perfRows: PerfRow[];
   activeEmails: EmailConversation[];
-  /** Emails set to Answered today where our side sent the last reply. */
-  answeredEmailsToday: EmailConversation[];
+  /** Emails where our side sent a human reply today, in any status. */
+  repliedEmailsToday: EmailConversation[];
   today: string;
   /** An email open this long is overdue. */
   overdueMinutes: number;
@@ -184,7 +182,7 @@ export function emailLoads(input: {
   }
 
   const activeEmails = dedupeEmails(input.activeEmails);
-  const answeredEmails = dedupeEmails(input.answeredEmailsToday);
+  const repliedEmails = dedupeEmails(input.repliedEmailsToday);
 
   let unassignedOpen = 0;
   let customerResponded = 0;
@@ -216,10 +214,7 @@ export function emailLoads(input: {
     if (item.minutes >= input.overdueMinutes) overdue.push(item);
   }
 
-  for (const c of answeredEmails) {
-    if (c.resolution_status !== ANSWERED_STATUS) continue;
-    const last = c.last_activity_at ? Date.parse(c.last_activity_at) : NaN;
-    if (Number.isFinite(last) && todayIST(new Date(last)) !== input.today) continue;
+  for (const c of repliedEmails) {
     const agentName = emailAgentName(c);
     if (!agentName) continue;
     ensureAgent(agentName).answeredToday += 1;

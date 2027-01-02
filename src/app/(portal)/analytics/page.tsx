@@ -37,7 +37,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     irs,
     perfRows: live.perf,
     activeEmails: live.activeEmails,
-    answeredEmailsToday: live.answeredEmailsToday,
+    repliedEmailsToday: live.repliedEmailsToday,
     today,
     overdueMinutes: c.EMAIL_OVERDUE_HOURS * 60,
     now: live.readAt,
